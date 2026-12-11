@@ -2521,6 +2521,63 @@ mod tests {
         }
     }
 
+    /// The Messages API rejects `temperature`, `top_p`, and `top_k` from
+    /// `anthropic-version` 2026-10-21 on; the compiled default keeps them.
+    #[test]
+    fn version_gate_omits_sampling_parameters() {
+        use xai_grok_sampling_types::{
+            ConversationItem, ConversationRequest, build_messages_request,
+        };
+
+        fn client_with_version(version: Option<&str>) -> SamplingClient {
+            let mut config = minimal_config();
+            config.api_backend = ApiBackend::Messages;
+            config.temperature = Some(0.7);
+            config.top_p = Some(0.9);
+            if let Some(version) = version {
+                // Header names are case-insensitive; the override wins over the default.
+                config
+                    .extra_headers
+                    .insert("Anthropic-Version".to_string(), version.to_string());
+            }
+            SamplingClient::new(config).expect("client constructs")
+        }
+
+        fn wrapper() -> MessagesRequestWrapper {
+            let request = ConversationRequest::from_items(vec![ConversationItem::user("hi")])
+                .with_model("messages-compatible-model");
+            MessagesRequestWrapper::new(build_messages_request(&request))
+        }
+
+        for version in ["2026-10-21", "2027-01-01"] {
+            let client = client_with_version(Some(version));
+            let mut request = wrapper();
+            client
+                .apply_message_defaults(&mut request)
+                .expect("defaults apply");
+            let body = serde_json::to_value(&request.inner).expect("body serializes");
+            assert!(body.get("temperature").is_none(), "{version}: {body}");
+            assert!(body.get("top_p").is_none(), "{version}: {body}");
+            assert!(body.get("top_k").is_none(), "{version}: {body}");
+        }
+
+        // The compiled default (2023-06-01) keeps the sampling parameters.
+        let client = client_with_version(None);
+        let mut request = wrapper();
+        client
+            .apply_message_defaults(&mut request)
+            .expect("defaults apply");
+        let body = serde_json::to_value(&request.inner).expect("body serializes");
+        assert_eq!(
+            body.get("temperature").and_then(serde_json::Value::as_f64),
+            Some(0.7)
+        );
+        assert_eq!(
+            body.get("top_p").and_then(serde_json::Value::as_f64),
+            Some(0.9)
+        );
+    }
+
     /// The serialized StreamingChatRequest flattens all ChatCompletionRequest fields at top level.
     /// The wrapper adds `stream: true` and `stream_options.include_usage: true`.
     #[test]

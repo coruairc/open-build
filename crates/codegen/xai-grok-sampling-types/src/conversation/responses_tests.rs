@@ -15,11 +15,89 @@ fn test_conversation_request_to_responses_api() {
     let responses_req: rs::CreateResponse = (&req).into();
     assert_eq!(responses_req.model, Some("deepseek-3".to_string()));
     assert_eq!(responses_req.temperature, Some(0.7));
+    assert_eq!(
+        responses_req.instructions.as_deref(),
+        Some("System prompt"),
+        "the leading System run rides instructions"
+    );
 
     let rs::InputParam::Items(items) = responses_req.input else {
         panic!("Expected Items input");
     };
-    assert_eq!(items.len(), 2);
+    assert_eq!(items.len(), 1, "the folded System item is not duplicated in input");
+}
+
+/// Only the leading consecutive System run becomes `instructions`; both input
+/// builders must exclude exactly those items, and the join is a blank line.
+#[test]
+fn instructions_carry_leading_system_only() {
+    let req = ConversationRequest::from_items(vec![
+        ConversationItem::system("You are helpful."),
+        ConversationItem::system("Be concise."),
+        ConversationItem::user("Hello"),
+    ]);
+    let responses_req: rs::CreateResponse = (&req).into();
+    assert_eq!(
+        responses_req.instructions.as_deref(),
+        Some("You are helpful.\n\nBe concise.")
+    );
+    let rs::InputParam::Items(items) = responses_req.input else {
+        panic!("Expected Items input");
+    };
+    assert_eq!(
+        items.len(),
+        1,
+        "leading System items become instructions, not input items"
+    );
+
+    let json = super::responses::build_responses_input_json(&req);
+    assert_eq!(json.len(), 1, "the JSON input excludes the folded items");
+    assert_eq!(
+        json[0].get("role").and_then(serde_json::Value::as_str),
+        Some("user")
+    );
+}
+
+/// A System item after a user/assistant exchange stays an input message in order.
+#[test]
+fn mid_history_system_item_stays_in_input() {
+    let req = ConversationRequest::from_items(vec![
+        ConversationItem::system("leading"),
+        ConversationItem::user("u1"),
+        ConversationItem::assistant("a1"),
+        ConversationItem::system("late instruction"),
+        ConversationItem::user("u2"),
+    ]);
+    let responses_req: rs::CreateResponse = (&req).into();
+    assert_eq!(responses_req.instructions.as_deref(), Some("leading"));
+
+    let rs::InputParam::Items(items) = responses_req.input else {
+        panic!("Expected Items input");
+    };
+    let kinds: Vec<&'static str> = items
+        .iter()
+        .map(|item| match item {
+            rs::InputItem::EasyMessage(message) => match message.role {
+                rs::Role::System => "Sys",
+                rs::Role::User => "U",
+                rs::Role::Assistant => "A",
+                _ => "other",
+            },
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        vec!["U", "A", "Sys", "U"],
+        "the mid-history System item stays an input message in order"
+    );
+
+    let json = super::responses::build_responses_input_json(&req);
+    assert_eq!(
+        json[2].get("role").and_then(serde_json::Value::as_str),
+        Some("system"),
+        "the JSON input keeps the mid-history System item"
+    );
 }
 
 #[test]
@@ -1251,10 +1329,9 @@ fn build_responses_input_preserves_multi_turn_ordering() {
         .collect();
     assert_eq!(
         kinds,
-        vec![
-            "Sys", "U", "R", "A", "U", "R", "A", "U", "R", "A", "U", "R", "A", "U",
-        ],
-        "multi-turn ordering must preserve interleaved Reasoning ↔ Assistant per turn"
+        vec!["U", "R", "A", "U", "R", "A", "U", "R", "A", "U", "R", "A", "U"],
+        "multi-turn ordering must preserve interleaved Reasoning ↔ Assistant per turn; \
+         the leading System item is folded into instructions"
     );
 }
 

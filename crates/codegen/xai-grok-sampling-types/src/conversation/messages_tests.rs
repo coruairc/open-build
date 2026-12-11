@@ -395,6 +395,61 @@ fn test_tool_result_with_images_to_anthropic() {
 }
 
 #[test]
+fn forced_tool_choice_downgrades_when_thinking_active() {
+    use crate::ConversationToolChoice;
+    use crate::messages::ToolChoiceParam;
+
+    fn request(
+        choice: ConversationToolChoice,
+        effort: Option<crate::ReasoningEffort>,
+    ) -> crate::messages::MessagesRequest {
+        let req = ConversationRequest {
+            items: vec![ConversationItem::user("Hello")],
+            model: Some("messages-compatible-model".to_string()),
+            reasoning_effort: effort,
+            tool_choice: Some(choice),
+            tools: vec![crate::ToolSpec {
+                name: "read_file".into(),
+                description: None,
+                parameters: serde_json::json!({"type": "object"}),
+            }],
+            ..Default::default()
+        };
+        build_messages_request(&req)
+    }
+
+    // Thinking active (any effort that maps to the Messages API): forced choices downgrade.
+    for choice in [
+        ConversationToolChoice::Required,
+        ConversationToolChoice::Function("read_file".into()),
+    ] {
+        let messages = request(choice, Some(crate::ReasoningEffort::High));
+        assert!(
+            matches!(messages.tool_choice, Some(ToolChoiceParam::Auto)),
+            "forced tool choice must downgrade to Auto while thinking is active"
+        );
+    }
+
+    // Auto and None are untouched.
+    let messages = request(ConversationToolChoice::Auto, Some(crate::ReasoningEffort::High));
+    assert!(matches!(messages.tool_choice, Some(ToolChoiceParam::Auto)));
+    let messages = request(ConversationToolChoice::None, Some(crate::ReasoningEffort::High));
+    assert!(matches!(messages.tool_choice, Some(ToolChoiceParam::None)));
+
+    // Without thinking (unset or effort=None) the forced choices survive.
+    let messages = request(ConversationToolChoice::Required, None);
+    assert!(matches!(messages.tool_choice, Some(ToolChoiceParam::Any)));
+    let messages = request(
+        ConversationToolChoice::Function("read_file".into()),
+        Some(crate::ReasoningEffort::None),
+    );
+    assert!(matches!(
+        messages.tool_choice,
+        Some(ToolChoiceParam::Tool { name }) if name == "read_file"
+    ));
+}
+
+#[test]
 fn upgrade_legacy_reasoning_singular_anthropic_no_id() {
     // Messages streaming sets id = "" (see stream/messages.rs:340).
     // The upgrader must still emit a sibling carrying text and signature
