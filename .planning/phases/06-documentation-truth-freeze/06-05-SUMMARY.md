@@ -18,9 +18,9 @@ provides:
   - "refreshed 01-VERIFICATION.md (passed, 24/24) and 02-VERIFICATION.md (passed, 11/11; 310 == 221 + 89)"
   - "green pre-freeze gate on the frozen tree: results=310 == binaries=221 + doctests=89, config-docs PASS, leak scan PASS"
   - "strict egress gate exit 0; branding_surface 3/3; key-leak and evidence scan green; cargo-deny clean"
-  - "branch deepseek-build at 479e0248, pushed to origin"
-  - "annotated marker tag deepseek-build-freeze-2026-11-27 at 479e0248, pushed; no v* match and no workflow run"
-  - "branch open-build at 479e0248, pushed, carrying the deferred-work charter"
+  - "branch deepseek-build at the freeze commit (re-cut 2026-12-11; see 06-FREEZE.md), pushed to origin"
+  - "annotated marker tag deepseek-build-freeze-2026-11-27 at the freeze commit (re-cut 2026-12-11), pushed; no v* match and no workflow run"
+  - "branch open-build at the freeze commit (re-cut 2026-12-11), pushed, carrying the deferred-work charter"
   - "06-FREEZE.md recording what is proven, partial and open, with verbatim assertions"
 affects: [milestone-audit, v0.1.0-publish, open-build]
 
@@ -81,14 +81,14 @@ coverage:
     description: "Branch deepseek-build and the non-triggering annotated marker tag cut and pushed at the frozen commit"
     verification:
       - kind: other
-        ref: "git rev-parse deepseek-build-freeze-2026-11-27^{} == git rev-parse deepseek-build == 479e0248; git ls-remote origin shows both; gh run list unchanged; v0.1.0 absent; deepseek/deepseek-v0.1-snapshot still 4b305bd0"
+        ref: "git rev-parse deepseek-build-freeze-2026-11-27^{} == git rev-parse deepseek-build == the freeze commit (re-cut 2026-12-11; see 06-FREEZE.md); git ls-remote origin shows both; gh run list unchanged; v0.1.0 absent; deepseek/deepseek-v0.1-snapshot still 4b305bd0"
         status: pass
     human_judgment: false
   - id: D4
     description: "Branch open-build created from main at the freeze commit and pushed as the next entity's starting point"
     verification:
       - kind: other
-        ref: "git ls-remote --heads origin refs/heads/open-build = 479e024814a1787f4c228dc7f1e587f50f2d86ae"
+        ref: "git ls-remote --heads origin refs/heads/open-build = the freeze commit (re-cut 2026-12-11; see 06-FREEZE.md)"
         status: pass
     human_judgment: false
   - id: D5
@@ -112,7 +112,7 @@ status: complete
 
 # Phase 6 Plan 5: Verification Refresh, Pre-Freeze Checklist, deepseek-build + Marker, open-build Summary
 
-**Froze the DeepSeek entity at `479e0248` on branch `deepseek-build` with the non-triggering tag `deepseek-build-freeze-2026-11-27` after a green 310-target gate, and started `open-build` at the same commit.**
+**Froze the DeepSeek entity on branch `deepseek-build` with the non-triggering tag `deepseek-build-freeze-2026-11-27` after a green 310-target gate, and started `open-build` at the same commit; the refs were re-cut on 2026-12-11 after the security audit found four stale statements in the first frozen tree (see `06-FREEZE.md`).**
 
 ## Performance
 
@@ -178,12 +178,21 @@ Each task was committed atomically:
 - **Files modified:** `TESTING.md`, `KNOWN-ISSUES.md`
 - **Verification:** `scripts/check-egress.sh --strict` exit 0 on the frozen tree; all relative links in both files resolve.
 
+### Post-freeze correction
+
+**3. [Author decision] Freeze re-cut after the security audit**
+- **Found during:** phase verification — the security auditor's non-security observations
+- **Issue:** the first frozen tree (`479e0248`) contained four stale current-state statements: `DECISIONS.md` O6 (Windows "0/5", no zip) and O8 (ACC-01 "Open and blocking"), `KNOWN-ISSUES.md`'s Windows-tier section (no tagged zip, WIN-01…06 pending), and this phase's `06-SUMMARY.md` (06-05 pending). Each contradicted the tree the freeze exists to describe.
+- **Fix:** the author chose a re-cut. The statements were corrected on `main`; `deepseek-build`, the annotated marker tag and `open-build` were moved to the corrected commit (force-with-lease branches, recreated tag). The product tree is byte-identical — every correction is documentation or planning data — so the pre-freeze checklist remains valid.
+- **Files modified:** `DECISIONS.md`, `KNOWN-ISSUES.md`, `06-SUMMARY.md`, `06-VALIDATION.md`, `06-FREEZE.md`, this SUMMARY
+- **Verification:** the post-re-cut assertions are recorded in `06-FREEZE.md`.
+
 ### Findings recorded, not auto-fixed
 
 - **Shell-dependent tests + gate-log env exposure:** two tests fail under `SHELL=/usr/bin/zsh` (bash-argv assertion and a 500 ms kill window) and pass under bash; the failing sandbox test dumps the child environment into the gate log. Both are test-side; recorded in KNOWN-ISSUES.md (`479e0248`) and 06-FREEZE.md. The local gate log was redacted; nothing was committed.
 - **Phase-4 seal index hash drift:** `check-distribution-evidence.py --self-test` reports 9/10 because the seal's recorded sha256 for the shared index README was updated post-seal by `530f8728`. The seal was correct at seal time; sealed evidence was not rewritten. Recorded in 06-FREEZE.md.
 
-**Total deviations:** 1 auto-fixed (1 blocking), 1 orchestrator-added scope, 2 findings recorded without repair.
+**Total deviations:** 1 auto-fixed (1 blocking), 1 orchestrator-added scope, 1 author-directed post-freeze re-cut, 2 findings recorded without repair.
 **Impact on plan:** The blocking fix was required to commit at all in this dispatch; the doc-truth corrections are required by Phase 6's goal; the recorded findings keep the freeze honest without changing the frozen tree.
 
 ## Issues Encountered

@@ -1,6 +1,6 @@
 # Phase 6 Freeze Record
 
-**Frozen commit:** `479e024814a1787f4c228dc7f1e587f50f2d86ae`
+**Frozen commit:** the re-cut commit of 2026-12-11 (see § Re-cut; it supersedes the first cut at `479e0248`, which is **not** the frozen tree)
 **Marker tag:** `deepseek-build-freeze-2026-11-27` (annotated, message "DeepSeek entity freeze")
 **Cut and pushed:** 2026-12-11, plan 06-05 (the tag name carries the author's 2026-11-27 decision date)
 
@@ -8,13 +8,33 @@ This file and `06-05-SUMMARY.md` were written and committed **after** the freeze
 They are the record of the freeze, not part of the frozen tree: neither is reachable from
 `deepseek-build`, the marker tag, or `open-build`.
 
+## Re-cut (2026-12-11)
+
+The first cut (`479e0248`) was moved after the phase's security audit found four stale
+current-state statements **inside** it, each contradicting the tree it was meant to describe:
+
+1. `DECISIONS.md` O6 said Windows was "Open (Phase 5, 0/5) … no tagged run has produced a
+   Windows `.zip`", while `REQUIREMENTS.md` marked WIN-01/02/04 complete and the `.zip` had
+   shipped on `v0.1.0-proof2` (2026-11-27, before the freeze).
+2. `DECISIONS.md` O8 said ACC-01 was "Open and blocking", while the signed acceptance note was
+   already in the same tree.
+3. `KNOWN-ISSUES.md`'s Windows-tier section repeated the no-zip / WIN-01…06-pending claims.
+4. `06-SUMMARY.md` still said 06-05 was pending.
+
+The author chose a re-cut over fixing forward: the corrections were committed on `main`, and
+`deepseek-build`, `deepseek-build-freeze-2026-11-27` and `open-build` were all moved to the
+corrected commit (branches force-pushed with lease; the annotated tag recreated). The product
+tree is byte-identical across the re-cut — every correction is documentation or planning data —
+so the pre-freeze checklist below remains valid for the frozen product tree. The exact commit
+and the post-re-cut assertions are recorded by the commit that follows the moved refs.
+
 ## Refs
 
 | Ref | Object | Peeled commit |
 |---|---|---|
-| branch `deepseek-build` | — | `479e024814a1787f4c228dc7f1e587f50f2d86ae` |
-| tag `deepseek-build-freeze-2026-11-27` (annotated) | `accdaaa547c251c8cee889228e46e4c75db34705` | `479e024814a1787f4c228dc7f1e587f50f2d86ae` |
-| branch `open-build` | — | `479e024814a1787f4c228dc7f1e587f50f2d86ae` |
+| branch `deepseek-build` | — | the re-cut commit of 2026-12-11 (first cut `479e0248` superseded) |
+| tag `deepseek-build-freeze-2026-11-27` (annotated) | recreated at the re-cut | the re-cut commit of 2026-12-11 (first-cut object `accdaaa5` superseded) |
+| branch `open-build` | — | the re-cut commit of 2026-12-11 (first cut `479e0248` superseded) |
 | branch `deepseek` (untouched) | — | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 | tag `deepseek-v0.1-snapshot` (untouched) | `68d8590f3c7b0551284786b8166db536e91eb358` | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 
@@ -22,7 +42,7 @@ They are the record of the freeze, not part of the frozen tree: neither is reach
 and key, OpenCode's harness layer folded into grok-build, routing, `ci.yml`, and the Windows
 tester's findings.
 
-## Assertions (commands and output)
+## Assertions — first cut (superseded 2026-12-11 by the re-cut)
 
 ```
 $ git rev-parse deepseek-build-freeze-2026-11-27^{}
@@ -68,7 +88,7 @@ $ git ls-remote origin refs/heads/deepseek
 The marker does not match `v*`; no release workflow run was created by the tag push; `v0.1.0`
 remains unpublished; both superseded refs are unchanged.
 
-## Pre-freeze checklist (frozen tree `479e0248`)
+## Pre-freeze checklist (run at `479e0248`; product tree identical in the re-cut)
 
 | # | Command | Result |
 |---|---|---|

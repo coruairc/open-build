@@ -165,7 +165,7 @@ last recorded 2026-11-26, with the checked-in expected counts refreshed that day
   non-vacuous), and the three pre-existing test-only strings use it:
   `crates/codegen/xai-grok-shell-base/src/util/mod.rs:422-423` (`api.x.ai`,
   `grok.com`, a negative security assertion) and
-  `crates/codegen/xai-grok-shell/src/agent/config_tests.rs:2768` (`gs://bucket`,
+  `crates/codegen/xai-grok-shell/src/agent/config_tests.rs:2770` (`gs://bucket`,
   a config fixture). History: before the marker the gate exited 1 on those three
   lines (baseline re-checked 2026-11-26); the red wording that stood here is
   superseded. `scripts/egress-check.sh` (runtime audit) is unchanged.
@@ -386,16 +386,18 @@ the fix. Issues are enabled again; this one is tracked as
   container blocks; enabling it requires `--cap-add SYS_ADMIN` or `--privileged`, i.e. weakening the
   container's own isolation. That trade-off is deliberately not made.
 
-## Windows tier (2026-11-26)
+## Windows tier (updated 2026-12-11)
 
-- **Windows packaging is in the tree but not yet released or accepted.** The release workflow
-  carries a `build-windows` job (`windows-latest`, `x86_64-pc-windows-msvc`, 90-minute budget)
-  that stages a `.zip` (binary + `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES`, `README.txt`) and
-  `install.ps1` and its harness `scripts/test-install.ps1` exist at the repo root; all three
-  were uncommitted working-tree changes at the time of writing. The harness has **not been run**
-  (the authoring host has no PowerShell), no tagged run has produced a Windows `.zip`, and
-  WIN-01…06 are **pending** in `.planning/REQUIREMENTS.md` (Phase 5 is 0/5). Do not tell a user
-  that a Windows `.zip` is downloadable today.
+- **Windows packaging is a published pre-release artifact, not an accepted platform.** The
+  release workflow's `build-windows` job (`windows-latest`, `x86_64-pc-windows-msvc`, 90-minute
+  budget) produced `release-x86_64-pc-windows-msvc` on `v0.1.0-proof2` (2026-11-27), and its
+  checksum is in the release's `SHA256SUMS` — WIN-01 is complete. `install.ps1` and its harness
+  `scripts/test-install.ps1` are committed at the repo root, but the harness has **not been run**
+  (this host has no PowerShell) — WIN-05 is open — and WIN-03 (ConPTY TUI) and WIN-06 (acceptance
+  record) need a Windows host. In `.planning/REQUIREMENTS.md`, WIN-01/02/04 are complete and
+  WIN-03/05/06 are open. The author accepted this as left for a Windows user to test
+  (2026-11-27). The `.zip` is downloadable from the `v0.1.0-proof2` pre-release; it is not a
+  stable `v0.1.0` artifact.
 - **The sandbox is honest on Windows.** There is no Windows sandbox backend. Only `--sandbox off`
   is accepted; any other profile (including one from `config.toml` or
   `DEEPSEEK_BUILD_SANDBOX`) is a startup error naming the unsupported platform, and
