@@ -1,6 +1,6 @@
 # Phase 6 Freeze Record
 
-**Frozen commit:** the second re-cut commit of 2026-12-11 (see § Second re-cut; it supersedes the first re-cut at `573805d4` and the first cut at `479e0248`, neither of which is the frozen tree)
+**Frozen commit:** `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` (the second re-cut; supersedes the first re-cut at `573805d4` and the first cut at `479e0248`, neither of which is the frozen tree)
 **Marker tag:** `deepseek-build-freeze-2026-11-27` (annotated, message "DeepSeek entity freeze")
 **Cut and pushed:** 2026-12-11, plan 06-05 (the tag name carries the author's 2026-11-27 decision date)
 
@@ -83,16 +83,53 @@ tier, "all four builds", the disk-guard example, §6's missing gate result, and 
 cross-reference). All were corrected on `main` (`d148a12c`) with `06-REVIEW.md` and
 `06-REVIEW-DISPOSITION.md` recording the findings and their fixes. Because the frozen tree is
 this phase's documentation deliverable, the freeze refs were moved again to the corrected
-commit; the product tree is still byte-identical. The exact commit and the post-re-cut
-assertions are recorded by the commit that follows the moved refs.
+commit; the product tree is still byte-identical. The new frozen commit is
+`cb55da640d1820a4c1bffb5eb5c94f0d93abcde1`; the refs were pushed `573805d4..cb55da64` for the two
+branches (`--force-with-lease`) and the tag was recreated (old object `c335d50c` → `b319e6ef`)
+with the old object pinned in the push lease.
+
+## Assertions — second re-cut (2026-12-11)
+
+```
+$ git rev-parse deepseek-build-freeze-2026-11-27^{}
+cb55da640d1820a4c1bffb5eb5c94f0d93abcde1
+$ git rev-parse deepseek-build
+cb55da640d1820a4c1bffb5eb5c94f0d93abcde1
+$ git rev-parse open-build
+cb55da640d1820a4c1bffb5eb5c94f0d93abcde1
+
+$ git ls-remote origin refs/heads/deepseek-build refs/heads/open-build 'refs/tags/deepseek-build-freeze-2026-11-27*'
+cb55da640d1820a4c1bffb5eb5c94f0d93abcde1  refs/heads/deepseek-build
+cb55da640d1820a4c1bffb5eb5c94f0d93abcde1  refs/heads/open-build
+b319e6ef1c4eb8697ae79efef2084276f8cb0256  refs/tags/deepseek-build-freeze-2026-11-27
+cb55da640d1820a4c1bffb5eb5c94f0d93abcde1  refs/tags/deepseek-build-freeze-2026-11-27^{}
+
+$ git tag -l 'v*'                     # the marker is not among them
+v0.0.1-rc2 v0.0.1-rc3 v0.0.1-rc4 v0.0.1-rc5 v0.1.0-proof1 v0.1.0-proof2
+
+$ gh run list --workflow=release.yml --limit 3   # unchanged; no run from the re-cut pushes
+completed  success    release  release  v0.1.0-proof2  push  45846745156  56m30s  2026-11-27T08:11:25Z
+completed  success    release  release  v0.1.0-proof1  push  45724842211  1h2m6s  2026-11-25T23:54:21Z
+completed  cancelled  rc5: ...  release  v0.0.1-rc5    push  40148719903  1h32m36s  2026-10-25T00:57:37Z
+
+$ gh release view v0.1.0
+release not found            (exit 1)
+$ git ls-remote --tags origin refs/tags/v0.1.0
+                             (empty: absent)
+
+$ git ls-remote origin refs/heads/deepseek 'refs/tags/deepseek-v0.1-snapshot*'
+4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b  refs/heads/deepseek
+68d8590f3c7b0551284786b8166db536e91eb358  refs/tags/deepseek-v0.1-snapshot
+4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b  refs/tags/deepseek-v0.1-snapshot^{}
+```
 
 ## Refs
 
 | Ref | Object | Peeled commit |
 |---|---|---|
-| branch `deepseek-build` | — | the second re-cut commit of 2026-12-11 (first cuts `573805d4`, `479e0248` superseded) |
-| tag `deepseek-build-freeze-2026-11-27` (annotated) | recreated at the second re-cut | the second re-cut commit of 2026-12-11 (earlier objects superseded) |
-| branch `open-build` | — | the second re-cut commit of 2026-12-11 (first cuts `573805d4`, `479e0248` superseded) |
+| branch `deepseek-build` | — | `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` |
+| tag `deepseek-build-freeze-2026-11-27` (annotated) | `b319e6ef1c4eb8697ae79efef2084276f8cb0256` (earlier objects `c335d50c`, `accdaaa5` superseded) | `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` |
+| branch `open-build` | — | `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` |
 | branch `deepseek` (untouched) | — | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 | tag `deepseek-v0.1-snapshot` (untouched) | `68d8590f3c7b0551284786b8166db536e91eb358` | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 
