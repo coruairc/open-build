@@ -218,85 +218,85 @@ Explicitly excluded from this milestone, with the reason.
 
 ## Traceability
 
-Proposed mapping from research synthesis; the roadmapper finalizes it. Each requirement maps to exactly one phase.
+Finalized by the v0.2.0 roadmap. Each requirement maps to exactly one roadmap phase; phases 7–14 continue from v0.1.0's Phase 6.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BACKEND-01 | Phase 1 | Pending |
-| BACKEND-02 | Phase 1 | Pending |
-| BACKEND-03 | Phase 1 | Pending |
-| BACKEND-04 | Phase 1 | Pending |
-| BACKEND-05 | Phase 1 | Pending |
-| BACKEND-06 | Phase 1 | Pending |
-| BACKEND-07 | Phase 1 | Pending |
-| REASON-06 | Phase 1 | Pending |
-| RENAME-01 | Phase 2 | Pending |
-| RENAME-02 | Phase 2 | Pending |
-| RENAME-03 | Phase 2 | Pending |
-| RENAME-04 | Phase 2 | Pending |
-| RENAME-05 | Phase 2 | Pending |
-| RENAME-06 | Phase 2 | Pending |
-| RENAME-07 | Phase 2 | Pending |
-| RENAME-08 | Phase 2 | Pending |
-| RENAME-09 | Phase 2 | Pending |
-| RENAME-10 | Phase 2 | Pending |
-| RENAME-11 | Phase 2 | Pending |
-| REG-01 | Phase 3 | Pending |
-| REG-02 | Phase 3 | Pending |
-| REG-03 | Phase 3 | Pending |
-| REG-04 | Phase 3 | Pending |
-| REG-05 | Phase 3 | Pending |
-| REG-06 | Phase 3 | Pending |
-| REG-07 | Phase 3 | Pending |
-| BIND-01 | Phase 3 | Pending |
-| BIND-02 | Phase 3 | Pending |
-| BIND-03 | Phase 3 | Pending |
-| BIND-04 | Phase 3 | Pending |
-| BIND-05 | Phase 3 | Pending |
-| BIND-06 | Phase 3 | Pending |
-| BIND-07 | Phase 3 | Pending |
-| BIND-08 | Phase 3 | Pending |
-| BACKEND-08 | Phase 3 | Pending |
-| REASON-01 | Phase 4 | Pending |
-| REASON-02 | Phase 4 | Pending |
-| REASON-03 | Phase 4 | Pending |
-| REASON-04 | Phase 4 | Pending |
-| REASON-05 | Phase 4 | Pending |
-| REASON-07 | Phase 4 | Pending |
-| BACKEND-09 | Phase 4 | Pending |
-| ADAPT-01 | Phase 4 | Pending |
-| ADAPT-07 | Phase 4 | Pending |
-| ROUTE-01 | Phase 5 | Pending |
-| ROUTE-02 | Phase 5 | Pending |
-| ROUTE-03 | Phase 5 | Pending |
-| ROUTE-04 | Phase 5 | Pending |
-| ROUTE-05 | Phase 5 | Pending |
-| ROUTE-06 | Phase 5 | Pending |
-| ROUTE-07 | Phase 5 | Pending |
-| ROUTE-08 | Phase 5 | Pending |
-| QUAL-01 | Phase 6 | Pending |
-| ADAPT-02 | Phase 6 | Pending |
-| ADAPT-03 | Phase 6 | Pending |
-| ADAPT-04 | Phase 6 | Pending |
-| ADAPT-05 | Phase 6 | Pending |
-| ADAPT-06 | Phase 6 | Pending |
-| ADAPT-08 | Phase 6 | Pending |
-| QUAL-02 | Phase 7 | Pending |
-| QUAL-03 | Phase 7 | Pending |
-| QUAL-04 | Phase 7 | Pending |
-| QUAL-05 | Phase 7 | Pending |
-| QUAL-06 | Phase 7 | Pending |
-| QUAL-07 | Phase 7 | Pending |
-| QUAL-08 | Phase 7 | Pending |
-| QUAL-09 | Phase 7 | Pending |
-| GATE-01 | Phase 8 | Pending |
-| GATE-02 | Phase 8 | Pending |
-| GATE-03 | Phase 8 | Pending |
-| GATE-04 | Phase 8 | Pending |
-| GATE-05 | Phase 8 | Pending |
-| GATE-06 | Phase 8 | Pending |
-| GATE-07 | Phase 8 | Pending |
-| GATE-08 | Phase 8 | Pending |
+| BACKEND-01 | Phase 7 | Pending |
+| BACKEND-02 | Phase 7 | Pending |
+| BACKEND-03 | Phase 7 | Pending |
+| BACKEND-04 | Phase 7 | Pending |
+| BACKEND-05 | Phase 7 | Pending |
+| BACKEND-06 | Phase 7 | Pending |
+| BACKEND-07 | Phase 7 | Pending |
+| REASON-06 | Phase 7 | Pending |
+| RENAME-01 | Phase 8 | Pending |
+| RENAME-02 | Phase 8 | Pending |
+| RENAME-03 | Phase 8 | Pending |
+| RENAME-04 | Phase 8 | Pending |
+| RENAME-05 | Phase 8 | Pending |
+| RENAME-06 | Phase 8 | Pending |
+| RENAME-07 | Phase 8 | Pending |
+| RENAME-08 | Phase 8 | Pending |
+| RENAME-09 | Phase 8 | Pending |
+| RENAME-10 | Phase 8 | Pending |
+| RENAME-11 | Phase 8 | Pending |
+| REG-01 | Phase 9 | Pending |
+| REG-02 | Phase 9 | Pending |
+| REG-03 | Phase 9 | Pending |
+| REG-04 | Phase 9 | Pending |
+| REG-05 | Phase 9 | Pending |
+| REG-06 | Phase 9 | Pending |
+| REG-07 | Phase 9 | Pending |
+| BIND-01 | Phase 9 | Pending |
+| BIND-02 | Phase 9 | Pending |
+| BIND-03 | Phase 9 | Pending |
+| BIND-04 | Phase 9 | Pending |
+| BIND-05 | Phase 9 | Pending |
+| BIND-06 | Phase 9 | Pending |
+| BIND-07 | Phase 9 | Pending |
+| BIND-08 | Phase 9 | Pending |
+| BACKEND-08 | Phase 9 | Pending |
+| REASON-01 | Phase 10 | Pending |
+| REASON-02 | Phase 10 | Pending |
+| REASON-03 | Phase 10 | Pending |
+| REASON-04 | Phase 10 | Pending |
+| REASON-05 | Phase 10 | Pending |
+| REASON-07 | Phase 10 | Pending |
+| BACKEND-09 | Phase 10 | Pending |
+| ADAPT-01 | Phase 10 | Pending |
+| ADAPT-07 | Phase 10 | Pending |
+| ROUTE-01 | Phase 11 | Pending |
+| ROUTE-02 | Phase 11 | Pending |
+| ROUTE-03 | Phase 11 | Pending |
+| ROUTE-04 | Phase 11 | Pending |
+| ROUTE-05 | Phase 11 | Pending |
+| ROUTE-06 | Phase 11 | Pending |
+| ROUTE-07 | Phase 11 | Pending |
+| ROUTE-08 | Phase 11 | Pending |
+| QUAL-01 | Phase 12 | Pending |
+| ADAPT-02 | Phase 12 | Pending |
+| ADAPT-03 | Phase 12 | Pending |
+| ADAPT-04 | Phase 12 | Pending |
+| ADAPT-05 | Phase 12 | Pending |
+| ADAPT-06 | Phase 12 | Pending |
+| ADAPT-08 | Phase 12 | Pending |
+| QUAL-02 | Phase 13 | Pending |
+| QUAL-03 | Phase 13 | Pending |
+| QUAL-04 | Phase 13 | Pending |
+| QUAL-05 | Phase 13 | Pending |
+| QUAL-06 | Phase 13 | Pending |
+| QUAL-07 | Phase 13 | Pending |
+| QUAL-08 | Phase 13 | Pending |
+| QUAL-09 | Phase 13 | Pending |
+| GATE-01 | Phase 14 | Pending |
+| GATE-02 | Phase 14 | Pending |
+| GATE-03 | Phase 14 | Pending |
+| GATE-04 | Phase 14 | Pending |
+| GATE-05 | Phase 14 | Pending |
+| GATE-06 | Phase 14 | Pending |
+| GATE-07 | Phase 14 | Pending |
+| GATE-08 | Phase 14 | Pending |
 
 **Coverage:**
 - v1 requirements: 75 total
@@ -305,4 +305,4 @@ Proposed mapping from research synthesis; the roadmapper finalizes it. Each requ
 
 ---
 *Requirements defined: 2026-12-11*
-*Last updated: 2026-12-11 after research synthesis*
+*Last updated: 2026-12-11 after v0.2.0 roadmap creation*
