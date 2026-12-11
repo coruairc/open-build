@@ -1893,6 +1893,122 @@ fn model_chat_completions_backend_does_not_auto_default_supports_reasoning_effor
         "ChatCompletions backend must not auto-default supports_reasoning_effort=true",
     );
 }
+/// A Messages model with no auth scheme resolves to `x-api-key`; other backends keep Bearer.
+/// Covers both model-construction paths: a `[model.*]` config override and a built-in
+/// catalog entry (`ModelInfo::from_config`).
+#[test]
+fn messages_backend_defaults_auth_to_x_api_key() {
+    let raw_config: toml::Value = toml::from_str(
+        r#"
+            [model.my-messages]
+            model = "upstream-messages-model"
+            base_url = "https://api.example.com/v1"
+            context_window = 200000
+            api_backend = "messages"
+            "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+    let resolved = resolve_model_list(&cfg, None);
+    let model = resolved.get("my-messages").expect("model should exist");
+    assert_eq!(model.info.auth_scheme, AuthScheme::XApiKey);
+    for backend in [ApiBackend::ChatCompletions, ApiBackend::Responses] {
+        let raw_config: toml::Value = toml::from_str(&format!(
+            r#"
+            [model.my-other]
+            model = "upstream-other-model"
+            base_url = "https://api.example.com/v1"
+            context_window = 200000
+            api_backend = "{backend}"
+            "#,
+            backend = match backend {
+                ApiBackend::ChatCompletions => "chat_completions",
+                ApiBackend::Responses => "responses",
+                ApiBackend::Messages => unreachable!("backends loop excludes Messages"),
+            },
+        ))
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let model = resolved.get("my-other").expect("model should exist");
+        assert_eq!(model.info.auth_scheme, AuthScheme::Bearer);
+    }
+    let catalog_messages = ModelEntryConfig {
+        model: "catalog-messages".to_string(),
+        base_url: "https://api.example.com/v1".to_string(),
+        context_window: NonZeroU64::new(200_000).unwrap(),
+        api_backend: ApiBackend::Messages,
+        ..Default::default()
+    };
+    assert_eq!(
+        ModelInfo::from_config(&catalog_messages).auth_scheme,
+        AuthScheme::XApiKey
+    );
+    for backend in [ApiBackend::ChatCompletions, ApiBackend::Responses] {
+        let catalog_other = ModelEntryConfig {
+            model: "catalog-other".to_string(),
+            base_url: "https://api.example.com/v1".to_string(),
+            context_window: NonZeroU64::new(200_000).unwrap(),
+            api_backend: backend,
+            ..Default::default()
+        };
+        assert_eq!(
+            ModelInfo::from_config(&catalog_other).auth_scheme,
+            AuthScheme::Bearer
+        );
+    }
+}
+/// Messages models expose reasoning effort by default; an explicit false wins and
+/// non-Messages backends keep their existing default (false).
+#[test]
+fn messages_backend_auto_enables_reasoning_effort() {
+    let parse = |toml_src: &str, key: &str| {
+        let raw_config: toml::Value = toml::from_str(toml_src).unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        resolved.get(key).expect("model should exist").info.supports_reasoning_effort
+    };
+    assert!(
+        parse(
+            r#"
+            [model.my-messages]
+            model = "upstream-messages-model"
+            base_url = "https://api.example.com/v1"
+            context_window = 200000
+            api_backend = "messages"
+            "#,
+            "my-messages",
+        ),
+        "Messages backend must auto-enable supports_reasoning_effort when unset",
+    );
+    assert!(
+        !parse(
+            r#"
+            [model.my-messages-off]
+            model = "upstream-messages-model-off"
+            base_url = "https://api.example.com/v1"
+            context_window = 200000
+            api_backend = "messages"
+            supports_reasoning_effort = false
+            "#,
+            "my-messages-off",
+        ),
+        "an explicit supports_reasoning_effort = false must win",
+    );
+    assert!(
+        !parse(
+            r#"
+            [model.my-responses]
+            model = "upstream-responses-model"
+            base_url = "https://api.example.com/v1"
+            context_window = 200000
+            api_backend = "responses"
+            "#,
+            "my-responses",
+        ),
+        "non-Messages backends must not auto-enable supports_reasoning_effort",
+    );
+}
 #[test]
 fn model_api_backend_defaults_to_chat_completions() {
     let raw_config: toml::Value = toml::from_str(

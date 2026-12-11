@@ -3155,6 +3155,15 @@ pub struct ConfigModelOverride {
     pub stream_tool_calls: Option<bool>,
     pub reasoning_summary: Option<ReasoningSummary>,
 }
+/// The auth scheme a model entry uses when its `auth_scheme` is unset: the Messages API
+/// authenticates with the provider's `x-api-key` header; every other backend keeps
+/// `AuthScheme::default()` (Bearer).
+fn default_auth_scheme_for(api_backend: &ApiBackend) -> AuthScheme {
+    match api_backend {
+        ApiBackend::Messages => AuthScheme::XApiKey,
+        _ => AuthScheme::default(),
+    }
+}
 impl ConfigModelOverride {
     pub(crate) fn apply(
         &self,
@@ -3255,6 +3264,12 @@ impl ConfigModelOverride {
         }
         if let Some(v) = self.supports_reasoning_effort {
             entry.info.supports_reasoning_effort = v;
+        } else if !entry.info.supports_reasoning_effort
+            && matches!(entry.info.api_backend, ApiBackend::Messages)
+        {
+            // Messages models expose reasoning effort (`output_config.effort`) by default;
+            // an explicit `supports_reasoning_effort = false` in the same entry still wins.
+            entry.info.supports_reasoning_effort = true;
         }
         if !self.reasoning_efforts.is_empty() {
             entry.info.reasoning_efforts = self.reasoning_efforts.clone();
@@ -3294,6 +3309,13 @@ impl ConfigModelOverride {
             && (self.api_key.is_some() || self.env_key.is_some() || self.auth_provider.is_some())
         {
             entry.info.supported_in_api = true;
+        }
+        // A `[model.*]` override carries no `auth_scheme`, so a Messages entry that
+        // resolved to the default scheme takes the provider's `x-api-key` header.
+        if entry.info.api_backend == ApiBackend::Messages
+            && entry.info.auth_scheme == AuthScheme::default()
+        {
+            entry.info.auth_scheme = default_auth_scheme_for(&entry.info.api_backend);
         }
         entry
     }
@@ -3460,7 +3482,9 @@ impl ModelInfo {
             temperature: entry.temperature,
             top_p: entry.top_p,
             api_backend: entry.api_backend.clone(),
-            auth_scheme: entry.auth_scheme.unwrap_or_default(),
+            auth_scheme: entry
+                .auth_scheme
+                .unwrap_or_else(|| default_auth_scheme_for(&entry.api_backend)),
             extra_headers: entry.extra_headers.clone(),
             query_params: IndexMap::new(),
             env_http_headers: IndexMap::new(),

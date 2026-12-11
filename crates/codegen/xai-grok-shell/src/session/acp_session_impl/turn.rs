@@ -30,6 +30,30 @@ enum StructuredOutputStep {
     Proceed,
 }
 const TASK_ABORTED_CANCELLATION_CATEGORY: &str = "task_aborted";
+
+/// A refusal-class stop (Anthropic `refusal`, OpenAI `content_filter`): the provider
+/// declined the turn. It is never success and is never retried.
+fn stop_is_refusal(stop_reason: Option<xai_grok_sampling_types::StopReason>) -> bool {
+    stop_reason.is_some_and(xai_grok_sampling_types::StopReason::is_refusal)
+}
+
+/// The reported end of a completed turn: a refusal first, then a truncation-class stop
+/// (`Length`, `ContextWindowExceeded`, `Incomplete`) or an exhausted salvage budget.
+fn completed_stop(
+    stop_reason: Option<xai_grok_sampling_types::StopReason>,
+    salvage_truncated: bool,
+    refusal_explanation: String,
+) -> CompletedStop {
+    if stop_is_refusal(stop_reason) {
+        CompletedStop::Refusal(refusal_explanation)
+    } else if stop_reason.is_some_and(xai_grok_sampling_types::StopReason::is_truncation)
+        || salvage_truncated
+    {
+        CompletedStop::MaxTokens
+    } else {
+        CompletedStop::EndTurn
+    }
+}
 /// Outcome-specific fields of a completed-turn telemetry row.
 struct TurnTelemetryOutcome {
     outcome: xai_grok_telemetry::events::Outcome,
@@ -3381,8 +3405,7 @@ impl SessionActor {
             let fallback_text = response.fallback_text();
             let stop_reason = response.stop_reason;
             let response_is_empty = response.is_empty();
-            let turn_refused =
-                stop_reason == Some(xai_grok_sampling_types::StopReason::ContentFilter);
+            let turn_refused = stop_is_refusal(stop_reason);
             let refusal_explanation = response.stop_message.clone();
             let final_answer_text = json_schema.is_some().then(|| response.assistant_text());
             match length_salvage_streak.on_sample(
@@ -3449,6 +3472,9 @@ impl SessionActor {
                 .await;
             }
             self.send_buffered_xai_update(response_completed).await;
+            // The JSON-schema continuation gates below stay on literal `Length`:
+            // `LengthPolicy` is the single salvage authority for truncation-class stops,
+            // so widening them to `is_truncation()` would double-handle the stop.
             let schema_complete_at_cap = if stop_reason
                 == Some(xai_grok_sampling_types::StopReason::Length)
                 && tool_calls.is_empty()
@@ -3471,6 +3497,7 @@ impl SessionActor {
                     })),
                 );
             }
+            // Continuation-on-`Length` only (see the single-authority note above).
             if stop_reason == Some(xai_grok_sampling_types::StopReason::Length)
                 && tool_calls.is_empty()
                 && schema_complete_at_cap.is_none()
@@ -3616,13 +3643,11 @@ impl SessionActor {
                 return Ok(TurnOutcome::Completed {
                     tools_called: turn_tools_called,
                     structured_output,
-                    stop: if turn_refused {
-                        CompletedStop::Refusal(refusal_explanation.clone().unwrap_or_default())
-                    } else if salvage.is_truncated() {
-                        CompletedStop::MaxTokens
-                    } else {
-                        CompletedStop::EndTurn
-                    },
+                    stop: completed_stop(
+                        stop_reason,
+                        salvage.is_truncated(),
+                        refusal_explanation.clone().unwrap_or_default(),
+                    ),
                 });
             }
             salvage.step_boundary();
@@ -3647,11 +3672,11 @@ impl SessionActor {
                         return Ok(TurnOutcome::Completed {
                             tools_called: turn_tools_called,
                             structured_output: Some(validated),
-                            stop: if salvage.is_truncated() {
-                                CompletedStop::MaxTokens
-                            } else {
-                                CompletedStop::EndTurn
-                            },
+                            stop: completed_stop(
+                                stop_reason,
+                                salvage.is_truncated(),
+                                refusal_explanation.clone().unwrap_or_default(),
+                            ),
                         });
                     }
                     StructuredOutputStep::Retry => continue,
@@ -4374,5 +4399,67 @@ mod last_sample_span_tests {
         );
         assert_eq!(f.bools.get("last_sample.has_tool_call"), Some(&true));
         assert_eq!(f.i64s.get("last_sample.output_tokens"), Some(&3));
+    }
+}
+#[cfg(test)]
+mod stop_classification_tests {
+    use super::{CompletedStop, completed_stop, stop_is_refusal};
+    use xai_grok_sampling_types::StopReason;
+    /// Both refusal spellings (Anthropic `refusal`, OpenAI `content_filter`) count as a
+    /// refusal, and a refusal reports as `Refusal` — never `EndTurn` or `MaxTokens`.
+    #[test]
+    fn refusal_class_stops_are_reported_as_refusals() {
+        for reason in [StopReason::Refusal, StopReason::ContentFilter] {
+            assert!(stop_is_refusal(Some(reason)), "{reason:?} must be a refusal");
+            match completed_stop(Some(reason), false, "blocked by policy".to_string()) {
+                CompletedStop::Refusal(explanation) => {
+                    assert_eq!(explanation, "blocked by policy");
+                }
+                _ => panic!("{reason:?} must report CompletedStop::Refusal"),
+            }
+        }
+    }
+    /// Every truncation-class stop reports a truncation-class end, even when the
+    /// salvage budget did not run (`salvage.is_truncated()` false).
+    #[test]
+    fn truncation_class_stops_are_reported_as_max_tokens() {
+        for reason in [
+            StopReason::Length,
+            StopReason::ContextWindowExceeded,
+            StopReason::Incomplete,
+        ] {
+            assert!(
+                matches!(
+                    completed_stop(Some(reason), false, String::new()),
+                    CompletedStop::MaxTokens
+                ),
+                "{reason:?} must report CompletedStop::MaxTokens"
+            );
+        }
+        // An exhausted salvage budget is truncation even when the last stop is not.
+        assert!(matches!(
+            completed_stop(None, true, String::new()),
+            CompletedStop::MaxTokens
+        ));
+    }
+    /// Non-refusal, non-truncation stops (and an absent stop) end the turn normally.
+    #[test]
+    fn ordinary_stops_end_the_turn() {
+        for reason in [
+            None,
+            Some(StopReason::Stop),
+            Some(StopReason::ToolCalls),
+            Some(StopReason::StopSequence),
+            Some(StopReason::Pause),
+        ] {
+            assert!(!stop_is_refusal(reason), "{reason:?} is not a refusal");
+            assert!(
+                matches!(
+                    completed_stop(reason, false, String::new()),
+                    CompletedStop::EndTurn
+                ),
+                "{reason:?} must report CompletedStop::EndTurn"
+            );
+        }
     }
 }
