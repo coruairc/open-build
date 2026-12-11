@@ -48,17 +48,17 @@ Requirements for this milestone. Each maps to exactly one roadmap phase. P0 = mu
 
 - [x] **BACKEND-01** (P0): `ApiBackend` has `ChatCompletions`, `Responses`, `Messages` with serde `chat_completions`/`responses`/`messages`; restored per-variant `supports_native_schema` (Messages false), `forwards_prompt_cache_key` (Responses true), `default_max_request_bytes` (50 MiB/50 MiB/30 MB).
   - Verify: Enum/serde tests; config values from the user guide parse
-- [ ] **BACKEND-02** (P0): Messages backend sends `{base}/messages` with default `x-api-key`, a configurable required `anthropic-version`, and required `max_tokens` (validated, `budget_tokens < max_tokens`); top-level `system`; `tool_use`/`tool_result` blocks; streaming `thinking`/`signature_delta`; usage full prompt = input + cache read + cache creation.
+- [x] **BACKEND-02** (P0): Messages backend sends `{base}/messages` with default `x-api-key`, a configurable required `anthropic-version`, and required `max_tokens` (validated, `budget_tokens < max_tokens`); top-level `system`; `tool_use`/`tool_result` blocks; streaming `thinking`/`signature_delta`; usage full prompt = input + cache read + cache creation.
   - Verify: Raw request-byte and SSE fixtures; token invariant on known numbers
-- [ ] **BACKEND-03** (P0): Responses backend sends `/responses` with `store:false`, input item array, flat function tools, `instructions`, `reasoning.effort`; `function_call`/`function_call_output` paired by `call_id`; usage from `response.completed`; `incomplete_details`/`failed` mapped; `patch_reasoning_text_types` retained.
+- [x] **BACKEND-03** (P0): Responses backend sends `/responses` with `store:false`, input item array, flat function tools, `instructions`, `reasoning.effort`; `function_call`/`function_call_output` paired by `call_id`; usage from `response.completed`; `incomplete_details`/`failed` mapped; `patch_reasoning_text_types` retained.
   - Verify: Mock server request/response tests
 - [x] **BACKEND-04** (P0): SSE decoding is tolerant: parse the event envelope first; unknown non-terminal events are skipped with a debug log; unknown output items are retained as raw JSON for replay; terminal `message_delta`/`completed` parsing cannot discard already-streamed content; no `[DONE]` assumption outside Chat Completions.
   - Verify: Adversarial event corpus + unknown-event fixture
-- [ ] **BACKEND-05** (P0): `StopReason` is extended (Stop, Length, ToolCalls, ContentFilter, StopSequence, Pause, Refusal, ContextWindowExceeded, Incomplete, ProviderUnavailable, Interrupted, ProtocolError) with the raw provider reason retained; truncation/filter/incomplete beats tool intent; an incomplete tool call is never executed.
+- [x] **BACKEND-05** (P0): `StopReason` is extended (Stop, Length, ToolCalls, ContentFilter, StopSequence, Pause, Refusal, ContextWindowExceeded, Incomplete, ProviderUnavailable, Interrupted, ProtocolError) with the raw provider reason retained; truncation/filter/incomplete beats tool intent; an incomplete tool call is never executed.
   - Verify: Table-driven stop values incl. incomplete-with-tool-call
 - [x] **BACKEND-06** (P0): Each backend passes a raw-SSE and request-byte conformance suite: create, stream, parallel tool calls, thinking, usage, 429/5xx, and a 3+ turn tool loop; assertions cover path, auth header, required fields, system placement, and tool schema shape.
   - Verify: `wiremock` suite; byte-boundary split property test
-- [ ] **BACKEND-07** (P1): Compaction, title, recap, turn-summary, and prompt-suggestion side calls dispatch per backend and complete a session on a non-Chat model.
+- [x] **BACKEND-07** (P1): Compaction, title, recap, turn-summary, and prompt-suggestion side calls dispatch per backend and complete a session on a non-Chat model.
   - Verify: Forced compaction/summary test on Messages and Responses
 - [ ] **BACKEND-08** (P1): Final request assembly applies per-backend/provider policy: product tracking headers only to the built-in DeepSeek provider; auth/version/content headers by scheme; `max_request_bytes` per backend; `env_http_headers` included; no credential header outside the binding origin.
   - Verify: Header snapshot tests; header-policy unit tests
@@ -223,12 +223,12 @@ Finalized by the v0.2.0 roadmap. Each requirement maps to exactly one roadmap ph
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | BACKEND-01 | Phase 7 | Complete |
-| BACKEND-02 | Phase 7 | Pending |
-| BACKEND-03 | Phase 7 | Pending |
+| BACKEND-02 | Phase 7 | Complete |
+| BACKEND-03 | Phase 7 | Complete |
 | BACKEND-04 | Phase 7 | Complete |
-| BACKEND-05 | Phase 7 | Pending |
+| BACKEND-05 | Phase 7 | Complete |
 | BACKEND-06 | Phase 7 | Complete |
-| BACKEND-07 | Phase 7 | Pending |
+| BACKEND-07 | Phase 7 | Complete |
 | REASON-06 | Phase 7 | Complete |
 | RENAME-01 | Phase 8 | Pending |
 | RENAME-02 | Phase 8 | Pending |
