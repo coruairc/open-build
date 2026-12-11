@@ -4,11 +4,17 @@
 //! Each backend owns its own wire conversion in a sibling module.
 
 mod chat_completions;
+mod messages;
+mod responses;
 
 pub use chat_completions::{
     REASONING_PLACEHOLDER, chat_response_message_to_conversation_items,
     conversation_item_to_chat_message, conversation_to_chat_messages,
     ensure_reasoning_content_for_tool_calls,
+};
+pub use messages::build_messages_request;
+pub use responses::{
+    extra_tool_entries, patch_reasoning_text_types, response_to_conversation_items,
 };
 
 use std::sync::Arc;
@@ -571,13 +577,13 @@ pub enum LengthPolicy {
 /// Outcome of applying a [`LengthPolicy`] to a completed response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LengthVerdict {
-    /// The stop reason is not `Length`; the policy does not apply.
+    /// The stop reason is not truncation-class; the policy does not apply.
     Pass,
-    /// A `Length` stop delivered with its partial text content.
+    /// A truncation-class stop delivered with its partial text content.
     Salvage,
-    /// A `Length` stop delivered with its completed tool calls.
+    /// A truncation-class stop delivered with its completed tool calls.
     SalvageToolCalls,
-    /// A `Length` stop the policy rejects (`MaxTokensTruncation`).
+    /// A truncation-class stop the policy rejects (`MaxTokensTruncation`).
     Fail,
 }
 
@@ -586,7 +592,10 @@ impl LengthPolicy {
     /// The xAI server never emits a completed `tool_calls` entry for a truncated call.
     /// ChatCompletions and Responses rewrite Length-with-tools to `ToolCalls` at the stream layer, so those never reach it.
     pub fn verdict(self, response: &ConversationResponse) -> LengthVerdict {
-        if response.stop_reason != Some(StopReason::Length) {
+        if !response
+            .stop_reason
+            .is_some_and(StopReason::is_truncation)
+        {
             return LengthVerdict::Pass;
         }
         let tool_calls = response.tool_calls();
@@ -754,6 +763,39 @@ pub enum StopReason {
     ToolCalls,
     /// Content was filtered
     ContentFilter,
+    /// Model emitted a configured stop sequence
+    StopSequence,
+    /// The Messages API asked the caller to pause and continue
+    Pause,
+    /// The provider refused to continue (e.g. an Anthropic ToS auto-refusal)
+    Refusal,
+    /// The model exceeded its context window
+    ContextWindowExceeded,
+    /// The response was left incomplete for a reason other than the output budget
+    Incomplete,
+    /// The provider was unavailable
+    ProviderUnavailable,
+    /// The turn was interrupted mid-flight
+    Interrupted,
+    /// The stream or wire payload violated the protocol
+    ProtocolError,
+}
+
+impl StopReason {
+    /// Truncation-class stops: the response was cut short rather than finished, so
+    /// [`LengthPolicy`] must apply even when the wire stop is not literally `Length`.
+    pub fn is_truncation(self) -> bool {
+        matches!(
+            self,
+            Self::Length | Self::ContextWindowExceeded | Self::Incomplete
+        )
+    }
+
+    /// Refusal-class stops: the provider declined to generate. Tool calls accompanying
+    /// one of these are dropped, not executed.
+    pub fn is_refusal(self) -> bool {
+        matches!(self, Self::ContentFilter | Self::Refusal)
+    }
 }
 impl From<FinishReason> for StopReason {
     fn from(fr: FinishReason) -> Self {
@@ -2265,6 +2307,103 @@ mod tests {
     use super::*;
     use crate::tool_overrides::*;
     use assert_matches::assert_matches;
+
+    #[test]
+    fn neutral_stop_reason_classifies_truncation_and_refusal() {
+        let all = [
+            StopReason::Stop,
+            StopReason::Length,
+            StopReason::ToolCalls,
+            StopReason::ContentFilter,
+            StopReason::StopSequence,
+            StopReason::Pause,
+            StopReason::Refusal,
+            StopReason::ContextWindowExceeded,
+            StopReason::Incomplete,
+            StopReason::ProviderUnavailable,
+            StopReason::Interrupted,
+            StopReason::ProtocolError,
+        ];
+        for reason in all {
+            assert_eq!(
+                reason.is_truncation(),
+                matches!(
+                    reason,
+                    StopReason::Length
+                        | StopReason::ContextWindowExceeded
+                        | StopReason::Incomplete
+                ),
+                "is_truncation for {reason:?}"
+            );
+            assert_eq!(
+                reason.is_refusal(),
+                matches!(reason, StopReason::ContentFilter | StopReason::Refusal),
+                "is_refusal for {reason:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn length_policy_verdict_uses_truncation_set() {
+        let truncation_set = [
+            StopReason::Length,
+            StopReason::ContextWindowExceeded,
+            StopReason::Incomplete,
+        ];
+
+        // Text-only truncation fails the default policy and salvages under CompletePartial,
+        // exactly as a literal `Length` stop does.
+        for stop in truncation_set {
+            let mut response = make_response(ConversationItem::Assistant(AssistantItem {
+                content: "partial answer".into(),
+                tool_calls: vec![],
+                model_id: None,
+                model_fingerprint: None,
+                reasoning_effort: None,
+            }));
+            response.stop_reason = Some(stop);
+            assert_eq!(
+                LengthPolicy::default().verdict(&response),
+                LengthVerdict::Fail,
+                "default policy for {stop:?}"
+            );
+            assert_eq!(
+                LengthPolicy::CompletePartial.verdict(&response),
+                LengthVerdict::Salvage,
+                "CompletePartial for {stop:?}"
+            );
+        }
+
+        // Empty arguments are the zero-arg convention, so the tool-call salvage branch
+        // applies to the truncation set too.
+        for stop in truncation_set {
+            let mut response = make_response(ConversationItem::Assistant(AssistantItem {
+                content: String::new().into(),
+                tool_calls: vec![ToolCall {
+                    id: "call_1".into(),
+                    name: "noop".to_string(),
+                    arguments: String::new().into(),
+                }],
+                model_id: None,
+                model_fingerprint: None,
+                reasoning_effort: None,
+            }));
+            response.stop_reason = Some(stop);
+            assert_eq!(
+                LengthPolicy::default().verdict(&response),
+                LengthVerdict::SalvageToolCalls,
+                "zero-arg salvage for {stop:?}"
+            );
+        }
+
+        // A non-truncation stop is untouched by the policy.
+        let mut response = make_response(ConversationItem::user("hi"));
+        response.stop_reason = Some(StopReason::ToolCalls);
+        assert_eq!(
+            LengthPolicy::Fail.verdict(&response),
+            LengthVerdict::Pass
+        );
+    }
 
     /// `forwards_prompt_cache_key()` must stay honest against the mapping: a key that
     /// never reaches the wire looks like a 0% cache hit, not a bug. Chat Completions
