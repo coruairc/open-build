@@ -5,16 +5,16 @@ milestone_name: Open Build
 current_phase: 7
 current_phase_name: Backend Restoration (Messages + Responses)
 status: executing
-stopped_at: v0.2.0 roadmap created (Phases 7–14); next is Phase 7 planning.
-last_updated: "2026-12-11T21:17:37.869Z"
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-12-11T21:27:23.621Z"
 last_activity: 2026-12-11
-last_activity_desc: "v0.2.0 roadmap created: Phases 7–14, 75/75 v1 requirements mapped."
-state_head: 1605ac058c726b5b8ce0fbcf10e7431cd679dffc
+last_activity_desc: Phase 7 execution started
+state_head: d58d93ec4c839464ea4e4458b6120d216adf8ae2
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # Project State
@@ -24,14 +24,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** One key in, a trustworthy daily coding agent out: the right model on every turn, zero traffic to any host you did not configure, and a release you can install with confidence.
-**Current focus:** v0.2.0 Open Build — Phase 7, Backend Restoration (Messages + Responses).
+**Current focus:** Phase 7 — Backend Restoration (Messages + Responses)
 
 ## Current Position
 
-Phase: 7 (Backend Restoration (Messages + Responses)) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
+Phase: 7 (Backend Restoration (Messages + Responses)) — EXECUTING
+Plan: 2 of 5
 Status: Ready to execute
-Last activity: 2026-12-11 — v0.2.0 roadmap created: Phases 7–14, 75/75 v1 requirements mapped.
+Last activity: 2026-12-11 — Phase 7 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -50,6 +50,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: —
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 7 P01 | 9 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -66,6 +71,7 @@ Full log in PROJECT.md Key Decisions. Locked for v0.2.0:
 - Canonical repo is `coruairc/open-build`; `DEEPSEEK_API_KEY` stays the DeepSeek provider key; `xai-grok-*` crate names stay (D2).
 - The milestone does not publish `v0.2.0`; the author publishes. No new outbound destination: `check-egress.sh --strict` and `key-leak-check.sh` stay green.
 - Restored backends come from `1eeb322d^` as-is; reasoning is neutralized in Phase 10, not during restoration.
+- [Phase 7]: Sampler and shell compile-order arms fail closed for Responses/Messages until 07-02 Task 3 and 07-05 Task 2 wire the real dispatch
 
 ### Pending Todos
 
@@ -90,8 +96,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11
-Stopped at: v0.2.0 roadmap created (Phases 7–14); next is Phase 7 planning.
+Last session: 2026-12-11T21:27:23.593Z
+Stopped at: Completed 07-01-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

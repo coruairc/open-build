@@ -46,7 +46,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase. P0 = mu
 
 ### BACKEND — Native Anthropic Messages + OpenAI Responses backends
 
-- [ ] **BACKEND-01** (P0): `ApiBackend` has `ChatCompletions`, `Responses`, `Messages` with serde `chat_completions`/`responses`/`messages`; restored per-variant `supports_native_schema` (Messages false), `forwards_prompt_cache_key` (Responses true), `default_max_request_bytes` (50 MiB/50 MiB/30 MB).
+- [x] **BACKEND-01** (P0): `ApiBackend` has `ChatCompletions`, `Responses`, `Messages` with serde `chat_completions`/`responses`/`messages`; restored per-variant `supports_native_schema` (Messages false), `forwards_prompt_cache_key` (Responses true), `default_max_request_bytes` (50 MiB/50 MiB/30 MB).
   - Verify: Enum/serde tests; config values from the user guide parse
 - [ ] **BACKEND-02** (P0): Messages backend sends `{base}/messages` with default `x-api-key`, a configurable required `anthropic-version`, and required `max_tokens` (validated, `budget_tokens < max_tokens`); top-level `system`; `tool_use`/`tool_result` blocks; streaming `thinking`/`signature_delta`; usage full prompt = input + cache read + cache creation.
   - Verify: Raw request-byte and SSE fixtures; token invariant on known numbers
@@ -222,7 +222,7 @@ Finalized by the v0.2.0 roadmap. Each requirement maps to exactly one roadmap ph
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BACKEND-01 | Phase 7 | Pending |
+| BACKEND-01 | Phase 7 | Complete |
 | BACKEND-02 | Phase 7 | Pending |
 | BACKEND-03 | Phase 7 | Pending |
 | BACKEND-04 | Phase 7 | Pending |

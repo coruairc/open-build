@@ -1,12 +1,53 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v0.2.0",
-  "phases": [],
+  "milestone": "v0.2.0 — Open Build",
+  "phases": [
+    {
+      "number": "7",
+      "name": "Backend Restoration (Messages + Responses)",
+      "status": "in_progress"
+    },
+    {
+      "number": "8",
+      "name": "Rename Foundation + Internal GROK_* Codemod",
+      "status": "pending"
+    },
+    {
+      "number": "9",
+      "name": "Provider Registry + Per-Provider Credentials + Key-to-Host Binding",
+      "status": "pending"
+    },
+    {
+      "number": "10",
+      "name": "Provider-Neutral Model Layer + Reasoning Replay",
+      "status": "pending"
+    },
+    {
+      "number": "11",
+      "name": "Routing, Pins, /route, Route, Per-Model Cost",
+      "status": "pending"
+    },
+    {
+      "number": "12",
+      "name": "Evaluation Foundation + Model-Adaptive Super-Harness",
+      "status": "pending"
+    },
+    {
+      "number": "13",
+      "name": "Harness Quality and Coding Effectiveness",
+      "status": "pending"
+    },
+    {
+      "number": "14",
+      "name": "Final Gates, Evidence, Release Dry Run",
+      "status": "pending"
+    }
+  ],
   "next": {
-    "command": "/gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 8 · executing"
   },
-  "updated_at": "2026-12-11T19:39:52.519Z"
+  "updated_at": "2026-12-11T21:27:18.364Z"
 }
