@@ -1169,26 +1169,28 @@ mod tests {
         );
     }
 
-    /// Context-window exhaustion ("max_prompt_tokens", the xAI extension) is also a Length cut, not the unknown-reason fallback.
+    /// Context-window exhaustion ("max_prompt_tokens", the xAI extension) is its own
+    /// truncation variant, not the output-length class.
     /// It keeps its wire distinction in `raw_stop_reason`, in the Messages vocabulary.
     #[tokio::test]
-    async fn incomplete_max_prompt_tokens_maps_to_length() {
+    async fn incomplete_max_prompt_tokens_maps_to_context_window_exceeded() {
         assert_eq!(
             stop_reasons_for_incomplete("max_prompt_tokens").await,
             (
-                Some(StopReason::Length),
+                Some(StopReason::ContextWindowExceeded),
                 Some("model_context_window_exceeded".to_string())
             )
         );
     }
 
-    /// A server time-limit cut ("max_time_limit", the xAI extension) is a known Length cut, not the unknown-reason fallback.
-    /// It carries no raw reason (the Messages vocabulary has no word for it).
+    /// A server time-limit cut ("max_time_limit", the xAI extension) maps to the
+    /// `Incomplete` variant; it carries no raw reason (the Messages vocabulary has no
+    /// word for it).
     #[tokio::test]
-    async fn incomplete_max_time_limit_maps_to_length() {
+    async fn incomplete_max_time_limit_maps_to_incomplete() {
         assert_eq!(
             stop_reasons_for_incomplete("max_time_limit").await,
-            (Some(StopReason::Length), None)
+            (Some(StopReason::Incomplete), None)
         );
     }
 
@@ -1226,18 +1228,18 @@ mod tests {
         }
     }
 
-    /// Pins the precedence where tool calls beat an Incomplete status.
-    /// A truncated response that still carries a function call reports ToolCalls, not Length.
-    /// The pair stays coherent: no raw length reason rides along, so the headless output keeps reporting `tool_use` for tool-bearing turns.
+    /// Pins the inverted precedence: an Incomplete status beats tool intent.
+    /// A truncated response that still carries a function call reports the truncation
+    /// variant and keeps the call so `LengthPolicy` may salvage it.
     #[tokio::test]
-    async fn incomplete_with_tool_calls_maps_to_tool_calls() {
+    async fn incomplete_beats_tool_intent_on_responses() {
         let mut response = build_response(rs_types::Status::Incomplete);
         response.incomplete_details = Some(rs_types::IncompleteDetails {
             reason: "max_output_tokens".into(),
         });
         response.output = vec![rs_types::OutputItem::FunctionCall(
             rs_types::FunctionToolCall {
-                arguments: "{\"x\":1".into(),
+                arguments: "{\"x\":1}".into(),
                 call_id: "call_1".into(),
                 name: "do_thing".into(),
                 id: None,
@@ -1260,8 +1262,56 @@ mod tests {
         .await;
         match events.last().unwrap() {
             SamplingEvent::Completed { response, .. } => {
-                assert_eq!(response.stop_reason, Some(StopReason::ToolCalls));
-                assert_eq!(response.raw_stop_reason, None);
+                assert_eq!(response.stop_reason, Some(StopReason::Length));
+                assert_eq!(response.raw_stop_reason.as_deref(), Some("max_tokens"));
+                assert_eq!(
+                    response.tool_calls().len(),
+                    1,
+                    "a truncation-class stop keeps the call for LengthPolicy"
+                );
+            }
+            other => panic!("expected Completed, got {other:?}"),
+        }
+    }
+
+    /// A moderation cut drops completed function calls: a filtered response must never
+    /// execute a tool call.
+    #[tokio::test]
+    async fn content_filter_drops_completed_tool_calls_on_responses() {
+        let mut response = build_response(rs_types::Status::Incomplete);
+        response.incomplete_details = Some(rs_types::IncompleteDetails {
+            reason: "content_filter".into(),
+        });
+        response.output = vec![rs_types::OutputItem::FunctionCall(
+            rs_types::FunctionToolCall {
+                arguments: "{\"x\":1}".into(),
+                call_id: "call_filtered".into(),
+                name: "do_thing".into(),
+                id: None,
+                status: None,
+            },
+        )];
+        let event =
+            rs::ResponseStreamEvent::ResponseIncomplete(rs_types::ResponseIncompleteEvent {
+                response,
+                sequence_number: 0,
+            });
+        let raw = stream::iter(vec![Ok(event)]).boxed();
+        let events = collect(stream_responses(
+            raw,
+            None,
+            rid(),
+            Duration::from_secs(60),
+            None,
+        ))
+        .await;
+        match events.last().unwrap() {
+            SamplingEvent::Completed { response, .. } => {
+                assert_eq!(response.stop_reason, Some(StopReason::ContentFilter));
+                assert!(
+                    response.tool_calls().is_empty(),
+                    "a content-filtered response must drop the calls"
+                );
             }
             other => panic!("expected Completed, got {other:?}"),
         }

@@ -1171,11 +1171,10 @@ async fn messages_refusal_stream_completes_with_single_request() {
     let (response, _metrics) = result.expect("refusal-terminated turn must complete");
     let a = response.assistant().expect("assistant item present");
     assert_eq!(a.content.as_ref(), "I can't help with that.");
-    // This wave keeps the parent mapping: Messages `refusal` collapses to ContentFilter.
-    // 07-04 changes it to StopReason::Refusal.
+    // A Messages `refusal` stop maps to the neutral `Refusal` variant (07-04).
     assert_eq!(
         response.stop_reason,
-        Some(xai_grok_sampling_types::StopReason::ContentFilter)
+        Some(xai_grok_sampling_types::StopReason::Refusal)
     );
     assert_eq!(
         counter.load(Ordering::SeqCst),
@@ -1228,7 +1227,7 @@ async fn messages_empty_refusal_completes_without_retry() {
         SamplingEvent::Completed { response, .. } => {
             assert_eq!(
                 response.stop_reason,
-                Some(xai_grok_sampling_types::StopReason::ContentFilter)
+                Some(xai_grok_sampling_types::StopReason::Refusal)
             );
         }
         other => panic!("expected Completed, got {other:?}"),

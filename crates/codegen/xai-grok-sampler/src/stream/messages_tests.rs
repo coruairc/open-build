@@ -507,7 +507,7 @@ async fn refusal_stop_reason_completes_stream() {
         SamplingEvent::Completed { response, .. } => {
             let a = response.assistant().expect("assistant item present");
             assert_eq!(a.content.as_ref(), "I can't help with that.");
-            assert_eq!(response.stop_reason, Some(StopReason::ContentFilter));
+            assert_eq!(response.stop_reason, Some(StopReason::Refusal));
         }
         other => panic!("expected Completed, got {other:?}"),
     }
@@ -528,7 +528,7 @@ async fn refusal_stop_message_flows_to_response() {
 
     match evs.last().unwrap() {
         SamplingEvent::Completed { response, .. } => {
-            assert_eq!(response.stop_reason, Some(StopReason::ContentFilter));
+            assert_eq!(response.stop_reason, Some(StopReason::Refusal));
             assert_eq!(
                 response.stop_message.as_deref(),
                 Some(explanation),
@@ -540,32 +540,49 @@ async fn refusal_stop_message_flows_to_response() {
 }
 
 #[tokio::test]
-async fn pause_turn_and_unknown_stop_reasons_complete_as_stop() {
-    for stop in [
-        messages::StopReason::PauseTurn,
-        messages::StopReason::Unknown("mystery_reason".to_string()),
-    ] {
-        let label = format!("{stop:?}");
-        let events: Vec<Result<MessageStreamEvent, SamplingError>> = vec![
-            Ok(message_start()),
-            Ok(text_block_start(0)),
-            Ok(text_delta(0, "partial answer")),
-            Ok(block_stop(0)),
-            Ok(message_delta_with_stop(stop)),
-            Ok(MessageStreamEvent::MessageStop),
-        ];
-        let raw = stream::iter(events).boxed();
-        let evs = collect(stream_messages(raw, None, rid(), Duration::from_secs(60))).await;
-        match evs.last().unwrap() {
-            SamplingEvent::Completed { response, .. } => {
-                assert_eq!(
-                    response.stop_reason,
-                    Some(StopReason::Stop),
-                    "{label} must end the turn like stop"
-                );
-            }
-            other => panic!("{label}: expected Completed, got {other:?}"),
+async fn pause_turn_maps_to_pause_and_unknown_maps_to_stop() {
+    // `pause_turn` is the provider asking the caller to resend; Phase 7 surfaces the
+    // dedicated neutral variant and does not auto-continue.
+    let pause_events: Vec<Result<MessageStreamEvent, SamplingError>> = vec![
+        Ok(message_start()),
+        Ok(text_block_start(0)),
+        Ok(text_delta(0, "partial answer")),
+        Ok(block_stop(0)),
+        Ok(message_delta_with_stop(messages::StopReason::PauseTurn)),
+        Ok(MessageStreamEvent::MessageStop),
+    ];
+    let raw = stream::iter(pause_events).boxed();
+    let evs = collect(stream_messages(raw, None, rid(), Duration::from_secs(60))).await;
+    match evs.last().unwrap() {
+        SamplingEvent::Completed { response, .. } => {
+            assert_eq!(response.stop_reason, Some(StopReason::Pause));
+            assert_eq!(response.raw_stop_reason.as_deref(), Some("pause_turn"));
         }
+        other => panic!("pause_turn: expected Completed, got {other:?}"),
+    }
+
+    // An unknown wire reason keeps the raw string and completes as a clean stop.
+    let unknown_events: Vec<Result<MessageStreamEvent, SamplingError>> = vec![
+        Ok(message_start()),
+        Ok(text_block_start(0)),
+        Ok(text_delta(0, "partial answer")),
+        Ok(block_stop(0)),
+        Ok(message_delta_with_stop(messages::StopReason::Unknown(
+            "mystery_reason".to_string(),
+        ))),
+        Ok(MessageStreamEvent::MessageStop),
+    ];
+    let raw = stream::iter(unknown_events).boxed();
+    let evs = collect(stream_messages(raw, None, rid(), Duration::from_secs(60))).await;
+    match evs.last().unwrap() {
+        SamplingEvent::Completed { response, .. } => {
+            assert_eq!(response.stop_reason, Some(StopReason::Stop));
+            assert_eq!(
+                response.raw_stop_reason.as_deref(),
+                Some("mystery_reason")
+            );
+        }
+        other => panic!("unknown: expected Completed, got {other:?}"),
     }
 }
 
@@ -667,10 +684,10 @@ async fn max_tokens_tool_use_without_arg_deltas_collects_empty_arguments() {
     }
 }
 
-/// Pins the model_context_window_exceeded decision: it maps to the Length stop class and COMPLETES with the partial preserved.
+/// Pins the model_context_window_exceeded mapping: it is its own truncation variant and COMPLETES with the partial preserved.
 /// Fail-vs-salvage belongs to `drive_l2`, not this transform.
 #[tokio::test]
-async fn model_context_window_exceeded_completes_with_length_stop() {
+async fn model_context_window_exceeded_maps_to_context_window_exceeded() {
     let events: Vec<Result<MessageStreamEvent, SamplingError>> = vec![
         Ok(message_start()),
         Ok(text_block_start(0)),
@@ -686,20 +703,28 @@ async fn model_context_window_exceeded_completes_with_length_stop() {
 
     match evs.last().unwrap() {
         SamplingEvent::Completed { response, .. } => {
-            assert_eq!(response.stop_reason, Some(StopReason::Length));
+            assert_eq!(
+                response.stop_reason,
+                Some(StopReason::ContextWindowExceeded)
+            );
             assert_eq!(
                 response.assistant_text(),
                 "truncated answ",
                 "partial content must be preserved"
             );
+            assert_eq!(
+                response.raw_stop_reason.as_deref(),
+                Some("model_context_window_exceeded")
+            );
         }
-        other => panic!("expected Completed(Length), got {other:?}"),
+        other => panic!("expected Completed(ContextWindowExceeded), got {other:?}"),
     }
 }
 
-/// Pins the override: completed tool_use blocks beat a terminal Refusal, so the agent loop still resolves the calls.
+/// Pins the inverted refusal precedence: a terminal Refusal drops completed tool_use
+/// blocks, so a refused call is never executed.
 #[tokio::test]
-async fn refusal_after_tool_use_blocks_keeps_tool_calls_stop_reason() {
+async fn refusal_drops_completed_tool_calls_on_messages() {
     let tool_start = MessageStreamEvent::ContentBlockStart {
         index: 0,
         content_block: ContentBlock::ToolUse {
@@ -728,11 +753,14 @@ async fn refusal_after_tool_use_blocks_keeps_tool_calls_stop_reason() {
 
     match evs.last().unwrap() {
         SamplingEvent::Completed { response, .. } => {
-            assert_eq!(response.tool_calls().len(), 1);
+            assert!(
+                response.tool_calls().is_empty(),
+                "a refusal must drop the accumulated tool calls"
+            );
             assert_eq!(
                 response.stop_reason,
-                Some(StopReason::ToolCalls),
-                "tool_use blocks must win over the refusal stop_reason"
+                Some(StopReason::Refusal),
+                "the refusal stop reason must survive the dropped calls"
             );
         }
         other => panic!("expected Completed, got {other:?}"),
