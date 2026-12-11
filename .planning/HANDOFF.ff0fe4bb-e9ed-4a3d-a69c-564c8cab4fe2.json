@@ -39,16 +39,11 @@
     {
       "id": "7-05",
       "name": "Side calls + shell session proof",
-      "status": "code_and_summary_committed_by_executor_pending",
-      "commit": "29305537/20bd2192/0b352e9e/1a7b5481 + SUMMARY written 2026-12-12T00:28"
+      "status": "done",
+      "commit": "29305537/20bd2192/0b352e9e/1a7b5481/14c3aa05"
     }
   ],
   "remaining_tasks": [
-    {
-      "id": "7-05-finalize",
-      "name": "Targeted verification + SUMMARY.md for 07-05",
-      "status": "in_progress"
-    },
     {
       "id": "7-verify",
       "name": "Phase 7 verifier + mark complete",
@@ -72,14 +67,19 @@
   ],
   "blockers": [
     {
-      "description": "07-05 SUMMARY.md was written at 2026-12-12T00:28 but the executor was still finalizing its commit at pause time; REQUIREMENTS.md/ROADMAP.md/state.json are modified and SUMMARY.md is untracked. Commits for the code are on disk.",
-      "type": "technical",
-      "workaround": "Check git log and the phase dir; run targeted checks; write SUMMARY."
-    },
-    {
       "description": "Full workspace gate (scripts/test-gate.sh) not run; terminated by orchestrator for time budget.",
       "type": "technical",
       "workaround": "Deferred to Phase 14 final gate by decision."
+    },
+    {
+      "description": "STATE.md milestone v0.2.0 vs ROADMAP.md without milestone headings makes state.update-progress decline.",
+      "type": "technical",
+      "workaround": "Progress bar text may lag; execution continues."
+    },
+    {
+      "description": "Full workspace gate (scripts/test-gate.sh) not run; terminated for time budget.",
+      "type": "technical",
+      "workaround": "Deferred to Phase 14 final gate by decision; the aborted run had 111 green target blocks, 0 failures."
     },
     {
       "description": "STATE.md milestone v0.2.0 vs ROADMAP.md without milestone headings makes state.update-progress decline.",
@@ -134,6 +134,6 @@
     "?? .planning/research/.cache/a9e203cc2c06825efd5b9752bacc797cee91e2f9a1dac132f8bbafd7a6ee9d7a.json",
     "?? .planning/research/.cache/f049cb2a914e1e6a684a3f794791e714120c818fcc3934a0ff5a70ed2f9e4d22.json"
   ],
-  "next_action": "Check `git log` and `git status`: if the 07-05 SUMMARY/metadata are uncommitted, commit them (gsd_run query commit 'docs(07-05): complete plan' --files .planning/phases/07-backend-restoration-messages-responses/07-05-SUMMARY.md .planning/REQUIREMENTS.md .planning/ROADMAP.md .planning/state.json). Then run the Phase 7 verifier, mark Phase 7 complete, and execute Phase 8 Wave 1 (08-01).",
-  "context_notes": "Phase 7 is code-complete except 07-05 finalization. Phase 8 and Phase 9 are fully planned (5 plans each). Phase 12 eval suite tranche (53 tasks) and the Phase 8 rename inventory/codemod script are committed. One in-session gsd-executor may still be running for 07-05. User goal: finished Linux build; keep parallel prep lanes but product code is sequential."
+  "next_action": "Run the Phase 7 verifier (targeted), mark Phase 7 complete, commit, then execute Phase 8 Wave 1 (08-01) via a gsd-executor.",
+  "context_notes": "Phase 7 is fully code-complete: 07-01..07-05 committed, 07-05 SUMMARY at 14c3aa05, targeted verification green (sampler --tests, sampling-types 315, shell session:: 3536, pager-bin check, fmt, session proof 4). Only the full gate is deferred to Phase 14. Phase 8 and Phase 9 are fully planned."
 }
