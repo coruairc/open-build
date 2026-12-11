@@ -1313,6 +1313,11 @@ pub struct CreateResponseWrapper {
     /// Tool definitions that can't be expressed via `async_openai`'s `rs::Tool` enum.
     /// They are injected as raw JSON into the serialized request body's `tools` array.
     pub extra_tool_entries: Vec<serde_json::Value>,
+
+    /// Ordered raw `input` array rebuilt from the conversation.
+    /// When present, the client replaces the serialized body's `input` with this value so a
+    /// Responses-tagged opaque output item replays verbatim at its original wire position.
+    pub ordered_input: Option<serde_json::Value>,
 }
 
 impl CreateResponseWrapper {
@@ -1330,6 +1335,7 @@ impl CreateResponseWrapper {
             trace: None,
             traceparent: None,
             extra_tool_entries: vec![],
+            ordered_input: None,
         }
     }
 

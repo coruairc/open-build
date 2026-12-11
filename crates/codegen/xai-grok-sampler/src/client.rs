@@ -34,7 +34,11 @@ use xai_grok_sampling_types::{
 use crate::config::{AuthScheme, OriginClientInfo, RequestCompression, SamplerConfig};
 use crate::events::SamplingErrorInfo;
 use crate::request_compression::{compress_body, should_compress};
-use crate::span_timing::{ERROR, STATUS_CODE, SUCCESS, StreamSpanTiming};
+use crate::span_timing::{ERROR, ItemClass, STATUS_CODE, SUCCESS, StreamSpanTiming};
+use crate::stream::decode::{
+    DecodedMessageEvent, DecodedResponsesEvent, ResponsesStreamItem, decode_message_event,
+    decode_responses_event,
+};
 use crate::stream_classify::{chat_chunk_class, message_event_class, responses_event_class};
 use xai_grok_auth::bearer_suffix;
 
@@ -95,49 +99,17 @@ impl GrokRequestHeaders<'_> {
     }
 }
 
-/// Deserialize a Responses SSE event, stripping unknown tools and rewriting terminal `total_tokens` from `context_details`.
-pub(crate) fn deserialize_response_event(data: &str) -> Result<rs::ResponseStreamEvent> {
-    let mut event = match serde_json::from_str::<rs::ResponseStreamEvent>(data) {
-        Ok(event) => event,
-        Err(first_err) => {
-            // Try sanitizing: parse as Value, strip unknown tools, retry.
-            if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(data) {
-                // Strip tools that async_openai's rs::Tool can't deserialize (e.g., xAI-specific "x_search")
-                // Instead of maintaining a hardcoded allowlist, try deserializing each tool entry; if it fails, drop it
-                if let Some(tools) = value
-                    .pointer_mut("/response/tools")
-                    .and_then(|v| v.as_array_mut())
-                {
-                    tools.retain(|t| serde_json::from_value::<rs::Tool>(t.clone()).is_ok());
-                }
-                if let Ok(mut event) = serde_json::from_value::<rs::ResponseStreamEvent>(value) {
-                    apply_terminal_event_overrides(&mut event, data);
-                    return Ok(event);
-                }
-            }
-            tracing::error!(
-                error = %first_err,
-                raw_data = %data,
-                "Failed to deserialize ResponseStreamEvent from stream"
-            );
-            return Err(SamplingError::Serialization(first_err));
-        }
-    };
-    apply_terminal_event_overrides(&mut event, data);
-    Ok(event)
-}
-
 /// On `response.completed` / `response.incomplete`, rewrite `usage.total_tokens` to the live context length from `context_details`.
 /// Billing fields stay on the cumulative wire values, so telemetry is unaffected.
-fn apply_terminal_event_overrides(event: &mut rs::ResponseStreamEvent, data: &str) {
+/// The terminal decoder calls this with the same raw JSON it parsed the event from.
+pub(crate) fn apply_terminal_event_overrides(
+    event: &mut rs::ResponseStreamEvent,
+    value: &serde_json::Value,
+) {
     let response = match event {
         rs::ResponseStreamEvent::ResponseCompleted(e) => &mut e.response,
         rs::ResponseStreamEvent::ResponseIncomplete(e) => &mut e.response,
         _ => return,
-    };
-    // Re-parse for fields async_openai's types omit (context total, cost ticks).
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(data) else {
-        return;
     };
     // Stash cost ticks in metadata for stream_responses.
     if let Some(ticks) = xai_grok_sampling_types::reported_cost_ticks(
@@ -153,10 +125,56 @@ fn apply_terminal_event_overrides(event: &mut rs::ResponseStreamEvent, data: &st
     let Some(usage) = response.usage.as_mut() else {
         return;
     };
-    let Some(total) = extract_context_total(&value) else {
+    let Some(total) = extract_context_total(value) else {
         return;
     };
     usage.total_tokens = total;
+}
+
+/// Convert one decoded Responses frame into stream items: known events pass through,
+/// unknown output-item notices ride alongside, and skipped frames vanish with a debug log.
+fn decode_responses_items(data: &str) -> Vec<Result<ResponsesStreamItem>> {
+    match decode_responses_event(data) {
+        Ok(decoded) => {
+            let mut items = Vec::with_capacity(decoded.len());
+            for decoded in decoded {
+                match decoded {
+                    DecodedResponsesEvent::Event(event) => {
+                        items.push(Ok(ResponsesStreamItem::Event(event)));
+                    }
+                    DecodedResponsesEvent::UnknownOutputItem {
+                        item_id,
+                        output_index,
+                        item,
+                    } => {
+                        items.push(Ok(ResponsesStreamItem::UnknownOutputItem {
+                            item_id,
+                            output_index,
+                            item,
+                        }));
+                    }
+                    DecodedResponsesEvent::Skip { event_type, why } => {
+                        tracing::debug!(
+                            event_type = %event_type,
+                            why,
+                            "skipping tolerant Responses SSE frame"
+                        );
+                    }
+                }
+            }
+            items
+        }
+        Err(error) => vec![Err(error)],
+    }
+}
+
+/// Classify one Responses stream item for `hold_until_first_content`.
+/// An unknown output item is real provider content: it is retained and replayed.
+fn responses_stream_item_class(item: &ResponsesStreamItem) -> ItemClass {
+    match item {
+        ResponsesStreamItem::Event(event) => responses_event_class(event),
+        ResponsesStreamItem::UnknownOutputItem { .. } => ItemClass::Content,
+    }
 }
 
 /// Metadata key that carries cost ticks through the typed Response events, which have no field for them.
@@ -174,6 +192,19 @@ fn extract_context_total(value: &serde_json::Value) -> Option<u32> {
 /// Splice the raw-JSON hosted-tool entries for `web_search` and `x_search` into a serialized Responses request body's `tools` array.
 /// `x_search` has no `rs::Tool` variant, and `web_search`'s typed filters cannot carry `excluded_domains`, so both travel as raw JSON.
 /// Neither may also be emitted as a typed `rs::Tool`; the API rejects the duplicate.
+/// Replace the serialized `input` array with the wrapper-carried ordered input, which
+/// includes any Responses-tagged opaque items in their original wire positions.
+fn apply_ordered_input(
+    request_body: &mut serde_json::Value,
+    ordered_input: Option<serde_json::Value>,
+) {
+    if let Some(input) = ordered_input
+        && let Some(object) = request_body.as_object_mut()
+    {
+        object.insert("input".to_owned(), input);
+    }
+}
+
 fn splice_extra_tool_entries(
     request_body: &mut serde_json::Value,
     entries: Vec<serde_json::Value>,
@@ -1399,6 +1430,8 @@ impl SamplingClient {
             tracing::error!("Failed to serialize responses request: {}", e);
             SamplingError::Serialization(e)
         })?;
+        // Rebuild `input` from the conversation so Responses-tagged opaque items replay in wire order.
+        apply_ordered_input(&mut request_body, request.ordered_input.take());
         splice_extra_tool_entries(&mut request_body, extra_tool_entries);
         append_response_includes(&mut request_body, &self.defaults.extra_response_includes);
         // async-openai's ReasoningTextContent struct omits the `type` discriminator that the Responses API requires on input
@@ -1476,7 +1509,7 @@ impl SamplingClient {
         &self,
         request: CreateResponseWrapper,
     ) -> Result<(
-        BoxStream<'static, Result<rs::ResponseStreamEvent>>,
+        BoxStream<'static, Result<ResponsesStreamItem>>,
         Option<ResponseModelMetadata>,
         Option<crate::doom_loop::DoomLoopSignalCollector>,
     )> {
@@ -1502,7 +1535,7 @@ impl SamplingClient {
         mut request: CreateResponseWrapper,
         region: crate::span_timing::Region,
     ) -> Result<(
-        BoxStream<'static, Result<rs::ResponseStreamEvent>>,
+        BoxStream<'static, Result<ResponsesStreamItem>>,
         Option<ResponseModelMetadata>,
         Option<crate::doom_loop::DoomLoopSignalCollector>,
     )> {
@@ -1546,6 +1579,8 @@ impl SamplingClient {
         {
             obj.insert("stream_tool_calls".to_owned(), serde_json::json!(true));
         }
+        // Rebuild `input` from the conversation so Responses-tagged opaque items replay in wire order.
+        apply_ordered_input(&mut request_body, request.ordered_input.take());
         splice_extra_tool_entries(&mut request_body, extra_tool_entries);
         append_response_includes(&mut request_body, &self.defaults.extra_response_includes);
         xai_grok_sampling_types::patch_reasoning_text_types(&mut request_body);
@@ -1646,19 +1681,17 @@ impl SamplingClient {
 
         let doom_loop_for_stream = doom_loop.clone();
 
-        // The scan item is an `Option`: `Some(None)` skips an absorbed doom-loop event without terminating the stream (`filter_map` below)
-        // An outer `None` still ends the stream
+        // The scan item is an `Option<Vec<_>>`: an empty vec skips an absorbed or
+        // unknown frame without terminating the stream (`filter_map` + `flat_map`
+        // below). An outer `None` still ends the stream.
         let events = event_stream
             .scan(false, move |had_transport_error, event_res| {
                 if *had_transport_error {
                     return std::future::ready(None);
                 }
-                let item = match event_res {
+                let items: Option<Vec<Result<ResponsesStreamItem>>> = match event_res {
                     Ok(event) => {
                         let data = &event.data;
-                        if data == "[DONE]" {
-                            return std::future::ready(None);
-                        }
 
                         tracing::info!(
                             target: crate::sampling_log::TARGET,
@@ -1667,33 +1700,38 @@ impl SamplingClient {
                             data = %data,
                         );
 
-                        // Intercept the non-standard doom-loop event before typed deserialization
-                        // async-openai's event enum does not know it and would fail to parse it
-                        // With the check disabled, `is_check_event` still guards against a server emitting it without opt-in (rollout skew)
-                        let swallow = match &doom_loop_for_stream {
-                            Some(collector) => collector.absorb(&event.event, data),
-                            None => is_check_event(&event.event, data),
-                        };
-                        if swallow {
-                            Some(None)
-                        } else if let Some(stream_error) = try_parse_stream_error(data) {
-                            Some(Some(Err(stream_error)))
+                        if data.trim() == "[DONE]" {
+                            // Not required outside Chat Completions; skip, never fatal.
+                            Some(Vec::new())
                         } else {
-                            Some(Some(deserialize_response_event(data)))
+                            // Intercept the non-standard doom-loop event before typed deserialization
+                            // async-openai's event enum does not know it and would fail to parse it
+                            // With the check disabled, `is_check_event` still guards against a server emitting it without opt-in (rollout skew)
+                            let swallow = match &doom_loop_for_stream {
+                                Some(collector) => collector.absorb(&event.event, data),
+                                None => is_check_event(&event.event, data),
+                            };
+                            if swallow {
+                                Some(Vec::new())
+                            } else if let Some(stream_error) = try_parse_stream_error(data) {
+                                Some(vec![Err(stream_error)])
+                            } else {
+                                Some(decode_responses_items(data))
+                            }
                         }
                     }
                     Err(e) => {
                         *had_transport_error = true;
-                        Some(Some(Err(SamplingError::EventStreamError(e.to_string()))))
+                        Some(vec![Err(SamplingError::EventStreamError(e.to_string()))])
                     }
                 };
-                std::future::ready(item)
+                std::future::ready(items)
             })
-            .filter_map(std::future::ready)
+            .flat_map(futures_util::stream::iter)
             .boxed();
 
         Ok((
-            span_timing.hold_until_first_content(events, responses_event_class),
+            span_timing.hold_until_first_content(events, responses_stream_item_class),
             model_metadata,
             doom_loop,
         ))
@@ -1978,19 +2016,16 @@ impl SamplingClient {
 
         let event_stream = byte_stream.eventsource();
 
-        // Map SSE events into MessageStreamEvent.
+        // Map SSE events into MessageStreamEvent through the tolerant decoder.
         // Uses `scan` so transport errors terminate the stream after the first error (same pattern as `chat_completion_stream`)
         let events = event_stream
             .scan(false, |had_transport_error, event_res| {
                 if *had_transport_error {
                     return std::future::ready(None);
                 }
-                let item = match event_res {
+                let item: Option<Option<Result<messages::MessageStreamEvent>>> = match event_res {
                     Ok(event) => {
                         let data = &event.data;
-                        if data == "[DONE]" {
-                            return std::future::ready(None);
-                        }
 
                         tracing::info!(
                             target: crate::sampling_log::TARGET,
@@ -1999,30 +2034,34 @@ impl SamplingClient {
                             data = %data,
                         );
 
-                        if let Some(stream_error) = try_parse_stream_error(data) {
-                            Some(Err(stream_error))
+                        if data.trim() == "[DONE]" {
+                            // Not required outside Chat Completions; skip, never fatal.
+                            Some(None)
+                        } else if let Some(stream_error) = try_parse_stream_error(data) {
+                            Some(Some(Err(stream_error)))
                         } else {
-                            Some(
-                                serde_json::from_str::<messages::MessageStreamEvent>(data).map_err(
-                                    |e| {
-                                        tracing::error!(
-                                            error = %e,
-                                            raw_data = %data,
-                                            "Failed to deserialize MessageStreamEvent from stream"
-                                        );
-                                        SamplingError::Serialization(e)
-                                    },
-                                ),
-                            )
+                            match decode_message_event(data) {
+                                Ok(DecodedMessageEvent::Event(event)) => Some(Some(Ok(event))),
+                                Ok(DecodedMessageEvent::Skip { event_type, why }) => {
+                                    tracing::debug!(
+                                        event_type = %event_type,
+                                        why,
+                                        "skipping tolerant Messages SSE frame"
+                                    );
+                                    Some(None)
+                                }
+                                Err(error) => Some(Some(Err(error))),
+                            }
                         }
                     }
                     Err(e) => {
                         *had_transport_error = true;
-                        Some(Err(SamplingError::EventStreamError(e.to_string())))
+                        Some(Some(Err(SamplingError::EventStreamError(e.to_string()))))
                     }
                 };
                 std::future::ready(item)
             })
+            .filter_map(std::future::ready)
             .boxed();
 
         Ok((
@@ -2098,7 +2137,7 @@ impl SamplingClient {
         &self,
         mut request: ConversationRequest,
     ) -> Result<(
-        BoxStream<'static, Result<rs::ResponseStreamEvent>>,
+        BoxStream<'static, Result<ResponsesStreamItem>>,
         Option<ResponseModelMetadata>,
         Option<crate::doom_loop::DoomLoopSignalCollector>,
     )> {
@@ -2114,10 +2153,13 @@ impl SamplingClient {
 
         // The hosted tools travel as raw JSON, spliced in after serialization by `splice_extra_tool_entries`, whose doc explains why each one does
         let extra_tools = xai_grok_sampling_types::extra_tool_entries(&request.hosted_tools);
+        // The serialized body is rebuilt from this ordered array so opaque items replay in wire order.
+        let ordered_input = xai_grok_sampling_types::build_responses_input_json(&request);
 
         let responses_request: rs::CreateResponse = (&request).into();
 
         let mut wrapper = CreateResponseWrapper::new(responses_request);
+        wrapper.ordered_input = Some(serde_json::Value::Array(ordered_input));
         wrapper.x_grok_conv_id = x_grok_conv_id;
         wrapper.x_grok_req_id = x_grok_req_id;
         wrapper.x_grok_session_id = x_grok_session_id;
@@ -2151,10 +2193,13 @@ impl SamplingClient {
 
         // The hosted tools travel as raw JSON, spliced in by `create_response` via `splice_extra_tool_entries`, whose doc explains why
         let extra_tools = xai_grok_sampling_types::extra_tool_entries(&request.hosted_tools);
+        // The serialized body is rebuilt from this ordered array so opaque items replay in wire order.
+        let ordered_input = xai_grok_sampling_types::build_responses_input_json(&request);
 
         let responses_request: rs::CreateResponse = (&request).into();
 
         let mut wrapper = CreateResponseWrapper::new(responses_request);
+        wrapper.ordered_input = Some(serde_json::Value::Array(ordered_input));
         wrapper.x_grok_conv_id = x_grok_conv_id;
         wrapper.x_grok_req_id = x_grok_req_id;
         wrapper.x_grok_session_id = x_grok_session_id;
@@ -2344,6 +2389,79 @@ mod tests {
     use indexmap::IndexMap;
     use xai_grok_sampling_types::ApiErrorCode;
     use xai_grok_sampling_types::types::ChatRequestMessage;
+
+    #[test]
+    fn opaque_item_replays_in_serialized_request_body() {
+        use xai_grok_sampling_types::{
+            ApiBackend, ConversationItem, ConversationRequest, build_responses_input_json,
+        };
+
+        let raw_item = serde_json::json!({
+            "type": "future_output_item",
+            "id": "foi_123",
+            "payload": { "nested": [1, 2, 3] }
+        });
+        let request = ConversationRequest {
+            items: vec![
+                ConversationItem::user("before"),
+                ConversationItem::OpaqueOutputItem {
+                    backend: ApiBackend::Responses,
+                    item: raw_item.clone(),
+                },
+                ConversationItem::user("after"),
+            ],
+            model: Some("test-model".to_string()),
+            ..Default::default()
+        };
+
+        let typed: rs::CreateResponse = (&request).into();
+        let mut body = serde_json::to_value(&typed).expect("the request serializes");
+        apply_ordered_input(
+            &mut body,
+            Some(serde_json::Value::Array(build_responses_input_json(
+                &request,
+            ))),
+        );
+        let input = body
+            .get("input")
+            .and_then(serde_json::Value::as_array)
+            .expect("input is an array");
+        assert_eq!(
+            input.len(),
+            3,
+            "two user messages plus the opaque item: {input:?}"
+        );
+        assert_eq!(
+            input.get(1),
+            Some(&raw_item),
+            "the opaque item replays verbatim at its original position"
+        );
+
+        let messages_tagged = ConversationRequest {
+            items: vec![
+                ConversationItem::user("before"),
+                ConversationItem::OpaqueOutputItem {
+                    backend: ApiBackend::Messages,
+                    item: raw_item,
+                },
+                ConversationItem::user("after"),
+            ],
+            model: Some("test-model".to_string()),
+            ..Default::default()
+        };
+        let input = build_responses_input_json(&messages_tagged);
+        assert_eq!(
+            input.len(),
+            2,
+            "a Messages-tagged opaque item is omitted from the Responses body"
+        );
+        assert!(
+            input.iter().all(|value| {
+                value.get("type").and_then(serde_json::Value::as_str) != Some("future_output_item")
+            }),
+            "the Messages-tagged payload must not appear: {input:?}"
+        );
+    }
 
     #[test]
     fn stream_collect_error_preserves_should_retry() {

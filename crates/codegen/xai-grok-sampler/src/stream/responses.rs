@@ -21,6 +21,7 @@ use xai_grok_sampling_types::{
 use crate::doom_loop_recovery::FailedResponseCapture;
 use crate::events::{SamplingChannel, SamplingErrorInfo, SamplingEvent};
 use crate::metrics::InferenceLatencyStats;
+use crate::stream::decode::ResponsesStreamItem;
 use crate::types::RequestId;
 
 /// Wire values of `incomplete_details.reason` on an `Incomplete` response.
@@ -190,7 +191,7 @@ fn observe_for_recovery(capture: &FailedResponseCapture, event: &rs::ResponseStr
 /// Transform a raw Responses API event stream into a stream of [`SamplingEvent`]s.
 /// `None` (check disabled) leaves the response untouched.
 pub fn stream_responses<'a>(
-    raw_stream: BoxStream<'a, Result<rs::ResponseStreamEvent, SamplingError>>,
+    raw_stream: BoxStream<'a, Result<ResponsesStreamItem, SamplingError>>,
     model_metadata: Option<ResponseModelMetadata>,
     request_id: RequestId,
     idle_timeout: Duration,
@@ -208,7 +209,7 @@ pub fn stream_responses<'a>(
 }
 
 pub(crate) fn stream_responses_tracked<'a>(
-    raw_stream: BoxStream<'a, Result<rs::ResponseStreamEvent, SamplingError>>,
+    raw_stream: BoxStream<'a, Result<ResponsesStreamItem, SamplingError>>,
     model_metadata: Option<ResponseModelMetadata>,
     request_id: RequestId,
     idle_timeout: Duration,
@@ -246,6 +247,10 @@ pub(crate) fn stream_responses_tracked<'a>(
         let mut message_chunk_count: u64 = 0;
         let mut first_token_emitted = false;
         let mut reasoning_acc = String::new();
+        // Streamed text, kept so a terminal frame that omits the message body cannot discard it.
+        let mut text_acc = String::new();
+        // Unknown terminal output items, retained raw in `output_index` order for replay.
+        let mut opaque_items: Vec<(Option<u32>, serde_json::Value)> = Vec::new();
         let mut last_content_chunk_at = Instant::now();
 
         // Maps Responses API `output_index` to our tool-only `tool_index`.
@@ -272,7 +277,24 @@ pub(crate) fn stream_responses_tracked<'a>(
             };
 
             let event = match event_result {
-                Ok(event) => event,
+                Ok(ResponsesStreamItem::Event(event)) => event,
+                Ok(ResponsesStreamItem::UnknownOutputItem {
+                    item_id,
+                    output_index,
+                    item,
+                }) => {
+                    // The item is real model output, but the pinned enum cannot type it.
+                    // Retain it raw and replay it only on the Responses wire.
+                    output_observed.store(true, Ordering::Relaxed);
+                    tracing::debug!(
+                        request_id = %request_id,
+                        item_id = item_id.as_deref().unwrap_or_default(),
+                        ?output_index,
+                        "retaining unknown Responses output item"
+                    );
+                    opaque_items.push((output_index, item));
+                    continue;
+                }
                 Err(err) => {
                     yield SamplingEvent::Failed {
                         request_id: request_id.clone(),
@@ -344,6 +366,7 @@ pub(crate) fn stream_responses_tracked<'a>(
                         chunk_timestamps.push(Instant::now());
                         chunk_index += 1;
                         message_chunk_count += 1;
+                        text_acc.push_str(&delta);
                         yield SamplingEvent::ChannelToken {
                             request_id: request_id.clone(),
                             channel: SamplingChannel::Text,
@@ -567,6 +590,13 @@ pub(crate) fn stream_responses_tracked<'a>(
                     };
                 }
 
+                // A non-delta finalizer carries the full text; use it only when no deltas arrived.
+                ResponseStreamEvent::ResponseOutputTextDone(done_event) => {
+                    if text_acc.is_empty() && !done_event.text.is_empty() {
+                        text_acc = done_event.text;
+                    }
+                }
+
                 // All other events (intermediate progress, annotations, image gen, file search, etc.) need no action
                 _ => {}
             }
@@ -642,6 +672,35 @@ pub(crate) fn stream_responses_tracked<'a>(
         // Splice policy lives in `inject_streaming_reasoning_fallback`.
         let mut items = xai_grok_sampling_types::response_to_conversation_items(response);
         xai_grok_sampling_types::inject_streaming_reasoning_fallback(&mut items, reasoning_acc);
+
+        // Terminal content fallback: a completed frame whose message item carries no text
+        // must not discard what was already streamed to the user.
+        if !text_acc.is_empty()
+            && let Some(ConversationItem::Assistant(assistant)) = items
+                .iter_mut()
+                .rev()
+                .find(|item| matches!(item, ConversationItem::Assistant(_)))
+            && assistant.content.is_empty()
+        {
+            assistant.content = Arc::<str>::from(text_acc);
+        }
+
+        // Unknown terminal items become neutral opaque siblings immediately ahead of the
+        // trailing assistant, preserving their `output_index` order. They replay verbatim
+        // only when the conversation is sent back to the Responses backend.
+        for (_, item) in opaque_items {
+            let position = items
+                .iter()
+                .rposition(|item| matches!(item, ConversationItem::Assistant(_)))
+                .unwrap_or(items.len());
+            items.insert(
+                position,
+                ConversationItem::OpaqueOutputItem {
+                    backend: xai_grok_sampling_types::ApiBackend::Responses,
+                    item,
+                },
+            );
+        }
 
         let has_tool_calls = items.iter().any(|i| match i {
             ConversationItem::Assistant(a) => !a.tool_calls.is_empty(),
@@ -770,8 +829,31 @@ pub(crate) fn stream_responses_tracked<'a>(
 mod tests {
     use super::*;
     use async_openai::types::responses as rs_types;
-    use futures_util::stream;
     use std::pin::pin;
+
+    /// The transform consumes `ResponsesStreamItem`s now; wrap typed events in tests.
+    mod stream {
+        use crate::stream::decode::ResponsesStreamItem;
+        use std::result::Result;
+        use xai_grok_sampling_types::{SamplingError, rs};
+
+        pub fn iter(
+            events: Vec<Result<rs::ResponseStreamEvent, SamplingError>>,
+        ) -> impl futures_util::Stream<Item = Result<ResponsesStreamItem, SamplingError>> + Send
+        {
+            futures_util::stream::iter(
+                events
+                    .into_iter()
+                    .map(|result| result.map(ResponsesStreamItem::Event)),
+            )
+        }
+
+        pub fn pending()
+        -> impl futures_util::Stream<Item = Result<ResponsesStreamItem, SamplingError>> + Send
+        {
+            futures_util::stream::pending()
+        }
+    }
 
     fn rid() -> RequestId {
         RequestId::from("resp-test")
@@ -851,6 +933,112 @@ mod tests {
             out.push(ev);
         }
         out
+    }
+
+    fn decoded_stream(
+        frames: Vec<Result<ResponsesStreamItem, SamplingError>>,
+    ) -> BoxStream<'static, Result<ResponsesStreamItem, SamplingError>> {
+        futures_util::stream::iter(frames).boxed()
+    }
+
+    /// A terminal frame with one output item the pinned enum cannot model must not
+    /// abort the turn: the known shape completes and the raw item is retained.
+    #[tokio::test]
+    async fn unknown_output_item_is_retained_raw() {
+        use crate::stream::decode::{DecodedResponsesEvent, decode_responses_event};
+
+        let raw_item = serde_json::json!({
+            "type": "future_output_item",
+            "id": "foi_123",
+            "payload": { "nested": [1, 2, 3] }
+        });
+        let frame = serde_json::json!({
+            "type": "response.completed",
+            "sequence_number": 1,
+            "response": {
+                "id": "resp_1",
+                "model": "test-model",
+                "status": "completed",
+                "output": [raw_item.clone()]
+            }
+        })
+        .to_string();
+
+        let mut frames: Vec<Result<ResponsesStreamItem, SamplingError>> = Vec::new();
+        for decoded in decode_responses_event(&frame).expect("terminal frame decodes") {
+            match decoded {
+                DecodedResponsesEvent::Event(event) => {
+                    frames.push(Ok(ResponsesStreamItem::Event(event)));
+                }
+                DecodedResponsesEvent::UnknownOutputItem {
+                    item_id,
+                    output_index,
+                    item,
+                } => {
+                    frames.push(Ok(ResponsesStreamItem::UnknownOutputItem {
+                        item_id,
+                        output_index,
+                        item,
+                    }));
+                }
+                DecodedResponsesEvent::Skip { .. } => panic!("terminal frame must not be skipped"),
+            }
+        }
+
+        let events = collect(stream_responses(
+            decoded_stream(frames),
+            None,
+            rid(),
+            Duration::from_secs(5),
+            None,
+        ))
+        .await;
+        let response = match events.last() {
+            Some(SamplingEvent::Completed { response, .. }) => response.as_ref(),
+            other => panic!("expected Completed, got {other:?}"),
+        };
+        let opaque: Vec<&ConversationItem> = response
+            .items
+            .iter()
+            .filter(|item| matches!(item, ConversationItem::OpaqueOutputItem { .. }))
+            .collect();
+        assert_eq!(opaque.len(), 1, "exactly one opaque item: {response:?}");
+        let ConversationItem::OpaqueOutputItem { backend, item } = opaque[0] else {
+            unreachable!("filtered to opaque items above");
+        };
+        assert_eq!(*backend, xai_grok_sampling_types::ApiBackend::Responses);
+        assert_eq!(
+            item, &raw_item,
+            "the raw payload must be retained byte-for-byte"
+        );
+    }
+
+    /// A terminal `response.completed` whose message item is empty must fall back to the
+    /// text already streamed, never silently drop it.
+    #[tokio::test]
+    async fn terminal_completed_preserves_streamed_text() {
+        let raw = stream::iter(vec![
+            Ok(text_delta_event("streamed text")),
+            Ok(completed_event()),
+        ])
+        .boxed();
+        let events = collect(stream_responses(
+            raw,
+            None,
+            rid(),
+            Duration::from_secs(5),
+            None,
+        ))
+        .await;
+        let response = match events.last() {
+            Some(SamplingEvent::Completed { response, .. }) => response.as_ref(),
+            other => panic!("expected Completed, got {other:?}"),
+        };
+        assert_eq!(
+            response.assistant_text(),
+            "streamed text",
+            "the empty terminal message must not discard streamed text"
+        );
     }
 
     /// A confident signal that aborts on a custom-tool input frame still vetoes the replay.
