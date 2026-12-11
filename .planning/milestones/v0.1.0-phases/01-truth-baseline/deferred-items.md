@@ -11,11 +11,18 @@ The plan's verification expected `scripts/check-egress.sh --strict` to exit 0. O
 host at base HEAD `0bf46c84` it exits **1** with three HARD hits, all in committed test
 code, all present in `git show HEAD:<file>`:
 
-| File:line | Match | Introduced |
-|---|---|---|
-| `crates/codegen/xai-grok-shell/src/agent/config_tests.rs:2768` | `trace_upload_bucket = "gs://bucket"` | `80f1103a` (2026-10-24) |
-| `crates/codegen/xai-grok-shell-base/src/util/mod.rs:422` | `https://api.x.ai/v1` | pre-existing |
-| `crates/codegen/xai-grok-shell-base/src/util/mod.rs:423` | `https://grok.com` | pre-existing |
+| File:line | Match | Introduced | Status |
+|---|---|---|---|
+| `crates/codegen/xai-grok-shell/src/agent/config_tests.rs:2768` | `trace_upload_bucket = "gs://bucket"` | `80f1103a` (2026-10-24) | resolved |
+| `crates/codegen/xai-grok-shell-base/src/util/mod.rs:422` | `https://api.x.ai/v1` | pre-existing | resolved |
+| `crates/codegen/xai-grok-shell-base/src/util/mod.rs:423` | `https://grok.com` | pre-existing | resolved |
+
+**Resolved (2026-12-11):** `bc83cbae` taught the HARD scan a line-scoped, reasoned
+`# egress-allow:` exemption; all three fixtures carry one, and
+`scripts/check-egress.sh --strict` now exits 0 (re-run 2026-12-11). The decision this
+entry asked for was taken in favour of the first option: exempt rejected-string fixtures.
+
+- **Status:** resolved
 
 The gate scans only `crates prod third_party` (`scripts/check-egress.sh:37-41`), and every
 01-02 change is under `scripts/`, so the gate's result is byte-identical with and without

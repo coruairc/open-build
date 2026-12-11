@@ -9,6 +9,13 @@
 
 Reproduced with `cargo test -p xai-grok-agent --lib` after the gate. Not caused by the permission-warning or denial-copy edits. The gate still derived `results=309 binaries=220 doctests=89` (`results == binaries + doctests`) but refused to rewrite `scripts/test-gate.expected` because the run was not green. Do not hand-edit that file.
 
+**Resolved (2026-12-11):** `d971abb7` made both task-hiding tests hermetic; both now pass
+individually (re-run 2026-12-11 with `cargo test -p xai-grok-agent --lib`). The expected file
+was then refreshed by `be923015` from a fully green full run (`results=310 binaries=221
+doctests=89`), never hand-edited.
+
+- **Status:** resolved
+
 ## Pre-existing clippy failure in a pty-harness bench (02-05)
 
 `cargo clippy -p xai-grok-pager-pty-harness --all-targets` fails to compile

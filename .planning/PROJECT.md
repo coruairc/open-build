@@ -9,10 +9,11 @@ talks to DeepSeek through the OpenAI-compatible Chat Completions API. One `DEEPS
 one binary, no account and no service behind it. Internal crate names keep the upstream
 `xai-grok-*` prefix; only the user-facing surface is `deepseek-build`.
 
-The current released lineage is `v0.0.1-rc5` (Linux x86_64 + aarch64, `SHA256SUMS`,
-`install.sh`). The tree is already DeepSeek-only in its adapter, endpoint, and model catalog,
-and its egress boundary is closed — Phase 1 is about making that finished thing trustworthy and
-freezing it, not about adding a product surface.
+The current released lineage remains `v0.0.1-rc5` (Linux x86_64 + aarch64, `SHA256SUMS`,
+`install.sh`). Milestone `v0.1.0` (the freeze) completed on 2026-12-11 without publishing a
+release: the frozen tree is `75246e38`, carried by branch `deepseek-build` and the
+non-triggering marker `deepseek-build-freeze-2026-11-27`, with `open-build` cut from the same
+commit. Publishing `v0.1.0` is the author's next action.
 
 ## Core Value
 
@@ -97,8 +98,8 @@ Remaining after the freeze:
 - **Restoring any deleted exfil, telemetry, upload, voice, or computer-hub path** — those
   deletions are the egress guarantee. Comments that still say "computer hub" are leftover
   naming, not a license to restore crates.
-- **Publishing `v0.1.0`** — the author publishes it. Phase 1 produces the tree, the pipeline
-  proof, and the freeze tag; it does not cut the public release.
+- **Publishing `v0.1.0`** — the author publishes it. This milestone produced the tree, the
+  pipeline proof, and the freeze refs; it does not cut the public release.
 - **New outbound destinations of any kind** — no model-catalog fetch, no telemetry endpoint, no
   pricing scrape.
 - **OAuth, accounts, or a hosted service** — the product is a key in an environment variable.
@@ -111,25 +112,28 @@ Remaining after the freeze:
   and must stay.
 - **Phase-1 history is done:** the adapter core, rebrand, backend removal, release pipeline, and
   eval harness are complete on `main` at `221a1a59`. Do not re-litigate them.
-- **Documentation drift is a known hazard:** `DECISIONS.md` §E/§F and `TESTING.md` §2/§6 still
-  describe states that no longer exist (rebrand undone, OIDC tests, no binary). Trust the code,
-  then `AGENTS.md`/`KNOWN-ISSUES.md`. Reconciling these is in scope.
+- **Docs now describe the tree:** the Phase-6 sweep reconciled `DECISIONS.md` §E/§F,
+  `TESTING.md` §2/§6 and `KNOWN-ISSUES.md`, swept the user guide, and fixed and dispositioned
+  the code-review findings. Trust the code, then these docs.
 - **Latent routing is the biggest correctness gap:** `ModelRoutingPolicy` defaults to `Off`,
   `SamplingClient::route_turn` has no caller outside its own module, and every shell construction
   site passes `model_routing: Default::default()`. `/model` and `/effort` are the only working
   routing today, so the Flash-vs-Pro cost control measured in `docs/TUNING.md` cannot be turned
   on and is not documented as a user setting.
-- **Release is Linux-only today:** `v0.0.1-rc4` and `rc5` shipped Linux tarballs. The macOS
-  aarch64 job hit the 90-minute job timeout and cancelled the run, which skipped the container
-  job — so no GHCR image exists. rc4's x86_64 install was verified from the real release.
-- **Test reality:** last full workspace run was 31,939 passed / 2 failed / 388 ignored across 307
-  targets. Both failures are host-environment `xai-grok-sandbox --test deny_paths_e2e` bwrap
-  failures on a root-owned `/run/containerd`. A follow-up full run on `cc6e6948` was started and
-  never recorded as finished.
+- **Distribution is proven but `v0.1.0` is unpublished:** `rc5` remains the released lineage
+  (Linux only). The `v0.1.0-proof1`/`proof2` prereleases carry Linux x86_64/aarch64 and both
+  macOS tarballs, a GHCR image pulled by digest and run, `install.sh`, `install.ps1` and the
+  Homebrew formula; no `:latest` and no `v0.1.0` release. `v0.1.0-proof1` is retained by
+  recorded deviation as the only macOS artifact (`docs/evidence/04-distribution-proof/`).
+- **Test reality:** the frozen-tree gate is green and count-asserted — `results=310 ==
+  binaries=221 + doctests=89`, plus the `config-docs` step — recorded by the pre-freeze gate in
+  Phase 6. The earlier 31,939-test run and its two host-only bwrap failures are superseded.
 - **Toolchain:** Rust 1.94.0 pinned in `rust-toolchain.toml`. `protoc` on PATH. `strace` absent,
   so runtime egress is measured with the `LD_PRELOAD` logger in `scripts/egress-check.sh`.
-- **Unexercised surfaces:** the interactive TUI has only ever been driven under a pty, never by a
-  human; no macOS artifact exists; the container image has never been built or pulled.
+- **Unexercised surfaces:** the interactive TUI has had one human acceptance session
+  (`docs/acceptance-2026-11-26.md`); Windows remains unexercised on real hardware (WIN-03/05/06
+  need a Windows tester); `brew install` was not run on this Linux host; the image's sandbox
+  clause is unmet because it ships no bwrap (REL-05 partial).
 - **Author's environment:** Linux x86_64, one shared `CARGO_TARGET_DIR`, 150 GB disk floor
   enforced by `scripts/disk-guard.sh`.
 
@@ -173,6 +177,9 @@ Remaining after the freeze:
 | Determinism claims require an artifact-backed repetition, never a single green sample | The Phase-1 verifier falsified a reported 5-run "no rotation" with 2 failures in 35 runs; a flake claim is only honest with a committed projection log and a real repetition | ✓ Phase 1 — bounded 5 s/20 ms death poll + 35/35 repetition item `ad4d5e8a` |
 | No `ci.yml` in this milestone | The gate is a green run on the author's host, which needs no CI; a test workflow is new scope | — Pending |
 | The container keeps the sandbox on, with documented run flags | The image is the artifact most likely to be tried first; shipping it sandbox-off would weaken the default where it is hardest to verify | ✓ Phase 4 — image proven with the sandbox flags; the image ships no bwrap (REL-05 partial, recorded) |
+| The Phase-2 live proof uses the author's existing `DEEPSEEK_API_KEY`, treated as compromised-by-policy | No new credential surface; the key is rotated after the run and no key material reaches any committed artifact | ✓ Phase 2 — PROOF-01/02/03 sealed; dated revocation attestation |
+| Keep the `v0.1.0-proof1` prerelease and its GHCR tags instead of executing the roadmap's cleanup step | It is the milestone's only macOS artifact; deleting it would make the claimed macOS proof unverifiable | ✓ Phase 4 — named deviation `DEVIATION-keep-prerelease.md`; `:latest` absent, `v0.1.0` unpublished |
+| Windows is a named supported tier: builds, installs and runs, with the sandbox refusing every profile but `off` | A supported platform must mean something on all three; a silent sandbox no-op would be a false claim | ✓ Phase 5 — zip on `v0.1.0-proof2`, `install.ps1` authored; WIN-03/05/06 deferred to a Windows tester |
 | A human acceptance session gates the freeze | Automated checks cannot tell whether the TUI is pleasant or whether a real repo round-trips cleanly; the author's 20–30 minute session on a repo clone is the only evidence for that | ✓ Phase 6 — signed in `docs/acceptance-2026-11-26.md` before any freeze ref existed |
 | The ~435 internal `GROK_*` names are explicitly out of scope | Recorded as a decision so no phase treats them as leftover work; the rename belongs to open-build | — Pending |
 
@@ -194,4 +201,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-11 after Phase 6 (the freeze)*
+*Last updated: 2026-12-11 after v0.1.0 milestone*

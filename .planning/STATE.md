@@ -1,20 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v0.1.0
-current_phase: 6
-current_phase_name: Documentation Truth & Freeze
-status: milestone-ready
+status: Awaiting next milestone
 stopped_at: Phase 06 complete and verified (2026-12-11); the DeepSeek entity is frozen at 75246e38; Phase 5 remains deferred to a Windows tester
-last_updated: "2026-12-11T21:45:00.000Z"
+last_updated: "2026-12-11T19:35:27.827Z"
 last_activity: 2026-12-11
-last_activity_desc: Phase 06 verified (7/7) and marked complete; freeze refs at 75246e38
-state_head: 32dbee4599d03cf9b01d9ae4defe820767f3fb55
+last_activity_desc: Milestone v0.1.0 completed and archived
+state_head: 1946391dceeff15b4efcd1d58f7d9e721ac23e08
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 29
   completed_plans: 29
-  percent: 75
+current_phase: 6
+current_phase_name: Documentation Truth & Freeze
 ---
 
 # Project State
@@ -28,16 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 6 — Documentation Truth & Freeze (complete 2026-12-11)
-Plan: 06-05 complete — the freeze is cut and verified
-Status: Phase 6 complete; verification passed 7/7. Phases 1–4, 5.1, 5.2 and 6 are complete; Phase
-5 is deferred to a Windows tester (WIN-03/05/06 open); REL-05 stays partial (the image has no
-bwrap). The freeze refs (`deepseek-build`, `deepseek-build-freeze-2026-11-27`, `open-build`) point
-at `75246e38`; the frozen product tree is identical to the gated tree.
-Last activity: 2026-12-11 — Phase 06 verified and marked complete; the gap the verifier found was
-fixed and the refs re-cut a third time.
-
-Progress: [████████░░] 75% — 6 of 8 roadmap phases complete; Phase 5 deferred, Phase 6 complete.
+Phase: Milestone v0.1.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-11 — Milestone v0.1.0 completed and archived
 
 ## Performance Metrics
 
@@ -210,3 +203,7 @@ tester has run `install.ps1`, the in-image ConPTY check and recorded the result.
 Last session: 2026-12-11
 Stopped at: Phase 06 complete and verified (7/7). The DeepSeek entity is frozen at `75246e38`; the freeze was re-cut three times to remove false or stale documentation, with the reviews and dispositions recorded. Remaining: the author publishes `v0.1.0`; a Windows tester runs WIN-03/05/06; REL-05's sandbox clause stays partial.
 Resume file: None
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
