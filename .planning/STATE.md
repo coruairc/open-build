@@ -4,17 +4,17 @@ milestone: v0.2.0
 milestone_name: Open Build
 current_phase: 7
 current_phase_name: Backend Restoration (Messages + Responses)
-status: executing
-stopped_at: Completed 07-04-PLAN.md
-last_updated: "2026-12-11T22:08:28.318Z"
+status: verifying
+stopped_at: Completed 07-05-PLAN.md
+last_updated: "2026-12-11T23:28:19.753Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 7 execution started
-state_head: 519d70628deddd0d76a6942d7472df4ee8e0986e
+state_head: c9c7f951baa48e4ca227d5e68a9c8737d0563171
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 10
-  completed_plans: 4
+  total_plans: 15
+  completed_plans: 5
 ---
 
 # Project State
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 Phase: 7 (Backend Restoration (Messages + Responses)) — EXECUTING
 Plan: 5 of 5
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-11 — Phase 7 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 7 P2 | 8 min | 3 tasks | 12 files |
 | Phase 07 P03 | 14 min | 3 tasks | 19 files |
 | Phase 07 P04 | 13 min | 3 tasks | 33 files |
+| Phase 07 P05 | 79 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,11 @@ Full log in PROJECT.md Key Decisions. Locked for v0.2.0:
 - [Phase 07]: Refusal-class stops are deterministic content-less turns in the actor, so a Messages refusal never triggers an empty-response retry storm
 - [Phase 07]: The effective anthropic-version is read from default_headers (compiled default or case-insensitive extra_headers override); unparseable values keep the default behavior
 - [Phase 07]: Responses max_prompt_tokens maps to ContextWindowExceeded and max_time_limit to Incomplete; max_output_tokens stays Length with raw max_tokens
+- [Phase 07]: JSON-schema continuation gates stay on literal Length; LengthPolicy is the single salvage authority, so only CompletedStop was widened to is_truncation
+- [Phase 07]: The Messages auth default applies on both model-construction paths (catalog from_config and user [model.*] apply) so a user-defined Messages model sends x-api-key
+- [Phase 07]: A Responses incomplete content_filter is CompactFailure::Deterministic; max_output_tokens stays truncation-class
+- [Phase 07]: The session tool-loop proof scripts two tool-call rounds plus a text round and asserts both tool results reach the next request
+- [Phase 07]: scripts/test-gate.sh and the expected-count refresh are deferred to the Phase 14 final gate per the orchestrator's time-budget instruction; targeted suites are green
 
 ### Pending Todos
 
@@ -113,8 +119,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T22:08:28.282Z
-Stopped at: Completed 07-04-PLAN.md
+Last session: 2026-12-11T23:28:19.717Z
+Stopped at: Completed 07-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

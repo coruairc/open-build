@@ -1,0 +1,139 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-11T23:27:53.464Z",
+  "session_id": "ff0fe4bb-e9ed-4a3d-a69c-564c8cab4fe2",
+  "role": null,
+  "role_id": null,
+  "phase": "7",
+  "phase_name": "Backend Restoration (Messages + Responses)",
+  "phase_dir": "/home/cein_orourke/Projects/deepseek-build/.planning/phases/07-backend-restoration-messages-responses",
+  "plan": 5,
+  "task": 3,
+  "total_tasks": 3,
+  "status": "paused",
+  "completed_tasks": [
+    {
+      "id": "7-01",
+      "name": "Restore wire types, ApiBackend, converters, StopReason",
+      "status": "done",
+      "commit": "258570cb/84801512/d58d93ec"
+    },
+    {
+      "id": "7-02",
+      "name": "Restore sampler client/streams/dispatch",
+      "status": "done",
+      "commit": "613baafe/e64917f8/959dfcdc"
+    },
+    {
+      "id": "7-03",
+      "name": "Tolerant decode + opaque retention",
+      "status": "done",
+      "commit": "69dd0908"
+    },
+    {
+      "id": "7-04",
+      "name": "Stop precedence, tool identity, conformance",
+      "status": "done",
+      "commit": "ae0d0118/4ccb7b38/519d7062"
+    },
+    {
+      "id": "7-05",
+      "name": "Side calls + shell session proof",
+      "status": "code_committed_summary_missing",
+      "commit": "29305537/20bd2192/0b352e9e/1a7b5481"
+    }
+  ],
+  "remaining_tasks": [
+    {
+      "id": "7-05-finalize",
+      "name": "Targeted verification + SUMMARY.md for 07-05",
+      "status": "in_progress"
+    },
+    {
+      "id": "7-verify",
+      "name": "Phase 7 verifier + mark complete",
+      "status": "not_started"
+    },
+    {
+      "id": "8",
+      "name": "Execute Phase 8 rename (5 planned waves)",
+      "status": "not_started"
+    },
+    {
+      "id": "9",
+      "name": "Execute Phase 9 registry/binding (5 planned waves)",
+      "status": "not_started"
+    },
+    {
+      "id": "10-14",
+      "name": "Neutral model layer, routing/cost, eval/super-harness, harness quality, final gates",
+      "status": "not_started"
+    }
+  ],
+  "blockers": [
+    {
+      "description": "07-05 SUMMARY missing; its executor subagent was still running at pause time. Commits are on disk; inspect and finalize.",
+      "type": "technical",
+      "workaround": "Check git log and the phase dir; run targeted checks; write SUMMARY."
+    },
+    {
+      "description": "Full workspace gate (scripts/test-gate.sh) not run; terminated by orchestrator for time budget.",
+      "type": "technical",
+      "workaround": "Deferred to Phase 14 final gate by decision."
+    },
+    {
+      "description": "STATE.md milestone v0.2.0 vs ROADMAP.md without milestone headings makes state.update-progress decline.",
+      "type": "technical",
+      "workaround": "Progress bar text may lag; execution continues."
+    }
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {
+      "decision": "Work on the open-build branch; main stays the released lineage",
+      "rationale": "Recorded open-build charter; branch fast-forwarded to the v0.1.0 close",
+      "phase": "v0.2.0"
+    },
+    {
+      "decision": "Build order restore -> rename -> registry+binding -> neutral layer -> routing -> super-harness -> quality -> gates",
+      "rationale": "Reconciled research; restored files swept once, new code born with final names",
+      "phase": "v0.2.0"
+    },
+    {
+      "decision": "Rename codemod runs exactly once (08-02); category commits after",
+      "rationale": "All-or-nothing mechanical sweep",
+      "phase": "8"
+    },
+    {
+      "decision": "Provider registry in a new xai-grok-providers leaf crate extending the existing schema",
+      "rationale": "Security-critical validation unit-testable without the shell",
+      "phase": "9"
+    },
+    {
+      "decision": "Key-to-host binding at SamplingClient::build_json_request; redirects disabled",
+      "rationale": "Single choke point; closes the current global-key leak",
+      "phase": "9"
+    },
+    {
+      "decision": "Full workspace gate deferred to Phase 14",
+      "rationale": "30-60+ min per run; the time budget favors targeted per-plan checks",
+      "phase": "7/14"
+    },
+    {
+      "decision": "Push open-build branch on user approval",
+      "rationale": "Make commits visible on GitHub; main untouched",
+      "phase": "v0.2.0"
+    }
+  ],
+  "uncommitted_files": [
+    "M .planning/ROADMAP.md",
+    " M .planning/STATE.md",
+    " M .planning/state.json",
+    "?? .planning/phases/07-backend-restoration-messages-responses/07-05-SUMMARY.md",
+    "?? .planning/research/.cache/a9e203cc2c06825efd5b9752bacc797cee91e2f9a1dac132f8bbafd7a6ee9d7a.json",
+    "?? .planning/research/.cache/f049cb2a914e1e6a684a3f794791e714120c818fcc3934a0ff5a70ed2f9e4d22.json"
+  ],
+  "next_action": "Check whether 07-05-SUMMARY.md exists; if not run targeted checks and write/commit it; then verify and complete Phase 7; then execute Phase 8 Wave 1 (08-01).",
+  "context_notes": "Phase 7 is code-complete except 07-05 finalization. Phase 8 and Phase 9 are fully planned (5 plans each). Phase 12 eval suite tranche (53 tasks) and the Phase 8 rename inventory/codemod script are committed. One in-session gsd-executor may still be running for 07-05. User goal: finished Linux build; keep parallel prep lanes but product code is sequential."
+}
