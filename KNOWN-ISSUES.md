@@ -2,11 +2,17 @@
 
 Honest list of what is incomplete or broken at this revision. Nothing here is
 hidden behind a "temporary" flag; where code remains it is called out. Claims are
-against `main` at the Phase 6 freeze (2026-12-11; see
-`.planning/phases/06-documentation-truth-freeze/06-FREEZE.md`). The test state is
+against `main` at the Phase 6 freeze (2026-12-11). The test state is
 last recorded 2026-12-11, with the frozen-tree gate green (310 == 221 + 89 under
 `SHELL=/bin/bash`; the checked-in expected counts were refreshed 2026-11-26);
 the distribution, container and Windows notes were refreshed 2026-12-11.
+
+> **Frozen-branch note:** this branch keeps only the finished `0.1.0` build. The
+> process records cited below — `.planning/`, the `HANDOFF-*` documents,
+> `PLAN.md`, `DECISIONS.md`, `AGENTS.md`, `docs/DROPPED-TESTS.md`,
+> `docs/acceptance-2026-11-26.md`, and `docs/INTERNAL-GROK-ENV-NAMES.md` — were
+> removed here after the freeze; they remain in the git history (commit
+> `75246e38`) and on the `open-build` branch.
 
 ## Build & tests
 
@@ -433,7 +439,7 @@ the fix. Issues are enabled again; this one is tracked as
   `GROK_*` name named in the docs, `--help`, or product error text was renamed
   to `DEEPSEEK_BUILD_*` (2026-10-12); the remaining ~435 internal-only names
   (1,529 occurrences across 284 files) are listed in
-  [`docs/INTERNAL-GROK-ENV-NAMES.md`](docs/INTERNAL-GROK-ENV-NAMES.md) for the
+  `docs/INTERNAL-GROK-ENV-NAMES.md` for the
   open-build branch.
 - **User-guide swept (2026-10-12).** The shipped guide no longer uses
   `grok <command>` examples, and the pages/sections describing removed flows

@@ -89,7 +89,6 @@ Rust 1.94.0 is pinned by `rust-toolchain.toml`; see [docs/development.md](docs/d
 - [User guide](crates/codegen/xai-grok-pager/docs/user-guide/README.md) — commands, configuration, sandbox, MCP, and headless mode.
 - [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) — known gaps and unexercised surfaces.
 - [`TESTING.md`](TESTING.md) — test plan and safe local runs.
-- [`docs/planning.md`](docs/planning.md) — milestone plan, roadmap, requirements, and evidence.
 - [`docs/evidence/`](docs/evidence/README.md) — committed proof of distribution and runtime checks.
 
 ## License

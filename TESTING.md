@@ -179,8 +179,7 @@ Launch the binary and approve tool calls as prompted.
 - `cargo check --workspace --tests` is green (all test targets compile).
   `xai-grok-login` is green; the dead OIDC/OAuth surface has been deleted, so
   its old pre-deletion counts are not a current number. See
-  [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) and `docs/DROPPED-TESTS.md` before
-  quoting numbers.
+  [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) before quoting numbers.
 - Branding gate: `cargo test -p xai-grok-pager-bin --test branding_surface`
   runs the real binary's `--help`, `agent --help`, `--version`, `completions
   bash`, and a keyless headless run, and fails on `grok` / `xai` / `x.ai`.

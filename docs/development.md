@@ -148,9 +148,8 @@ directory, not a re-run of `finish`. The gate's third step scans the committed t
 
 ## 8. Where the plan lives
 
-[`planning.md`](planning.md) maps the plan, its decision record, and the committed proof. The root [`../PLAN.md`](../PLAN.md) holds
-the audit and working plan; [`../DECISIONS.md`](../DECISIONS.md) holds locked decisions and wins on conflict;
-[`../AGENTS.md`](../AGENTS.md) holds the snapshot (§0) and change rules (§8); [`../KNOWN-ISSUES.md`](../KNOWN-ISSUES.md) lists known
-gaps.
+[`../KNOWN-ISSUES.md`](../KNOWN-ISSUES.md) lists known gaps; [`../TESTING.md`](../TESTING.md) is the test plan. The build's process
+records (milestone plan, decision log, per-phase planning artifacts, handoffs) were removed from this frozen branch; they remain
+in the git history and on the `open-build` branch.
 
 Do not restate them here; update the owning file with the change.
