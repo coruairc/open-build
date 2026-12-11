@@ -56,6 +56,25 @@ last recorded 2026-11-26, with the checked-in expected counts refreshed that day
   2026-11-26** (`be923015`): `results=310`, `binaries=221`, `doctests=89`, clean
   tree at `e79aef5b`; both steps (workspace + `config-docs`) and the leak scan
   passed. It previously read 308/219 at `c159a3e7`.
+- **Two tests assume a bash login shell (found 2026-12-11 by the 06-05 pre-freeze
+  gate).** With `SHELL=/usr/bin/zsh`, `xai-grok-tools`'s
+  `computer::local::terminal::tests::draining_foreground_command_survives_a_kill` and
+  `xai-grok-workspace`'s
+  `sandbox::real_wiring_tests::off_starts_no_proxy_and_the_real_child_sees_no_sandbox`
+  fail: the static-shell path runs zsh (`/usr/bin/zsh -c …`, not the bash
+  `-O extglob -c` argv the test asserts) and its snapshot init can exceed the
+  test's 500 ms kill window. Both pass under `SHELL=/bin/bash` (isolated: 3/3 and
+  1/1), the environment the recorded green gate runs used; the product itself
+  executed the zsh command and produced its output. The tests should accept the
+  detected shell before the suite is called shell-agnostic.
+- **A failing sandbox test prints the child environment into the gate log
+  (found 2026-12-11).** `off_starts_no_proxy_and_the_real_child_sees_no_sandbox`'s
+  panic text includes the child's `env` output, so ambient credentials (for
+  example an agent harness token) reach the local gate log when that test fails.
+  The product writes no key material — this is test-diagnostic output, not a
+  product path — but the failure text should scrub known credential variables
+  before the suite runs in an environment where the test can fail. Nothing was
+  committed; the local log was redacted.
 - **`xai-grok-sandbox --test deny_paths_e2e` is green: 14 passed / 0 failed /
   1 ignored (2026-11-21).** The previously failing
   `devbox_genuine_reexec_applies_enforcement` now runs a
