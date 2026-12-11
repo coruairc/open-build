@@ -283,6 +283,10 @@ required-features = ["test-support"]
 name = "test_image_strip_recovery"
 required-features = ["test-support"]
 
+[[test]]
+name = "test_non_chat_backends"
+required-features = ["test-support"]
+
 [lints]
 workspace = true
 [build-dependencies]

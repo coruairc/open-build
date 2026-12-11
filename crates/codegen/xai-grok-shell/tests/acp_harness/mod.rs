@@ -119,6 +119,19 @@ pub struct AgentPipes {
     pub from_agent: tokio::io::DuplexStream,
 }
 
+/// The agent config for a spawned agent: the sandbox-home `config.toml` when a test wrote one
+/// (so `[model.*].api_backend` and `base_url` select the wire), else the built-in defaults.
+fn sandbox_agent_config() -> AgentConfig {
+    let has_disk_config = std::env::var_os("DEEPSEEK_BUILD_HOME")
+        .is_some_and(|home| std::path::Path::new(&home).join("config.toml").is_file());
+    if has_disk_config {
+        xai_grok_shell::config::load_agent_config_disk_only()
+            .unwrap_or_else(|e| panic!("sandbox config.toml must load: {e}"))
+    } else {
+        AgentConfig::default()
+    }
+}
+
 /// Stand up `MvpAgent` plus its ACP connection and IO tasks on the current `LocalSet`.
 /// `remote` is installed before `MvpAgent::new` so tests can seed `RemoteSettings`
 /// (including a grove kill) before the first worktree RPC.
@@ -126,23 +139,25 @@ fn spawn_agent_local(remote: Option<xai_grok_shell::util::config::RemoteSettings
     let (c2a_a, c2a_b) = tokio::io::duplex(DUPLEX_BUFFER_BYTES);
     let (a2c_a, a2c_b) = tokio::io::duplex(DUPLEX_BUFFER_BYTES);
 
-    let mut agent_config = AgentConfig::default();
+    let mut agent_config = sandbox_agent_config();
     agent_config.remote_settings = remote;
     // The mock catalog used to arrive via the `/v1/models` prefetch, which this
     // build removed (local config is authoritative). Seed the mock's model as a
     // local `[model.*]` entry so `session/new` `modelId: test-model` resolves to
     // the mock endpoint instead of falling back to a bundled model aimed at the
-    // real provider.
-    let mock_url = agent_config.endpoints.xai_api_base_url.clone();
-    agent_config.config_models.insert(
-        "test-model".to_owned(),
-        xai_grok_shell::agent::config::ConfigModelOverride {
-            model: Some("test-model".to_owned()),
-            base_url: Some(mock_url.clone()),
-            api_base_url: Some(mock_url),
-            ..Default::default()
-        },
-    );
+    // real provider. A disk-defined entry keeps its own `api_backend`/`base_url`.
+    if !agent_config.config_models.contains_key("test-model") {
+        let mock_url = agent_config.endpoints.xai_api_base_url.clone();
+        agent_config.config_models.insert(
+            "test-model".to_owned(),
+            xai_grok_shell::agent::config::ConfigModelOverride {
+                model: Some("test-model".to_owned()),
+                base_url: Some(mock_url.clone()),
+                api_base_url: Some(mock_url),
+                ..Default::default()
+            },
+        );
+    }
     let auth_manager = Arc::new(agent_config.create_auth_manager());
     let (gw_tx, gw_rx) = tokio::sync::mpsc::unbounded_channel();
     let agent = MvpAgent::new(
