@@ -710,11 +710,12 @@ async fn drive_l2(
                                 };
                             }
                         };
-                    // A content-filtered turn (Anthropic refusal, OpenAI
-                    // content_filter stop reason) is legitimately content-less and
-                    // deterministic — resampling it would retry-storm.
-                    let content_filtered = response.stop_reason
-                        == Some(xai_grok_sampling_types::StopReason::ContentFilter);
+                    // A refusal-class turn (Anthropic refusal, OpenAI content_filter
+                    // stop reason) is legitimately content-less and deterministic —
+                    // resampling it would retry-storm.
+                    let content_filtered = response
+                        .stop_reason
+                        .is_some_and(xai_grok_sampling_types::StopReason::is_refusal);
                     if !content_filtered && let Some(reason) = response.empty_reason() {
                         let context = build_empty_context(reason, &response);
                         return AttemptOutcome::Empty {

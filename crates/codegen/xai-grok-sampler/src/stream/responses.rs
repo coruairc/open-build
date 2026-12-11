@@ -33,6 +33,20 @@ const INCOMPLETE_REASON_MAX_PROMPT_TOKENS: &str = "max_prompt_tokens";
 /// A server-side time limit cut generation short (xAI extension).
 const INCOMPLETE_REASON_MAX_TIME_LIMIT: &str = "max_time_limit";
 
+/// Validate a finished tool-call argument payload at the backend's authoritative point.
+///
+/// Empty arguments are the zero-arg convention and stay valid; anything else must parse
+/// as JSON or the turn fails before a tool call can execute. The returned error is
+/// [`SamplingError::Serialization`], which is non-retryable.
+fn validate_finished_tool_arguments(arguments: &str) -> std::result::Result<(), SamplingError> {
+    if arguments.is_empty() {
+        return Ok(());
+    }
+    serde_json::from_str::<serde::de::IgnoredAny>(arguments)
+        .map(|_| ())
+        .map_err(SamplingError::Serialization)
+}
+
 /// Returns whether a Responses API event reflects real model progress rather than a liveness-only heartbeat or status transition.
 pub(crate) fn responses_event_has_meaningful_content(event: &rs::ResponseStreamEvent) -> bool {
     use rs::ResponseStreamEvent;
@@ -253,10 +267,11 @@ pub(crate) fn stream_responses_tracked<'a>(
         let mut opaque_items: Vec<(Option<u32>, serde_json::Value)> = Vec::new();
         let mut last_content_chunk_at = Instant::now();
 
-        // Maps Responses API `output_index` to our tool-only `tool_index`.
-        // Populated when `ResponseOutputItemAdded` carries a `FunctionCall`
-        // Later `ResponseFunctionCallArgumentsDelta` events look up `output_index` here to find the matching `tool_index`
-        let mut output_to_tool_index: BTreeMap<u32, u32> = BTreeMap::new();
+        // Tool-call identity is the function-call item id: `response.output_item.added`
+        // and `function_call_arguments.delta` both name it. `output_index` counts every
+        // output item (reasoning, messages, calls), so it only orders display indices.
+        let mut tool_index_by_item_id: BTreeMap<String, u32> = BTreeMap::new();
+        let mut tool_index_by_output_index: BTreeMap<u32, u32> = BTreeMap::new();
         let mut next_tool_index: u32 = 0;
 
         let mut stream = raw_stream;
@@ -415,12 +430,16 @@ pub(crate) fn stream_responses_tracked<'a>(
                     }
                 }
 
-                // Start of a Responses FunctionCall: emit the initial id and name, and remember the output_index to tool_index mapping
+                // Start of a Responses FunctionCall: emit the initial id and name, and remember
+                // the item-id (authoritative) and output-index (ordering fallback) mappings.
                 ResponseStreamEvent::ResponseOutputItemAdded(added_event) => {
                     if let rs::OutputItem::FunctionCall(fc) = added_event.item {
                         let tool_index = next_tool_index;
                         next_tool_index += 1;
-                        output_to_tool_index.insert(added_event.output_index, tool_index);
+                        tool_index_by_output_index.insert(added_event.output_index, tool_index);
+                        if let Some(item_id) = fc.id {
+                            tool_index_by_item_id.insert(item_id, tool_index);
+                        }
 
                         yield SamplingEvent::ToolCallDelta {
                             request_id: request_id.clone(),
@@ -433,12 +452,19 @@ pub(crate) fn stream_responses_tracked<'a>(
                 }
 
                 // Continuation chunk for a streaming FunctionCall's args.
-                // The delta is dropped silently when no preceding OutputItemAdded mapped its output_index
+                // The delta is dropped silently when no preceding OutputItemAdded named its item.
                 ResponseStreamEvent::ResponseFunctionCallArgumentsDelta(args_event) => {
                     let delta = args_event.delta;
+                    let tool_index = tool_index_by_item_id
+                        .get(&args_event.item_id)
+                        .copied()
+                        .or_else(|| {
+                            tool_index_by_output_index
+                                .get(&args_event.output_index)
+                                .copied()
+                        });
                     if !delta.is_empty()
-                        && let Some(&tool_index) =
-                            output_to_tool_index.get(&args_event.output_index)
+                        && let Some(tool_index) = tool_index
                     {
                         yield SamplingEvent::ToolCallDelta {
                             request_id: request_id.clone(),
@@ -447,6 +473,19 @@ pub(crate) fn stream_responses_tracked<'a>(
                             name: None,
                             arguments_delta: Some(delta),
                         };
+                    }
+                }
+
+                // The authoritative finished arguments for one function call.
+                ResponseStreamEvent::ResponseFunctionCallArgumentsDone(done_event) => {
+                    if let Err(error) =
+                        validate_finished_tool_arguments(&done_event.arguments)
+                    {
+                        yield SamplingEvent::Failed {
+                            request_id: request_id.clone(),
+                            error: SamplingErrorInfo::from(&error),
+                        };
+                        return;
                     }
                 }
 
@@ -544,6 +583,18 @@ pub(crate) fn stream_responses_tracked<'a>(
                 // For CustomToolCall this includes x_search results.
                 ResponseStreamEvent::ResponseOutputItemDone(done_event) => {
                     match &done_event.item {
+                        // The done item carries the authoritative finished arguments.
+                        rs::OutputItem::FunctionCall(fc) => {
+                            if let Err(error) =
+                                validate_finished_tool_arguments(&fc.arguments)
+                            {
+                                yield SamplingEvent::Failed {
+                                    request_id: request_id.clone(),
+                                    error: SamplingErrorInfo::from(&error),
+                                };
+                                return;
+                            }
+                        }
                         rs::OutputItem::WebSearchCall(ws) => {
                             let result = serde_json::to_value(ws).ok();
                             yield SamplingEvent::BackendToolCallCompleted {
@@ -642,6 +693,21 @@ pub(crate) fn stream_responses_tracked<'a>(
             }
         };
 
+        // The terminal output array is authoritative for finished arguments: validate every
+        // function call here too, so a provider that omits the streaming done frames still
+        // cannot slip an unparseable call into an executable turn.
+        for item in &response.output {
+            if let rs::OutputItem::FunctionCall(fc) = item
+                && let Err(error) = validate_finished_tool_arguments(&fc.arguments)
+            {
+                yield SamplingEvent::Failed {
+                    request_id: request_id.clone(),
+                    error: SamplingErrorInfo::from(&error),
+                };
+                return;
+            }
+        }
+
         // Billing fields (`prompt_tokens`, `completion_tokens`, `cached_prompt_tokens`, `reasoning_tokens`) are the cumulative wire values
         // The SSE decoder (`deserialize_response_event`) has already rewritten `u.total_tokens` to `context_details.input + output`
         let usage = response.usage.as_ref().map(|u| TokenUsage {
@@ -713,25 +779,26 @@ pub(crate) fn stream_responses_tracked<'a>(
         let incomplete_classification: Option<(StopReason, Option<messages_types::StopReason>)> =
             if matches!(status, Status::Incomplete) {
                 Some(match incomplete_reason.as_deref() {
-                    // A moderation cut ("content_filter") maps to ContentFilter, not Length
+                    // A moderation cut ("content_filter") maps to ContentFilter, not a truncation class
                     // A filter-cut response must never be salvaged and continued by `LengthPolicy`
                     Some(INCOMPLETE_REASON_CONTENT_FILTER) => (StopReason::ContentFilter, None),
                     Some(INCOMPLETE_REASON_MAX_OUTPUT_TOKENS) => (
                         StopReason::Length,
                         Some(messages_types::StopReason::MaxTokens),
                     ),
+                    // A prompt-side context cut is its own truncation variant, not output length
                     Some(INCOMPLETE_REASON_MAX_PROMPT_TOKENS) => (
-                        StopReason::Length,
+                        StopReason::ContextWindowExceeded,
                         Some(messages_types::StopReason::ModelContextWindowExceeded),
                     ),
-                    // A time-limit cut is a Length cut with no Messages vocabulary word
+                    // A server-side time-limit cut maps to the generic incomplete variant
                     // Log it because the truncation notice the user sees says "output limit"
                     Some(INCOMPLETE_REASON_MAX_TIME_LIMIT) => {
                         tracing::info!(
                             request_id = %request_id,
                             "response cut by the server-side time limit"
                         );
-                        (StopReason::Length, None)
+                        (StopReason::Incomplete, None)
                     }
                     // An Incomplete response without a reason is a length cut with nothing to carry
                     None => (StopReason::Length, None),
@@ -747,28 +814,38 @@ pub(crate) fn stream_responses_tracked<'a>(
                 None
             };
 
-        // NOTE: tool calls win even over an Incomplete status, the opposite precedence from the Messages backend
-        // On the Messages backend Length wins, so the `LengthPolicy` gate can refuse a possibly argument-truncated trailing call
-        // The difference is deliberate; don't "fix" it here
-        let (stop_reason, raw_stop_reason) = if has_tool_calls {
-            if matches!(incomplete_classification, Some((StopReason::Length, _))) {
-                tracing::warn!(
-                    request_id = %request_id,
-                    "tool calls mask a length-truncated response; arguments may be truncated"
-                );
-            }
-            // Keep the pair coherent: a tool-bearing turn reports ToolCalls with no raw length reason (the warn above is the truncation signal)
-            // That preserves the headless output's `tool_use`
-            (Some(StopReason::ToolCalls), None)
-        } else {
-            match status {
-                Status::Completed => (Some(StopReason::Stop), None),
-                Status::Incomplete => match incomplete_classification {
-                    Some((stop, raw)) => (Some(stop), raw.map(|r| r.wire_str())),
-                    None => (None, None),
+        // Precedence: a truncation, filter, or incomplete stop beats tool intent.
+        // Truncation-class stops keep the variant (and the calls) so `LengthPolicy` may
+        // salvage JSON-complete arguments; filter/refusal-class stops drop the calls so a
+        // filtered call can never execute. A completed response with calls reports ToolCalls.
+        let (stop_reason, raw_stop_reason) = match status {
+            Status::Completed => (
+                if has_tool_calls {
+                    Some(StopReason::ToolCalls)
+                } else {
+                    Some(StopReason::Stop)
                 },
-                _ => (None, None),
-            }
+                None,
+            ),
+            Status::Incomplete => match incomplete_classification {
+                Some((stop, raw)) => {
+                    if stop.is_refusal() {
+                        for item in &mut items {
+                            if let ConversationItem::Assistant(assistant) = item {
+                                assistant.tool_calls.clear();
+                            }
+                        }
+                    } else if stop.is_truncation() && has_tool_calls {
+                        tracing::warn!(
+                            request_id = %request_id,
+                            "tool calls accompany a truncated response; arguments may be truncated"
+                        );
+                    }
+                    (Some(stop), raw.map(|reason| reason.wire_str()))
+                }
+                None => (Some(StopReason::Length), None),
+            },
+            _ => (None, None),
         };
 
         let stream_end = Instant::now();

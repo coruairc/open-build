@@ -391,6 +391,18 @@ pub fn stream_messages<'a>(
                                 }
                             }
                             BlockType::ToolUse => {
+                                // The finished arguments are authoritative: an unparseable payload must
+                                // fail the turn before the call can execute. Empty arguments are the
+                                // zero-arg convention (and the shape `LengthPolicy` salvages).
+                                if let Err(error) =
+                                    validate_finished_tool_arguments(&state.args_acc)
+                                {
+                                    yield SamplingEvent::Failed {
+                                        request_id: request_id.clone(),
+                                        error: SamplingErrorInfo::from(&error),
+                                    };
+                                    return;
+                                }
                                 assistant_tool_calls.push(ToolCall {
                                     id: std::sync::Arc::<str>::from(state.tool_id),
                                     name: state.tool_name,
@@ -418,26 +430,26 @@ pub fn stream_messages<'a>(
                     final_stop_reason = delta.stop_reason.map(|sr| match sr {
                         messages::StopReason::EndTurn => StopReason::Stop,
                         messages::StopReason::MaxTokens => StopReason::Length,
-                        messages::StopReason::StopSequence => StopReason::Stop,
+                        messages::StopReason::StopSequence => StopReason::StopSequence,
                         messages::StopReason::ToolUse => StopReason::ToolCalls,
                         // The model declined to continue; whatever streamed is the complete response, so end the turn cleanly
-                        messages::StopReason::Refusal => StopReason::ContentFilter,
+                        messages::StopReason::Refusal => StopReason::Refusal,
                         messages::StopReason::PauseTurn => {
                             // Anthropic Messages API expects the client to resend to continue; we end the turn instead
                             tracing::warn!(
                                 wire_stop_reason = "pause_turn",
-                                "pause_turn ended the turn like stop (no auto-continue)"
+                                "pause_turn ended the turn without auto-continue"
                             );
-                            StopReason::Stop
+                            StopReason::Pause
                         }
                         messages::StopReason::ModelContextWindowExceeded => {
-                            // Output-side overflow on a successful stream maps to the Length stop class
+                            // Output-side overflow on a successful stream is a truncation-class stop
                             // Compact-on-error recovery needs an Api error carrying model metadata and a prompt-side overflow; neither exists here
                             tracing::warn!(
                                 wire_stop_reason = "model_context_window_exceeded",
-                                "context window hit mid-generation; mapping to the Length stop class"
+                                "context window hit mid-generation; mapping to ContextWindowExceeded"
                             );
-                            StopReason::Length
+                            StopReason::ContextWindowExceeded
                         }
                         messages::StopReason::Unknown(wire) => {
                             tracing::warn!(
@@ -523,16 +535,18 @@ pub fn stream_messages<'a>(
             None
         };
 
-        let stop_reason = if final_stop_reason == Some(StopReason::Length) {
-            // Length wins even over completed tool_use blocks
-            // The provider closes a block it cut mid-stream, so the trailing call's arguments may be silently truncated
-            // Fail-vs-salvage belongs to the `LengthPolicy` gate
-            final_stop_reason
-        } else if !assistant_tool_calls.is_empty() {
-            // Completed tool_use blocks win even over Refusal: the calls are real model output the agent loop must resolve
-            Some(StopReason::ToolCalls)
-        } else {
-            final_stop_reason
+        // Precedence: truncation-class stops keep their variant over tool intent so
+        // `LengthPolicy` may salvage JSON-complete calls; refusal-class stops drop the
+        // accumulated calls (a refused or filtered call must never execute); otherwise
+        // completed `tool_use` blocks win so the agent loop resolves them.
+        let stop_reason = match final_stop_reason {
+            Some(stop) if stop.is_truncation() => Some(stop),
+            Some(stop) if stop.is_refusal() => {
+                assistant_tool_calls.clear();
+                Some(stop)
+            }
+            _ if !assistant_tool_calls.is_empty() => Some(StopReason::ToolCalls),
+            other => other,
         };
 
         let assistant_item = ConversationItem::Assistant(AssistantItem {
@@ -588,6 +602,20 @@ pub fn stream_messages<'a>(
             metrics,
         };
     }
+}
+
+/// Validate a finished tool-call argument payload at the backend's authoritative point.
+///
+/// Empty arguments are the zero-arg convention and stay valid; anything else must parse
+/// as JSON or the turn fails before a tool call can execute. The returned error is
+/// [`SamplingError::Serialization`], which is non-retryable.
+fn validate_finished_tool_arguments(arguments: &str) -> std::result::Result<(), SamplingError> {
+    if arguments.is_empty() {
+        return Ok(());
+    }
+    serde_json::from_str::<serde::de::IgnoredAny>(arguments)
+        .map(|_| ())
+        .map_err(SamplingError::Serialization)
 }
 
 /// Whether a thinking block's signature marks it as narration, a progress update for the user.

@@ -143,13 +143,7 @@ fn messages_message_delta(stop: messages::StopReason) -> MessageStreamEvent {
 
 async fn collect_messages(events: Vec<MessageStreamEvent>) -> Vec<SamplingEvent> {
     let raw = stream::iter(events.into_iter().map(Ok::<_, SamplingError>)).boxed();
-    collect(stream_messages(
-        raw,
-        None,
-        rid(),
-        Duration::from_secs(60),
-    ))
-    .await
+    collect(stream_messages(raw, None, rid(), Duration::from_secs(60))).await
 }
 
 type ToolDelta = (u32, Option<String>, Option<String>, Option<String>);
@@ -524,7 +518,11 @@ async fn refusal_drops_completed_tool_calls_on_messages() {
 async fn content_filter_drops_completed_tool_calls_on_responses() {
     let events = collect_responses(vec![responses_incomplete(
         "content_filter",
-        vec![function_call_output("call_filtered", "do_thing", "{\"x\":1}")],
+        vec![function_call_output(
+            "call_filtered",
+            "do_thing",
+            "{\"x\":1}",
+        )],
     )])
     .await;
     let response = completed_response(&events);

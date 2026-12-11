@@ -577,10 +577,7 @@ async fn pause_turn_maps_to_pause_and_unknown_maps_to_stop() {
     match evs.last().unwrap() {
         SamplingEvent::Completed { response, .. } => {
             assert_eq!(response.stop_reason, Some(StopReason::Stop));
-            assert_eq!(
-                response.raw_stop_reason.as_deref(),
-                Some("mystery_reason")
-            );
+            assert_eq!(response.raw_stop_reason.as_deref(), Some("mystery_reason"));
         }
         other => panic!("unknown: expected Completed, got {other:?}"),
     }
@@ -609,8 +606,10 @@ async fn max_tokens_text_only_completes_with_length_stop() {
     }
 }
 
-/// A max_tokens stop carrying a completed tool_use block keeps `stop_reason=Length`.
-/// The ToolCalls override must not mask the truncation: the block's arguments may be a silently-truncated prefix.
+/// A max_tokens stop carrying a JSON-complete tool_use block keeps `stop_reason=Length`.
+/// The ToolCalls override must not mask the truncation; fail-vs-salvage belongs to
+/// `LengthPolicy`. (An unparseable truncated payload fails the turn instead — see
+/// `unparseable_tool_arguments_fail_the_turn`.)
 #[tokio::test]
 async fn max_tokens_with_tool_use_keeps_length_stop() {
     let tool_start = MessageStreamEvent::ContentBlockStart {
@@ -625,7 +624,7 @@ async fn max_tokens_with_tool_use_keeps_length_stop() {
     let arg_delta = MessageStreamEvent::ContentBlockDelta {
         index: 0,
         delta: StreamDelta::InputJsonDelta {
-            partial_json: "{\"x\": \"trunc".into(),
+            partial_json: "{\"x\": 1}".into(),
         },
     };
     let events: Vec<Result<MessageStreamEvent, SamplingError>> = vec![
