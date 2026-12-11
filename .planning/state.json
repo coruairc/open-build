@@ -11,28 +11,43 @@
     {
       "number": "2",
       "name": "Loop-Item Verification",
-      "status": "paused"
+      "status": "complete"
     },
     {
       "number": "3",
       "name": "Pipeline Decoupling & Version",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "4",
       "name": "Distribution Proof",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "5",
+      "name": "Windows Support",
+      "status": "deferred"
+    },
+    {
+      "number": "5.1",
+      "name": "Project Directory Rebrand",
+      "status": "complete"
+    },
+    {
+      "number": "5.2",
+      "name": "API Key Entry",
+      "status": "complete"
+    },
+    {
+      "number": "6",
       "name": "Documentation Truth & Freeze",
-      "status": "pending"
+      "status": "in_progress"
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Resume with /gsd-autonomous --from 2",
-    "reason": "Paused at clock-off. Wave 1 done. Next plan is 02-02."
+    "command": "/gsd-execute-phase 6",
+    "label": "Run 06-05 — verification refresh, pre-freeze checklist, deepseek-build + marker, open-build",
+    "reason": "Phase 6 is 4/5; ACC-01 is signed and the docs are reconciled. 06-05 is the only remaining plan."
   },
-  "updated_at": "2026-11-25T21:24:09.676Z"
+  "updated_at": "2026-12-11T15:12:17.000Z"
 }

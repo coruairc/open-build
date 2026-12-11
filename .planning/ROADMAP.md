@@ -62,6 +62,7 @@ Plans:
 - [x] 01-03: Cost honesty — `deepseek-v4-flash` in the pricing table, estimate label on the TUI figure, headless honours `[ui.status_line.pricing]`
 - [x] 01-04: Default model flip to `deepseek-flash` with the at-ceiling caveat and the revert path documented
 - [x] 01-05: Test gate — completeness assertion against the target count, the `--features config-docs` step, `git_gate`/`restore_fetch` determinism or quarantine, evidence convention under `docs/evidence/`, full workspace run recorded
+- [x] 01-06: Determinism — deadline-bounded process-death poll on the five `restore_fetch_tests.rs` death assertions, the 35-run evidence item, and corrected TEST-03 records
 
 ### Phase 2: Loop-Item Verification
 **Goal:** As the author, I want the daily loop — permissions, resume, plan mode — and the runtime egress boundary verified against a real model-driven session with a throwaway key, so that "it works" rests on committed artifacts rather than on a pty scenario I wrote myself.
@@ -170,10 +171,10 @@ Plans:
   1. With no key in the environment and none saved, the interactive TUI opens a masked field; Enter saves and continues, Esc exits with the existing message, and headless never prompts.
   2. The key is written to `~/.deepseek-build/credentials.json` at mode 0600, atomically, and is read only after both environment variables; a group/other-readable file is refused with a `chmod 600` hint.
   3. The key never appears in a log, session, evidence file, panic message or commit; `Debug` redacts it and the leak scan is green.
-**Plans**: 1 plan
+**Plans**: 1/1 plan complete (executed as direct commits on 2026-11-26; no phase-directory plan files were recorded)
 
 Plans:
-- [ ] 05.2-01: Credentials store, auth precedence, masked startup modal, headless guard, tests and docs
+- [x] 05.2-01: Credentials store, auth precedence, masked startup modal, headless guard, tests and docs (landed in `f5da140e`, `9ce2a469`)
 
 ### Phase 6: Documentation Truth & Freeze
 **Goal:** As the author, I want the docs to describe the tree that exists, my own acceptance session signed off, and the DeepSeek entity cut onto a `deepseek-build` branch with a non-triggering marker tag that moves no published ref, so that the freeze is defensible.
@@ -186,7 +187,7 @@ Plans:
   3. **Blocking gate:** the author has used the TUI for 20–30 minutes on a clone of a real repo and the signed acceptance note is committed; **FREEZE-01/02/03 do not run until that commit exists**, so no branch and no marker tag can precede the sign-off.
   4. Only after the acceptance note is committed, the pre-freeze checklist passes — completeness-asserted clean suite, `check-egress.sh --strict` exit 0 with a dated record (the three test-only strings must be resolved by a recorded decision, not by weakening the gate silently), `branding_surface`, `key-leak-check.sh`, `cargo-deny`, the runtime proof artifacts and the Phase 4 dry-run evidence.
   5. Branch **`deepseek-build`** exists at the freeze commit on `main`; a non-triggering marker tag sits on that commit with `git rev-parse <tag>^{}` equal to the branch tip; the pre-existing `deepseek` branch and `deepseek-v0.1-snapshot` tag at `4b305bd0` are unchanged and recorded as superseded; the marker triggered no workflow run and `v0.1.0` was not published.
-**Plans**: 5/5 plans complete
+**Plans**: 4/5 plans executed; 06-05 (the freeze) remains
 
 Plans:
 - [x] 06-01: `DECISIONS.md` §E/§F rewritten from the tree; `TESTING.md` §2/§6 corrected
@@ -211,7 +212,7 @@ The order is load-bearing, not conventional. Each line is a reason a later step 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 5.1 → 6
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 5.1 → 5.2 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|

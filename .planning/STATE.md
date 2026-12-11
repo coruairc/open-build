@@ -4,16 +4,16 @@ milestone: v0.1.0
 current_phase: 6
 current_phase_name: Documentation Truth & Freeze
 status: ready-for-freeze
-stopped_at: ACC-01 signed (docs/acceptance-2026-11-26.md); docs reconciled; 06-05 (verification refresh + pre-freeze checklist + deepseek-build + marker + open-build) is the last plan
-last_updated: "2026-11-27T13:30:00.000Z"
-last_activity: 2026-11-27
-last_activity_desc: Freeze ready — Phases 1-4, 5.1, 5.2 and the Phase 6 docs are done; ACC-01 signed; 06-05 remains
-state_head: 13002b2f0d6657870e7b18d42583114825237df2
+stopped_at: Session resumed 2026-12-11; planning docs reconciled; 06-05 (verification refresh + pre-freeze checklist + deepseek-build + marker + open-build) remains
+last_updated: "2026-12-11T15:13:08.718Z"
+last_activity: 2026-12-11
+last_activity_desc: Resumed after 2026-11-27; planning bookkeeping reconciled — Phase 6 at 4/5, 5.2 closed, 06-SUMMARY refreshed; 06-05 remains
+state_head: 7e6ec594737026313a31b2ef1b4fdb1dfde22b7c
 progress:
-  total_phases: 6
-  completed_phases: 3
-  total_plans: 21
-  completed_plans: 21
+  total_phases: 8
+  completed_phases: 6
+  total_plans: 29
+  completed_plans: 28
 ---
 
 # Project State
@@ -23,7 +23,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-23)
 
 **Core value:** One DeepSeek key in, a trustworthy daily coding agent out: the right model on every turn, zero traffic to any host you did not configure, and a release you can install with confidence.
-**Current focus:** Phase 4 — Distribution Proof
+**Current focus:** Phase 6 — Documentation Truth & Freeze (06-05, the freeze)
 
 ## Current Position
 
@@ -34,15 +34,17 @@ non-triggering marker `deepseek-build-freeze-2026-11-27`, then create `open-buil
 Status: Ready for the freeze. Phases 1–4 are complete (REL-04 closed; REL-05 partial on its
 in-image sandbox clause); Phase 5 is deferred to a Windows tester (WIN-03/05/06 open); 5.1 and 5.2
 are complete; Phase 6 docs are done and the acceptance is signed.
-Last activity: 2026-11-27 — `/agent` in-place switching fixed (router omission, issue #1), picker
-closes on selection, thinking expanded by default, key popup and hook `${n}` fix landed.
+Last activity: 2026-12-11 — resumed after 2026-11-27 and reconciled the planning bookkeeping:
+Phase 6 is 4/5 (06-05 open), 5.2's plan line is checked, ROADMAP and STATE counters match the
+tree, and `06-SUMMARY.md` no longer says the acceptance is blocked.
 
-Progress: [████████░] 8 of 9 roadmap phases complete or deferred; Phase 6 awaits 06-05.
+Progress: [████████░] 6 of 8 roadmap phases complete (1–4, 5.1, 5.2); Phase 5 deferred, Phase 6
+at 4/5 — only 06-05 (the freeze) remains.
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 21
+- Total plans completed: 32 of 34 ROADMAP plan lines (05-05 waits on a Windows host, 06-05 is the freeze). GSD's phase-directory scan counts 28 of 29 PLAN files — Phase 5's early PLAN files and 5.2's phase directory are absent, though their completion records exist.
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -54,6 +56,10 @@ Progress: [████████░] 8 of 9 roadmap phases complete or deferr
 | 02 | 6 | 6 | - |
 | 03 | 4 | 4 | - |
 | 04 | 5 | 5 | - |
+| 05 | 4 | 5 | - |
+| 05.1 | 2 | 2 | - |
+| 05.2 | 1 | 1 | - |
+| 06 | 4 | 5 | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -169,7 +175,11 @@ None yet.
   The author confirmed the rotation/revocation on 2026-11-25; 02-03 records it as a dated
   attestation (no API can verify a revocation).
 - **Research base drift:** STACK/ARCHITECTURE read `main` @ `221a1a59`, PITFALLS @ `9e6780d9`. Re-verify `release.yml` edges and manifest versions before Phase 3.
-- **REL-05 / REL-04 pull — environment block, recorded and sealed (2026-11-26, 04-04/04-05):** this host has the `docker` CLI but **no daemon** (`Cannot connect to the Docker daemon at unix:///var/run/docker.sock`, `exit 1`). The image is proven registry-side (`image-registry`, 8/8 ok, index `sha256:8f5c484e…` == the CI digest); the pull and the in-image turn are `image-run-blocked` **`result: skipped`** with digest-pinned commands and must never be claimed as executed here. 04-05 sealed the record and re-asserted read-only that `:latest` is absent and no `v0.1.0` exists. Closing REL-05 needs a host with a container runtime (`sudo systemctl enable --now docker`); `gh auth refresh -s read:packages` only if the package becomes private (it is public as observed).
+- **REL-04 / REL-05 — reconciled with Phase 4's close (2026-11-27):** REL-04 **closed** after the
+  image was pulled by digest and run (ROADMAP Phase 4, `7e6ec594`). REL-05 stays **partial**: the
+  in-image headless turn is proven, but the image ships no `bwrap`, so its sandbox clause cannot be
+  met. The earlier no-daemon block (04-04) is historical, not current. Do not claim REL-05 as `ok`.
+  `:latest` remains absent and no `v0.1.0` release/tag exists.
 - **README baseline drift — RESOLVED (2026-11-26, 04-02):** `README.md` never contained "not codesigned and not notarized" at this HEAD (03-03 had already written the ad-hoc-signed truth), and its "No release has been published yet" banner was falsified by rc1–rc5 and proof1. 04-02 rewrote the banner, the Status row, the install commands, the unpinned paragraph and the macOS note; `scripts/check-readme-distribution.py --stage install` is 12/12 and rejects the stale claims. 04-03/04-04 must keep it green.
 - **macOS time budget — mitigation landed, proof pending (2026-11-25, 03-03):** `build-macos` now carries 240 minutes (Linux 90) and `release-dist` no longer emits DWARF; no profile override was added. REL-02 still needs the Phase 4 tag run: read both macOS job durations there, and if 240 is still not enough apply `CARGO_PROFILE_RELEASE_DIST_LTO=off` / `CARGO_PROFILE_RELEASE_DIST_CODEGEN_UNITS=16` to `build-macos` only.
 - **Dry-run side effects:** a dry run is a real push. 03-01 removed both known silent paths (the image no longer waits for macOS; the tag list is guarded and the version job rejects non-semver tags). 03-04 closed the tag-shape half locally (`v0.1.0-proof1` is pre-verified as a prerelease with no `:latest`, and the installer URL shape is exercised), so the Phase 4 tag run is the first remaining real-world risk. The dispatch verification must still create no release and move no `:latest`, and no throwaway tag may be created until Phase 4.
@@ -211,6 +221,6 @@ tester has run `install.ps1`, the in-image ConPTY check and recorded the result.
 
 ## Session Continuity
 
-Last session: 2026-11-26
-Stopped at: Phase 4 plan 04-05 complete (5/5 plans executed) — the evidence is sealed (`distribution-evidence: 9/9 PASS`, self-test 4/4, leak scans exit 0), the keep-prerelease deviation is recorded against ROADMAP Phase 4 Success Criteria item 4, and the retention invariants were re-asserted (`:latest` absent, no `v0.1.0`, `deepseek`/`deepseek-v0.1-snapshot` unchanged). Phase 4 is **not fully complete**: REL-04 Partial (no pull) and REL-05 blocked (no daemon). Next: Phase 5 (Windows Support) or a container-host run to close REL-04/REL-05.
+Last session: 2026-12-11
+Stopped at: Session resumed with no handoff or checkpoint on disk; planning docs reconciled at `7e6ec594` — Phase 6 is 4/5 with 06-05 open, 5.2's plan line is checked, 05.1 has per-plan summaries, and 06-SUMMARY says the acceptance is signed. Next: 06-05 — refresh the Phase 1/2 verification reports, run the full pre-freeze checklist, cut `deepseek-build` + the non-triggering marker tag, then create `open-build` from `main`.
 Resume file: None
