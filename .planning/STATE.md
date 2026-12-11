@@ -5,16 +5,16 @@ milestone_name: Open Build
 current_phase: 7
 current_phase_name: Backend Restoration (Messages + Responses)
 status: executing
-stopped_at: Completed 07-01-PLAN.md
-last_updated: "2026-12-11T21:27:23.621Z"
+stopped_at: Completed 07-02-PLAN.md
+last_updated: "2026-12-11T21:37:39.403Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 7 execution started
-state_head: d58d93ec4c839464ea4e4458b6120d216adf8ae2
+state_head: d0fa50058793922492f70de61641f1721c1f4e01
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 7 (Backend Restoration (Messages + Responses)) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 7 execution started
 
@@ -55,6 +55,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 7 P01 | 9 min | 3 tasks | 12 files |
+| Phase 7 P2 | 8 min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,12 @@ Full log in PROJECT.md Key Decisions. Locked for v0.2.0:
 - The milestone does not publish `v0.2.0`; the author publishes. No new outbound destination: `check-egress.sh --strict` and `key-leak-check.sh` stay green.
 - Restored backends come from `1eeb322d^` as-is; reasoning is neutralized in Phase 10, not during restoration.
 - [Phase 7]: Sampler and shell compile-order arms fail closed for Responses/Messages until 07-02 Task 3 and 07-05 Task 2 wire the real dispatch
+- [Phase 7]: Kept the current Chat arm byte-identical (doom_check); the restored Responses and Messages arms follow the parent shape
+- [Phase 7]: Messages default: anthropic-version 2023-06-01 inserted before extra_headers (config wins), 8192 max_tokens fallback, MessagesRequest::validate before send
+- [Phase 7]: stream_responses_tracked stays crate-private; the actor imports it by path because a pub use of a pub(crate) item cannot compile
+- [Phase 7]: 07-02 is parent-faithful: Messages refusal maps to ContentFilter and Responses tool calls beat Incomplete; 07-03 and 07-04 own tolerance and precedence changes
+- [Phase 7]: Wire suites assert the auth header split and that the credential never appears in a request body (T-7-04)
+- [Phase 7]: The 07-01 sampler compile-order guards are now replaced by real three-backend dispatch; only the shell compaction test guard remains for 07-05 Task 2
 
 ### Pending Todos
 
@@ -96,8 +103,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T21:27:23.593Z
-Stopped at: Completed 07-01-PLAN.md
+Last session: 2026-12-11T21:36:53.189Z
+Stopped at: Completed 07-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
