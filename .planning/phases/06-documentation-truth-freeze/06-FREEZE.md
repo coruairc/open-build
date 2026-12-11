@@ -1,6 +1,6 @@
 # Phase 6 Freeze Record
 
-**Frozen commit:** `573805d4f54d4d587047230225d0038209153ca6` (the re-cut; supersedes the first cut at `479e0248`, which is **not** the frozen tree)
+**Frozen commit:** the second re-cut commit of 2026-12-11 (see § Second re-cut; it supersedes the first re-cut at `573805d4` and the first cut at `479e0248`, neither of which is the frozen tree)
 **Marker tag:** `deepseek-build-freeze-2026-11-27` (annotated, message "DeepSeek entity freeze")
 **Cut and pushed:** 2026-12-11, plan 06-05 (the tag name carries the author's 2026-11-27 decision date)
 
@@ -71,13 +71,28 @@ above live in that repository, so the DeepSeek entity is the `deepseek-build` br
 marker tag inside the renamed repository. Older URLs still resolve through GitHub's rename
 redirect; the rename itself was an external change, not performed by this plan.
 
+## Second re-cut (2026-12-11, after code review)
+
+The code-review gate found four Critical and eleven Warning documentation contradictions still
+present at the first re-cut (`573805d4`): auth documented as env-only with no interactive key
+entry (the TUI prompts for a masked key and saves it), an installer count of 39 instead of 58,
+"no Windows artifact" while the `.zip` shipped on `v0.1.0-proof2`, and a false `rc1…rc5` release
+history — plus eleven stale statements (an old header anchor, a `1.0.45` binary, a fixed SSRF
+ticket, the `/think` description, the `.grok/` guide pages, `[clone]` keys, the README Windows
+tier, "all four builds", the disk-guard example, §6's missing gate result, and a dangling
+cross-reference). All were corrected on `main` (`d148a12c`) with `06-REVIEW.md` and
+`06-REVIEW-DISPOSITION.md` recording the findings and their fixes. Because the frozen tree is
+this phase's documentation deliverable, the freeze refs were moved again to the corrected
+commit; the product tree is still byte-identical. The exact commit and the post-re-cut
+assertions are recorded by the commit that follows the moved refs.
+
 ## Refs
 
 | Ref | Object | Peeled commit |
 |---|---|---|
-| branch `deepseek-build` | — | `573805d4f54d4d587047230225d0038209153ca6` |
-| tag `deepseek-build-freeze-2026-11-27` (annotated) | `c335d50c0f8b997e21d8d0b02c908899b2d8cc57` (first-cut object `accdaaa5` superseded) | `573805d4f54d4d587047230225d0038209153ca6` |
-| branch `open-build` | — | `573805d4f54d4d587047230225d0038209153ca6` |
+| branch `deepseek-build` | — | the second re-cut commit of 2026-12-11 (first cuts `573805d4`, `479e0248` superseded) |
+| tag `deepseek-build-freeze-2026-11-27` (annotated) | recreated at the second re-cut | the second re-cut commit of 2026-12-11 (earlier objects superseded) |
+| branch `open-build` | — | the second re-cut commit of 2026-12-11 (first cuts `573805d4`, `479e0248` superseded) |
 | branch `deepseek` (untouched) | — | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 | tag `deepseek-v0.1-snapshot` (untouched) | `68d8590f3c7b0551284786b8166db536e91eb358` | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 

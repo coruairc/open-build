@@ -112,7 +112,7 @@ status: complete
 
 # Phase 6 Plan 5: Verification Refresh, Pre-Freeze Checklist, deepseek-build + Marker, open-build Summary
 
-**Froze the DeepSeek entity on branch `deepseek-build` with the non-triggering tag `deepseek-build-freeze-2026-11-27` after a green 310-target gate, and started `open-build` at the same commit; the refs were re-cut on 2026-12-11 after the security audit found four stale statements in the first frozen tree (see `06-FREEZE.md`).**
+**Froze the DeepSeek entity on branch `deepseek-build` with the non-triggering tag `deepseek-build-freeze-2026-11-27` after a green 310-target gate, and started `open-build` at the same commit; the refs were re-cut twice on 2026-12-11 after the security audit and the code-review gate found stale or false statements in the earlier frozen trees (see `06-FREEZE.md`).**
 
 ## Performance
 
@@ -180,19 +180,19 @@ Each task was committed atomically:
 
 ### Post-freeze correction
 
-**3. [Author decision] Freeze re-cut after the security audit**
-- **Found during:** phase verification — the security auditor's non-security observations
-- **Issue:** the first frozen tree (`479e0248`) contained four stale current-state statements: `DECISIONS.md` O6 (Windows "0/5", no zip) and O8 (ACC-01 "Open and blocking"), `KNOWN-ISSUES.md`'s Windows-tier section (no tagged zip, WIN-01…06 pending), and this phase's `06-SUMMARY.md` (06-05 pending). Each contradicted the tree the freeze exists to describe.
-- **Fix:** the author chose a re-cut. The statements were corrected on `main` (`573805d4`); `deepseek-build`, the annotated marker tag and `open-build` were moved to that commit (force-with-lease branches; recreated tag object `c335d50c`). The product tree is byte-identical — every correction is documentation or planning data — so the pre-freeze checklist remains valid. GitHub's canonical repository name is now `coruairc/open-build`; the old `coruairc/deepseek-build` URL redirects to it.
-- **Files modified:** `DECISIONS.md`, `KNOWN-ISSUES.md`, `06-SUMMARY.md`, `06-VALIDATION.md`, `06-FREEZE.md`, this SUMMARY
-- **Verification:** the post-re-cut assertions are recorded in `06-FREEZE.md`.
+**3. [Author decision] Freeze re-cut after the security audit and again after code review**
+- **Found during:** phase verification — the security auditor's non-security observations, then the code-review gate
+- **Issue:** the first frozen tree (`479e0248`) contained four stale current-state statements (DECISIONS O6 Windows "0/5", O8 ACC-01 "Open and blocking", KNOWN-ISSUES Windows tier, 06-SUMMARY 06-05-pending). The first re-cut (`573805d4`) still carried four Critical and eleven Warning documentation contradictions found by code review: auth documented as env-only with no interactive key entry, an installer count of 39 instead of 58, "no Windows artifact" while the zip shipped on `v0.1.0-proof2`, a false `rc1…rc5` release history, and eleven stale statements (header anchor, 1.0.45 binary, fixed SSRF ticket, `/think`, `.grok/` guide pages, `[clone]` keys, README Windows tier, "all four builds", disk-guard example, §6 gate result, dangling cross-reference).
+- **Fix:** the author chose a re-cut for the first batch; the second batch was fixed on `main` (`d148a12c`, recorded in `06-REVIEW.md` + `06-REVIEW-DISPOSITION.md`) and the refs moved again to the corrected commit (`--force-with-lease` branches, recreated tag). The product tree is byte-identical — every correction is documentation or planning data — so the pre-freeze checklist remains valid. GitHub's canonical repository name is now `coruairc/open-build`; the old `coruairc/deepseek-build` URL redirects to it.
+- **Files modified:** `DECISIONS.md`, `KNOWN-ISSUES.md`, `TESTING.md`, `README.md`, `AGENTS.md`, `.planning/PROJECT.md`, `06-SUMMARY.md`, `06-VALIDATION.md`, `06-FREEZE.md`, this SUMMARY
+- **Verification:** the post-re-cut assertions are recorded in `06-FREEZE.md`; `scripts/check-egress.sh --strict` exit 0 and `sh scripts/test-install.sh` 58/58 re-run after the edits.
 
 ### Findings recorded, not auto-fixed
 
 - **Shell-dependent tests + gate-log env exposure:** two tests fail under `SHELL=/usr/bin/zsh` (bash-argv assertion and a 500 ms kill window) and pass under bash; the failing sandbox test dumps the child environment into the gate log. Both are test-side; recorded in KNOWN-ISSUES.md (`479e0248`) and 06-FREEZE.md. The local gate log was redacted; nothing was committed.
 - **Phase-4 seal index hash drift:** `check-distribution-evidence.py --self-test` reports 9/10 because the seal's recorded sha256 for the shared index README was updated post-seal by `530f8728`. The seal was correct at seal time; sealed evidence was not rewritten. Recorded in 06-FREEZE.md.
 
-**Total deviations:** 1 auto-fixed (1 blocking), 1 orchestrator-added scope, 1 author-directed post-freeze re-cut, 2 findings recorded without repair.
+**Total deviations:** 1 auto-fixed (1 blocking), 1 orchestrator-added scope, 2 author-directed post-freeze re-cuts, 2 findings recorded without repair.
 **Impact on plan:** The blocking fix was required to commit at all in this dispatch; the doc-truth corrections are required by Phase 6's goal; the recorded findings keep the freeze honest without changing the frozen tree.
 
 ## Issues Encountered
