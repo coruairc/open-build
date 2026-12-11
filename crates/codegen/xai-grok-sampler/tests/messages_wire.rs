@@ -209,6 +209,10 @@ async fn messages_request_carries_required_fields() {
         request.headers.get("authorization").is_none(),
         "Messages requests must not send Authorization"
     );
+    assert!(
+        !String::from_utf8_lossy(&request.body).contains("test-key"),
+        "the credential must never reach the request body"
+    );
     assert_eq!(
         request
             .headers

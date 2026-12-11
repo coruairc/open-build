@@ -172,6 +172,10 @@ async fn responses_request_carries_store_false_and_bearer() {
         request.headers.get("x-api-key").is_none(),
         "Responses requests must not send x-api-key"
     );
+    assert!(
+        !String::from_utf8_lossy(&request.body).contains("test-key"),
+        "the credential must never reach the request body"
+    );
 
     let body: Value = serde_json::from_slice(&request.body).expect("request body is JSON");
     assert_eq!(body["store"], false, "store:false is mandatory (ZDR)");
