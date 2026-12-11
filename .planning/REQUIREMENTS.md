@@ -52,7 +52,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase. P0 = mu
   - Verify: Raw request-byte and SSE fixtures; token invariant on known numbers
 - [ ] **BACKEND-03** (P0): Responses backend sends `/responses` with `store:false`, input item array, flat function tools, `instructions`, `reasoning.effort`; `function_call`/`function_call_output` paired by `call_id`; usage from `response.completed`; `incomplete_details`/`failed` mapped; `patch_reasoning_text_types` retained.
   - Verify: Mock server request/response tests
-- [ ] **BACKEND-04** (P0): SSE decoding is tolerant: parse the event envelope first; unknown non-terminal events are skipped with a debug log; unknown output items are retained as raw JSON for replay; terminal `message_delta`/`completed` parsing cannot discard already-streamed content; no `[DONE]` assumption outside Chat Completions.
+- [x] **BACKEND-04** (P0): SSE decoding is tolerant: parse the event envelope first; unknown non-terminal events are skipped with a debug log; unknown output items are retained as raw JSON for replay; terminal `message_delta`/`completed` parsing cannot discard already-streamed content; no `[DONE]` assumption outside Chat Completions.
   - Verify: Adversarial event corpus + unknown-event fixture
 - [ ] **BACKEND-05** (P0): `StopReason` is extended (Stop, Length, ToolCalls, ContentFilter, StopSequence, Pause, Refusal, ContextWindowExceeded, Incomplete, ProviderUnavailable, Interrupted, ProtocolError) with the raw provider reason retained; truncation/filter/incomplete beats tool intent; an incomplete tool call is never executed.
   - Verify: Table-driven stop values incl. incomplete-with-tool-call
@@ -225,7 +225,7 @@ Finalized by the v0.2.0 roadmap. Each requirement maps to exactly one roadmap ph
 | BACKEND-01 | Phase 7 | Complete |
 | BACKEND-02 | Phase 7 | Pending |
 | BACKEND-03 | Phase 7 | Pending |
-| BACKEND-04 | Phase 7 | Pending |
+| BACKEND-04 | Phase 7 | Complete |
 | BACKEND-05 | Phase 7 | Pending |
 | BACKEND-06 | Phase 7 | Pending |
 | BACKEND-07 | Phase 7 | Pending |

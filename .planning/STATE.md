@@ -5,16 +5,16 @@ milestone_name: Open Build
 current_phase: 7
 current_phase_name: Backend Restoration (Messages + Responses)
 status: executing
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-12-11T21:37:39.403Z"
+stopped_at: Completed 07-03-PLAN.md
+last_updated: "2026-12-11T21:53:25.997Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 7 execution started
-state_head: d0fa50058793922492f70de61641f1721c1f4e01
+state_head: 69dd0908f25f486259b0472bdd0d0ff0c357896d
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 5
-  completed_plans: 2
+  total_plans: 10
+  completed_plans: 3
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 7 (Backend Restoration (Messages + Responses)) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 7 execution started
 
@@ -56,6 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 7 P01 | 9 min | 3 tasks | 12 files |
 | Phase 7 P2 | 8 min | 3 tasks | 12 files |
+| Phase 07 P03 | 14 min | 3 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -79,6 +80,9 @@ Full log in PROJECT.md Key Decisions. Locked for v0.2.0:
 - [Phase 7]: 07-02 is parent-faithful: Messages refusal maps to ContentFilter and Responses tool calls beat Incomplete; 07-03 and 07-04 own tolerance and precedence changes
 - [Phase 7]: Wire suites assert the auth header split and that the credential never appears in a request body (T-7-04)
 - [Phase 7]: The 07-01 sampler compile-order guards are now replaced by real three-backend dispatch; only the shell compaction test guard remains for 07-05 Task 2
+- [Phase 07]: Tolerant terminal decode splits unknown Responses output items into raw notices before the terminal event and preserves usage, status, incomplete details, and error
+- [Phase 07]: Opaque output items replay only on the Responses wire and are inserted ahead of the trailing assistant to preserve output_index order
+- [Phase 07]: CreateResponseWrapper.ordered_input rebuilds both serialized Responses bodies from build_responses_input_json; the strict decoder was removed
 
 ### Pending Todos
 
@@ -103,8 +107,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T21:36:53.189Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-12-11T21:53:25.966Z
+Stopped at: Completed 07-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
