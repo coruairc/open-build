@@ -323,6 +323,8 @@ fn render_item_to_background(out: &mut String, item: &ConversationItem) {
         }
         // Reasoning siblings do not enter the background text; they render inline with the surrounding assistant turn elsewhere, when needed
         ConversationItem::Reasoning(_) => {}
+        // Unknown Responses output items are opaque replay data; render nothing.
+        ConversationItem::OpaqueOutputItem { .. } => {}
     }
 }
 

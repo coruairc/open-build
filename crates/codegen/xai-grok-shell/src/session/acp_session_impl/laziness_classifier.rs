@@ -304,6 +304,8 @@ pub(crate) fn flatten_transcript_for_classifier(
                     }
                 }
             }
+            // An unknown output item is opaque wire data, not classifier input.
+            ConversationItem::OpaqueOutputItem { .. } => {}
         }
     }
     out

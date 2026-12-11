@@ -22,6 +22,7 @@ fn item_kind_str(item: &ConversationItem) -> &'static str {
         ConversationItem::ToolResult(_) => "tool_result",
         ConversationItem::BackendToolCall(_) => "backend_tool_call",
         ConversationItem::Reasoning(_) => "reasoning",
+        ConversationItem::OpaqueOutputItem { .. } => "opaque_output_item",
     }
 }
 
@@ -425,6 +426,9 @@ impl ChatStateActor {
                 ConversationItem::Reasoning(r) => {
                     xai_grok_sampling_types::reasoning_item_text(r).len()
                         + r.encrypted_content.as_deref().map(str::len).unwrap_or(0)
+                }
+                ConversationItem::OpaqueOutputItem { item, .. } => {
+                    serde_json::to_string(item).map(|s| s.len()).unwrap_or(0)
                 }
             })
             .sum()

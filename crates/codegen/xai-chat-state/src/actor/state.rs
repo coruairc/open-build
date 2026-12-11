@@ -91,6 +91,11 @@ pub fn estimate_item_tokens(item: &ConversationItem) -> u64 {
             let enc_bytes = r.encrypted_content.as_deref().map(str::len).unwrap_or(0);
             (text_bytes.max(enc_bytes * 3 / 4) as u64) / xai_token_estimation::BYTES_PER_TOKEN
         }
+        ConversationItem::OpaqueOutputItem { item, .. } => {
+            // The raw payload travels on the wire, so measure its serialized length.
+            let bytes = serde_json::to_string(item).map(|s| s.len()).unwrap_or(0);
+            (bytes as u64) / xai_token_estimation::BYTES_PER_TOKEN
+        }
     }
 }
 

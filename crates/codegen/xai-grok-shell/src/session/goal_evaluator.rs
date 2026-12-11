@@ -130,7 +130,9 @@ pub(crate) fn bounded_goal_transcript(items: &[ConversationItem]) -> String {
             ConversationItem::User(_) => ("user", None),
             ConversationItem::Assistant(_) => ("assistant", None),
             ConversationItem::ToolResult(_) => ("tool", None),
-            ConversationItem::BackendToolCall(_) | ConversationItem::Reasoning(_) => continue,
+            ConversationItem::BackendToolCall(_)
+            | ConversationItem::Reasoning(_)
+            | ConversationItem::OpaqueOutputItem { .. } => continue,
         };
         let text = item.text_content();
         let text = if let Some(warning) = warning {

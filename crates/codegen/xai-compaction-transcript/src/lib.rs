@@ -72,6 +72,8 @@ fn role_label(item: &ConversationItem) -> &'static str {
         ConversationItem::ToolResult(_) => "Function",
         ConversationItem::BackendToolCall(_) => "Assistant",
         ConversationItem::Reasoning(_) => "Assistant",
+        // An unknown output item is model-produced turn content
+        ConversationItem::OpaqueOutputItem { .. } => "Assistant",
     }
 }
 
