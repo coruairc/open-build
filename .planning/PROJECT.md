@@ -32,6 +32,7 @@ product to `open-build`.
 - Key-to-host binding: a credential is only ever presented to the host it belongs to
 - Automatic model routing with `/route`, session pins, the `Route` status-line item, and per-model cost accounting
 - Product rename to `open-build`: binary, config home, env prefix, ACP namespace, project-local `.ob`, and the internal `GROK_*` environment names
+- A super-harness upgrade: model-adaptive prompting, caching and tool behavior per model family (the DeepSeek tuning generalized), plus coding-effectiveness features informed by Claude Code and opencode
 
 ## Requirements
 
@@ -101,6 +102,8 @@ Milestone v0.2.0 — Open Build:
 - [ ] Automatic model routing is configurable, visible and reversible (`/route`, pins, `Route`, per-model cost)
 - [ ] The product is renamed to `open-build` across binary, config home, env prefix, ACP namespace and project directory
 - [ ] The internal `GROK_*` environment names are renamed (435 names, 1,529 occurrences, 284 files)
+- [ ] The harness adapts prompts, caching and tool behavior per model family (DeepSeek, Anthropic, OpenAI, Gemini)
+- [ ] Coding-effectiveness features land with evidence (context management, planning/verification loops, subagent orchestration, tool discipline)
 
 ### Out of Scope
 
