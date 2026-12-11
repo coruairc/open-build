@@ -1,0 +1,26 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_parallel","object":"response","created_at":1700000000,"status":"in_progress","model":"responses-compatible-model","output":[]}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"fc_1","type":"function_call","call_id":"call_a","name":"tool_a","arguments":""}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":2,"output_index":1,"item":{"id":"fc_2","type":"function_call","call_id":"call_b","name":"tool_b","arguments":""}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":3,"item_id":"fc_1","output_index":0,"delta":"{\"a\":1}"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":4,"item_id":"fc_2","output_index":1,"delta":"{\"b\":2}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","sequence_number":5,"name":"tool_a","item_id":"fc_1","output_index":0,"arguments":"{\"a\":1}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","sequence_number":6,"name":"tool_b","item_id":"fc_2","output_index":1,"arguments":"{\"b\":2}"}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":7,"response":{"id":"resp_parallel","object":"response","created_at":1700000000,"status":"completed","model":"responses-compatible-model","output":[{"type":"function_call","call_id":"call_a","name":"tool_a","arguments":"{\"a\":1}"},{"type":"function_call","call_id":"call_b","name":"tool_b","arguments":"{\"b\":2}"}],"usage":{"input_tokens":40,"input_tokens_details":{"cached_tokens":0},"output_tokens":10,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":50}}}
+
+data: [DONE]
+

@@ -1,0 +1,12 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_refusal","object":"response","created_at":1700000000,"status":"in_progress","model":"responses-compatible-model","output":[]}}
+
+event: response.refusal.delta
+data: {"type":"response.refusal.delta","sequence_number":1,"item_id":"msg_refusal","output_index":0,"content_index":0,"delta":"I can't help with that."}
+
+event: response.refusal.done
+data: {"type":"response.refusal.done","sequence_number":2,"item_id":"msg_refusal","output_index":0,"content_index":0,"refusal":"I can't help with that."}
+
+event: response.incomplete
+data: {"type":"response.incomplete","sequence_number":3,"response":{"id":"resp_refusal","object":"response","created_at":1700000000,"status":"incomplete","incomplete_details":{"reason":"content_filter"},"model":"responses-compatible-model","output":[{"type":"message","id":"msg_refusal","role":"assistant","status":"incomplete","content":[{"type":"refusal","refusal":"I can't help with that."}]}],"usage":{"input_tokens":20,"input_tokens_details":{"cached_tokens":0},"output_tokens":7,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":27}}}
+

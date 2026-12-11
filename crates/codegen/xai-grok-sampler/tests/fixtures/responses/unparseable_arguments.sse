@@ -1,0 +1,15 @@
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_unparseable","object":"response","created_at":1700000000,"status":"in_progress","model":"responses-compatible-model","output":[]}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":1,"output_index":0,"item":{"id":"fc_bad","type":"function_call","call_id":"call_bad","name":"do_thing","arguments":""}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":2,"item_id":"fc_bad","output_index":0,"delta":"{\"broken\":"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","sequence_number":3,"name":"do_thing","item_id":"fc_bad","output_index":0,"arguments":"{\"broken\":"}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":4,"response":{"id":"resp_unparseable","object":"response","created_at":1700000000,"status":"completed","model":"responses-compatible-model","output":[{"type":"function_call","call_id":"call_bad","name":"do_thing","arguments":"{\"broken\":"}]}}
+

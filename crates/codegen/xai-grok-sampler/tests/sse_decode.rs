@@ -6,20 +6,34 @@
 //! as well: every `.sse` fixture under `tests/fixtures/` is decoded both whole and
 //! one byte at a time through a loopback server, and both runs must agree.
 
+use std::net::SocketAddr;
 use std::pin::pin;
 use std::time::Duration;
 
+use axum::Router;
+use axum::body::{Body, Bytes};
+use axum::http::StatusCode;
+use axum::response::Response;
+use axum::routing::post;
 use futures_util::stream::{self, Stream, StreamExt};
+use tokio::net::TcpListener;
+use tokio::sync::oneshot;
 
 use xai_grok_sampler::stream::{
     ResponsesStreamItem, stream_chat_completions, stream_messages, stream_responses,
 };
-use xai_grok_sampler::{RequestId, SamplingErrorKind, SamplingEvent};
+use xai_grok_sampler::{
+    ApiBackend, AuthScheme, RequestId, SamplerConfig, SamplingClient, SamplingErrorKind,
+    SamplingEvent,
+};
 use xai_grok_sampling_types::messages::{
     self, ContentBlock, MessageDeltaBody, MessageDeltaUsage, MessageStreamEvent, MessagesResponse,
     MessagesUsage, StreamDelta,
 };
-use xai_grok_sampling_types::{ChatCompletionChunk, SamplingError, StopReason, rs};
+use xai_grok_sampling_types::{
+    ChatCompletionChunk, ConversationItem, ConversationRequest, ConversationResponse,
+    SamplingError, StopReason, rs,
+};
 
 fn rid() -> RequestId {
     RequestId::from("decode-test")
@@ -553,17 +567,29 @@ async fn unparseable_tool_arguments_fail_the_turn() {
     assert_failed_non_retryably(&events);
 }
 
-/// Responses validates the authoritative `function_call_arguments.done` payload.
+/// Responses validates the authoritative `function_call_arguments.done` payload; this
+/// test drives the raw provider fixture through the real client path.
 #[tokio::test]
 async fn unparseable_responses_tool_arguments_fail_the_turn() {
-    let events = collect_responses(vec![
-        responses_function_call_added(0, Some("fc-1"), "call_bad", "do_thing"),
-        responses_args_delta("fc-1", 0, "{\"broken\":"),
-        responses_args_done("fc-1", 0, "{\"broken\":"),
-        responses_completed(vec![]),
-    ])
+    let (addr, shutdown) = spawn_fixture_server(
+        FixtureBackend::Responses,
+        include_str!("fixtures/responses/unparseable_arguments.sse"),
+    )
     .await;
-    assert_failed_non_retryably(&events);
+    let outcome = run_fixture(addr, FixtureBackend::Responses, "whole").await;
+    let _ = shutdown.send(());
+    match outcome {
+        Outcome::Failed {
+            kind, retryable, ..
+        } => {
+            assert_eq!(kind, SamplingErrorKind::Serialization);
+            assert!(
+                !retryable,
+                "invalid tool arguments are a deterministic request failure"
+            );
+        }
+        other => panic!("expected a non-retryable serialization failure, got {other:?}"),
+    }
 }
 
 /// Empty arguments are the zero-arg convention on both wires.
@@ -733,4 +759,334 @@ async fn chat_parallel_calls_keyed_by_index() {
     let b: serde_json::Value =
         serde_json::from_str(&calls[1].arguments).expect("call_1 arguments parse");
     assert_eq!(b["b"], 2);
+}
+
+// ---------------------------------------------------------------------------
+// Raw fixture corpus and the byte-boundary property
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug)]
+enum FixtureBackend {
+    Messages,
+    Responses,
+}
+
+/// Raw provider bytes, copied as the providers document them. Each fixture is
+/// decoded whole and one byte at a time; both runs must agree.
+const MESSAGES_FIXTURES: &[(&str, &str)] = &[
+    (
+        "text_and_tool",
+        include_str!("fixtures/messages/text_and_tool.sse"),
+    ),
+    (
+        "thinking_signature",
+        include_str!("fixtures/messages/thinking_signature.sse"),
+    ),
+    (
+        "parallel_tool_use",
+        include_str!("fixtures/messages/parallel_tool_use.sse"),
+    ),
+    ("refusal", include_str!("fixtures/messages/refusal.sse")),
+    (
+        "max_tokens",
+        include_str!("fixtures/messages/max_tokens.sse"),
+    ),
+    (
+        "context_window",
+        include_str!("fixtures/messages/context_window.sse"),
+    ),
+    (
+        "ping_and_unknown_event",
+        include_str!("fixtures/messages/ping_and_unknown_event.sse"),
+    ),
+    (
+        "in_band_error",
+        include_str!("fixtures/messages/in_band_error.sse"),
+    ),
+];
+
+const RESPONSES_FIXTURES: &[(&str, &str)] = &[
+    (
+        "text_and_tool",
+        include_str!("fixtures/responses/text_and_tool.sse"),
+    ),
+    (
+        "reasoning_encrypted",
+        include_str!("fixtures/responses/reasoning_encrypted.sse"),
+    ),
+    (
+        "parallel_function_calls",
+        include_str!("fixtures/responses/parallel_function_calls.sse"),
+    ),
+    ("refusal", include_str!("fixtures/responses/refusal.sse")),
+    (
+        "incomplete_max_output_tokens",
+        include_str!("fixtures/responses/incomplete_max_output_tokens.sse"),
+    ),
+    (
+        "incomplete_content_filter",
+        include_str!("fixtures/responses/incomplete_content_filter.sse"),
+    ),
+    (
+        "unknown_output_item",
+        include_str!("fixtures/responses/unknown_output_item.sse"),
+    ),
+    (
+        "unknown_event",
+        include_str!("fixtures/responses/unknown_event.sse"),
+    ),
+    ("ping", include_str!("fixtures/responses/ping.sse")),
+    ("failed", include_str!("fixtures/responses/failed.sse")),
+    (
+        "unparseable_arguments",
+        include_str!("fixtures/responses/unparseable_arguments.sse"),
+    ),
+];
+
+/// A normalized view of the decoded turn. `ConversationResponse` carries no
+/// `PartialEq`, so compare the fields that express what the provider bytes mean.
+#[derive(Debug, PartialEq)]
+struct ResponseProjection {
+    stop_reason: Option<StopReason>,
+    raw_stop_reason: Option<String>,
+    text: String,
+    calls: Vec<(String, String, String)>,
+    reasoning_encrypted: Vec<Option<String>>,
+    usage: Option<(u32, u32, u32, u32, u32, u32)>,
+    opaque_items: Vec<serde_json::Value>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Outcome {
+    Completed(ResponseProjection),
+    Failed {
+        kind: SamplingErrorKind,
+        retryable: bool,
+        has_error_code: bool,
+    },
+}
+
+fn project(response: &ConversationResponse) -> ResponseProjection {
+    ResponseProjection {
+        stop_reason: response.stop_reason,
+        raw_stop_reason: response.raw_stop_reason.clone(),
+        text: response.assistant_text(),
+        calls: response
+            .tool_calls()
+            .iter()
+            .map(|call| {
+                (
+                    call.id.to_string(),
+                    call.name.clone(),
+                    call.arguments.to_string(),
+                )
+            })
+            .collect(),
+        reasoning_encrypted: response
+            .reasoning_items()
+            .map(|reasoning| reasoning.encrypted_content.clone())
+            .collect(),
+        usage: response.usage.as_ref().map(|usage| {
+            (
+                usage.prompt_tokens,
+                usage.completion_tokens,
+                usage.total_tokens,
+                usage.reasoning_tokens,
+                usage.cached_prompt_tokens,
+                usage.cache_creation_prompt_tokens,
+            )
+        }),
+        opaque_items: response
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                ConversationItem::OpaqueOutputItem { item, .. } => Some(item.clone()),
+                _ => None,
+            })
+            .collect(),
+    }
+}
+
+fn sse_response(body: &'static str) -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header("content-type", "text/event-stream")
+        .body(Body::from(body))
+        .expect("whole-body response builds")
+}
+
+/// Serve the same raw bytes one byte at a time, in order.
+fn byte_stream_response(body: &'static str) -> Response {
+    let chunks: Vec<Result<Bytes, std::convert::Infallible>> = body
+        .as_bytes()
+        .iter()
+        .map(|byte| Ok(Bytes::copy_from_slice(std::slice::from_ref(byte))))
+        .collect();
+    Response::builder()
+        .status(StatusCode::OK)
+        .header("content-type", "text/event-stream")
+        .body(Body::from_stream(stream::iter(chunks)))
+        .expect("byte-stream response builds")
+}
+
+/// A loopback server exposing the fixture at `/whole/v1/<endpoint>` and the same
+/// bytes at `/byte/v1/<endpoint>` as 1-byte chunks.
+async fn spawn_fixture_server(
+    backend: FixtureBackend,
+    body: &'static str,
+) -> (SocketAddr, oneshot::Sender<()>) {
+    let endpoint = match backend {
+        FixtureBackend::Messages => "messages",
+        FixtureBackend::Responses => "responses",
+    };
+    let whole_path = format!("/whole/v1/{endpoint}");
+    let byte_path = format!("/byte/v1/{endpoint}");
+    let app = Router::new()
+        .route(&whole_path, post(move || async move { sse_response(body) }))
+        .route(
+            &byte_path,
+            post(move || async move { byte_stream_response(body) }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener binds");
+    let addr = listener.local_addr().expect("local addr");
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                let _ = shutdown_rx.await;
+            })
+            .await;
+    });
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    (addr, shutdown_tx)
+}
+
+fn fixture_client(addr: SocketAddr, backend: FixtureBackend, side: &str) -> SamplingClient {
+    let (api_backend, auth_scheme) = match backend {
+        FixtureBackend::Messages => (ApiBackend::Messages, AuthScheme::XApiKey),
+        FixtureBackend::Responses => (ApiBackend::Responses, AuthScheme::Bearer),
+    };
+    SamplingClient::new(SamplerConfig {
+        api_key: Some("test-key".into()),
+        base_url: format!("http://{addr}/{side}/v1"),
+        model: "fixture-model".into(),
+        context_window: 128_000,
+        api_backend,
+        auth_scheme,
+        idle_timeout_secs: Some(30),
+        ..Default::default()
+    })
+    .expect("client constructs")
+}
+
+fn fixture_request() -> ConversationRequest {
+    ConversationRequest {
+        items: vec![ConversationItem::user("hello")],
+        model: Some("fixture-model".into()),
+        ..Default::default()
+    }
+}
+
+async fn run_fixture(addr: SocketAddr, backend: FixtureBackend, side: &str) -> Outcome {
+    let client = fixture_client(addr, backend, side);
+    let events = match backend {
+        FixtureBackend::Messages => {
+            let (raw, metadata) = match client.conversation_stream_messages(fixture_request()).await
+            {
+                Ok(opened) => opened,
+                Err(error) => panic!("stream opens: {error}"),
+            };
+            collect(stream_messages(
+                raw,
+                metadata,
+                rid(),
+                Duration::from_secs(10),
+            ))
+            .await
+        }
+        FixtureBackend::Responses => {
+            let (raw, metadata, doom_loop) = match client
+                .conversation_stream_responses(fixture_request())
+                .await
+            {
+                Ok(opened) => opened,
+                Err(error) => panic!("stream opens: {error}"),
+            };
+            collect(stream_responses(
+                raw,
+                metadata,
+                rid(),
+                Duration::from_secs(10),
+                doom_loop,
+            ))
+            .await
+        }
+    };
+
+    match events.last() {
+        Some(SamplingEvent::Completed { response, .. }) => Outcome::Completed(project(response)),
+        Some(SamplingEvent::Failed { error, .. }) => Outcome::Failed {
+            kind: error.kind,
+            retryable: error.is_retryable,
+            has_error_code: error.error_code.is_some(),
+        },
+        other => panic!("expected a terminal event, got {other:?}"),
+    }
+}
+
+async fn assert_fixture_byte_boundary(backend: FixtureBackend, name: &str, body: &'static str) {
+    let (addr, shutdown) = spawn_fixture_server(backend, body).await;
+    let whole = run_fixture(addr, backend, "whole").await;
+    let byte_at_a_time = run_fixture(addr, backend, "byte").await;
+    let _ = shutdown.send(());
+    assert_eq!(
+        whole, byte_at_a_time,
+        "{backend:?} fixture {name}: 1-byte chunking must not change the decoded result"
+    );
+}
+
+/// The byte-boundary property: every raw provider fixture decodes identically
+/// whether it arrives whole or one byte at a time.
+#[tokio::test]
+async fn byte_boundary_matches_whole_body_for_every_fixture() {
+    for (name, body) in MESSAGES_FIXTURES {
+        assert_fixture_byte_boundary(FixtureBackend::Messages, name, body).await;
+    }
+    for (name, body) in RESPONSES_FIXTURES {
+        assert_fixture_byte_boundary(FixtureBackend::Responses, name, body).await;
+    }
+}
+
+/// The corpus is complete: 8 Messages and 11 Responses raw provider fixtures, each
+/// holding real `event:` lines and no credential.
+#[test]
+fn fixture_corpus_is_complete_and_credential_free() {
+    assert_eq!(MESSAGES_FIXTURES.len(), 8);
+    assert_eq!(RESPONSES_FIXTURES.len(), 11);
+    for (name, body) in MESSAGES_FIXTURES.iter().chain(RESPONSES_FIXTURES) {
+        assert!(
+            body.contains("event:"),
+            "{name}: provider event names must be retained"
+        );
+        assert!(
+            !body.contains("test-key") && !body.contains("Bearer "),
+            "{name}: fixtures must never carry a credential"
+        );
+    }
+    // Responses fixtures keep the mock's `[DONE]` line to prove it is skipped.
+    for (name, body) in RESPONSES_FIXTURES {
+        if *name != "failed"
+            && *name != "unparseable_arguments"
+            && *name != "refusal"
+            && *name != "incomplete_max_output_tokens"
+            && *name != "incomplete_content_filter"
+        {
+            assert!(
+                body.contains("[DONE]"),
+                "{name}: [DONE] must be proven skippable"
+            );
+        }
+    }
 }
