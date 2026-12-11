@@ -2264,18 +2264,16 @@ impl SamplingClient {
                     crate::stream::stream_chat_completions(raw, meta, request_id, idle_timeout);
                 crate::stream::collect_response(events).await
             }
-            // Compile-order guard for the restored three-variant enum: 07-02 Task 3
-            // replaces these arms with the real dispatch. Fail closed — never fall
-            // back to the Chat Completions path for a different wire protocol.
             ApiBackend::Responses => {
-                return Err(SamplingError::InvalidConfiguration(
-                    "Responses API backend is not wired yet (restored in 07-02 Task 3)",
-                ));
+                let (raw, meta, doom_loop) = self.conversation_stream_responses(request).await?;
+                let events =
+                    crate::stream::stream_responses(raw, meta, request_id, idle_timeout, doom_loop);
+                crate::stream::collect_response(events).await
             }
             ApiBackend::Messages => {
-                return Err(SamplingError::InvalidConfiguration(
-                    "Messages API backend is not wired yet (restored in 07-02 Task 3)",
-                ));
+                let (raw, meta) = self.conversation_stream_messages(request).await?;
+                let events = crate::stream::stream_messages(raw, meta, request_id, idle_timeout);
+                crate::stream::collect_response(events).await
             }
         };
         let response = result
