@@ -125,7 +125,7 @@ status: complete
 - Refreshed and committed both verification records: Phase 1 passed 24/24, Phase 2 passed 11/11 with the stale `test-gate.expected` gap closed (`310 == 221 + 89`).
 - Corrected the remaining stale live-doc claims before freezing: TESTING.md's status block, step 11 and section 6, and KNOWN-ISSUES.md's header, full-run entry and red egress entry.
 - Ran the full pre-freeze checklist on the final tree: `GATE PASS` (`results=310`, `binaries=221`, `doctests=89`, `config-docs` and leak scan green), strict egress exit 0, `branding_surface` 3/3, both key-leak checks green, `cargo-deny` clean, README distribution 12/12 and 7/7, and every static release-pipeline gate green.
-- Cut and pushed `deepseek-build` and the annotated marker `deepseek-build-freeze-2026-11-27` at `479e0248`; the marker does not match `v*`, created no workflow run, moved no existing ref, and `v0.1.0` remains unpublished.
+- Cut and pushed `deepseek-build` and the annotated marker `deepseek-build-freeze-2026-11-27` at the first cut `479e0248` (later re-cut twice; see `06-FREEZE.md`); the marker does not match `v*`, created no workflow run, moved no existing ref, and `v0.1.0` remains unpublished.
 - Created and pushed `open-build` from `main` at the same commit, with its charter recorded (provider abstraction / BYO provider and key, OpenCode's harness layer, routing, `ci.yml`, Windows tester findings).
 - Wrote `06-FREEZE.md` with the verbatim assertions and the honest partials: REL-05's sandbox clause, Windows WIN-03/05/06, the router-level test gap (issue #1), the two shell-dependent tests, and the Phase-4 seal's post-seal index-hash drift.
 
@@ -223,4 +223,4 @@ None - no external service configuration required.
 - 06-FREEZE.md and 06-05-SUMMARY.md exist on disk.
 - Commits `105685ca`, `d47d93c8`, `b95e401f`, `479e0248` are ancestors of HEAD.
 - The frozen-tree gate log contains `GATE PASS`.
-- `deepseek-build`, `open-build` and `deepseek-build-freeze-2026-11-27^{}` all resolve to `479e024814a1787f4c228dc7f1e587f50f2d86ae`.
+- `deepseek-build`, `open-build` and `deepseek-build-freeze-2026-11-27^{}` all resolve to the final freeze commit recorded in `06-FREEZE.md` (the refs were re-cut twice after the first cut).

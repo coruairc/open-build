@@ -249,7 +249,7 @@ Which phases cover which requirements. One phase per requirement, no duplicates,
 | 4 — Distribution Proof | REL-04, REL-05, REL-06, PKG-04 | 4 |
 | 5 — Windows Support | WIN-01, WIN-02, WIN-03, WIN-04, WIN-05, WIN-06 | 6 |
 | 5.1 — Project Directory Rebrand (INSERTED) | BRAND-01, BRAND-02, BRAND-03 | 3 |
-| 6 — Documentation Truth & Freeze | DOCS-01, DOCS-02, DOCS-03, DOCS-04, ACC-01, FREEZE-01, FREEZE-02, FREEZE-03 | 8 |
+| 6 — Documentation Truth & Freeze | DOCS-01, DOCS-02, DOCS-03, DOCS-04, ACC-01, FREEZE-01, FREEZE-02, FREEZE-03, FREEZE-04 | 9 |
 | **Total** | | **55** |
 
 ---

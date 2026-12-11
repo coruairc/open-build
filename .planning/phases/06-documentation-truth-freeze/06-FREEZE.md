@@ -1,12 +1,14 @@
 # Phase 6 Freeze Record
 
-**Frozen commit:** `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` (the second re-cut; supersedes the first re-cut at `573805d4` and the first cut at `479e0248`, neither of which is the frozen tree)
+**Frozen commit:** the third re-cut commit of 2026-12-11 (see § Third re-cut; it supersedes the second re-cut at `cb55da64`, the first re-cut at `573805d4`, and the first cut at `479e0248`, none of which is the frozen tree)
 **Marker tag:** `deepseek-build-freeze-2026-11-27` (annotated, message "DeepSeek entity freeze")
 **Cut and pushed:** 2026-12-11, plan 06-05 (the tag name carries the author's 2026-11-27 decision date)
 
-This file and `06-05-SUMMARY.md` were written and committed **after** the freeze refs were cut.
-They are the record of the freeze, not part of the frozen tree: neither is reachable from
-`deepseek-build`, the marker tag, or `open-build`.
+This file and `06-05-SUMMARY.md` were written after the first cut and are updated by every re-cut.
+From the first re-cut onward they are **part of the frozen tree** — at the final freeze commit they
+are reachable from `deepseek-build`, the marker tag and `open-build`. (The original design, where
+they were committed after the refs and sat outside the frozen tree, applied only to the first cut
+at `479e0248`.)
 
 ## Re-cut (2026-12-11)
 
@@ -123,13 +125,26 @@ $ git ls-remote origin refs/heads/deepseek 'refs/tags/deepseek-v0.1-snapshot*'
 4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b  refs/tags/deepseek-v0.1-snapshot^{}
 ```
 
+## Third re-cut (2026-12-11, after the phase verifier)
+
+The phase verifier found one documentation gap in the second re-cut (`cb55da64`): this record
+claimed that it and `06-05-SUMMARY.md` were "not part of the frozen tree", but both were already
+reachable from all three refs (the claim had been true only for the first cut at `479e0248`). The
+same check surfaced small wording defects: `06-05-SUMMARY.md` still named `479e0248` as the
+resolved ref, `06-SECURITY.md` recorded `573805d4` as the ref value, `TESTING.md` step 29 expected
+`(58 assertions)` while the harness prints `(58/58 assertions)`, `DECISIONS.md`'s Phase-1 row
+quoted the 308/219 counts without a historical label, and the `REQUIREMENTS.md` per-phase table
+omitted FREEZE-04. All were corrected on `main`; the freeze refs were moved a final time to the
+corrected commit. The product tree is still byte-identical. The exact commit and the post-ref-cut
+assertions are recorded by the commit that follows the moved refs.
+
 ## Refs
 
 | Ref | Object | Peeled commit |
 |---|---|---|
-| branch `deepseek-build` | — | `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` |
-| tag `deepseek-build-freeze-2026-11-27` (annotated) | `b319e6ef1c4eb8697ae79efef2084276f8cb0256` (earlier objects `c335d50c`, `accdaaa5` superseded) | `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` |
-| branch `open-build` | — | `cb55da640d1820a4c1bffb5eb5c94f0d93abcde1` |
+| branch `deepseek-build` | — | the third re-cut commit of 2026-12-11 (earlier cuts `cb55da64`, `573805d4`, `479e0248` superseded) |
+| tag `deepseek-build-freeze-2026-11-27` (annotated) | recreated at the third re-cut | the third re-cut commit of 2026-12-11 (earlier objects superseded) |
+| branch `open-build` | — | the third re-cut commit of 2026-12-11 (earlier cuts `cb55da64`, `573805d4`, `479e0248` superseded) |
 | branch `deepseek` (untouched) | — | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 | tag `deepseek-v0.1-snapshot` (untouched) | `68d8590f3c7b0551284786b8166db536e91eb358` | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 
