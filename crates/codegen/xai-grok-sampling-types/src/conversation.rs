@@ -592,10 +592,7 @@ impl LengthPolicy {
     /// The xAI server never emits a completed `tool_calls` entry for a truncated call.
     /// ChatCompletions and Responses rewrite Length-with-tools to `ToolCalls` at the stream layer, so those never reach it.
     pub fn verdict(self, response: &ConversationResponse) -> LengthVerdict {
-        if !response
-            .stop_reason
-            .is_some_and(StopReason::is_truncation)
-        {
+        if !response.stop_reason.is_some_and(StopReason::is_truncation) {
             return LengthVerdict::Pass;
         }
         let tool_calls = response.tool_calls();
@@ -2302,11 +2299,358 @@ mod test_support;
 mod chat_completions_tests;
 
 #[cfg(test)]
+#[path = "conversation/responses_tests.rs"]
+mod responses_tests;
+
+#[cfg(test)]
+#[path = "conversation/messages_tests.rs"]
+mod messages_tests;
+
+#[cfg(test)]
 mod tests {
     use super::test_support::*;
     use super::*;
     use crate::tool_overrides::*;
     use assert_matches::assert_matches;
+
+    /// Keeps `forwards_prompt_cache_key()` honest against each mapping: a key that never reaches the wire looks like a 0% cache hit, not a bug.
+    #[test]
+    fn prompt_cache_key_reaches_the_wire_only_where_the_backend_claims() {
+        let request = || ConversationRequest {
+            items: vec![ConversationItem::user("hi")],
+            model: Some("test-model".to_string()),
+            prompt_cache_key: Some("cache-key-1".to_string()),
+            ..Default::default()
+        };
+
+        for backend in [
+            crate::ApiBackend::ChatCompletions,
+            crate::ApiBackend::Responses,
+            crate::ApiBackend::Messages,
+        ] {
+            let on_wire = match backend {
+                crate::ApiBackend::Responses => {
+                    rs::CreateResponse::from(&request())
+                        .prompt_cache_key
+                        .as_deref()
+                        == Some("cache-key-1")
+                }
+                crate::ApiBackend::ChatCompletions => {
+                    let mapped = ChatCompletionRequest::from(request());
+                    serde_json::to_value(&mapped)
+                        .expect("chat request serializes")
+                        .get("prompt_cache_key")
+                        .is_some()
+                }
+                crate::ApiBackend::Messages => {
+                    let mapped = super::messages::build_messages_request(&request());
+                    serde_json::to_value(&mapped)
+                        .expect("messages request serializes")
+                        .get("prompt_cache_key")
+                        .is_some()
+                }
+            };
+            assert_eq!(
+                on_wire,
+                backend.forwards_prompt_cache_key(),
+                "{backend:?}: forwards_prompt_cache_key() disagrees with the mapping"
+            );
+        }
+    }
+
+    #[test]
+    fn json_schema_converts_to_all_three_api_wire_formats() {
+        let schema = serde_json::json!({
+            "type": "object",
+            "properties": { "summary": { "type": "string" } },
+            "required": ["summary"]
+        });
+
+        let req = ConversationRequest::from_items(vec![ConversationItem::user("Summarize")])
+            .with_json_schema(schema.clone());
+
+        // Chat Completions: json_schema becomes response_format
+        let chat_req: ChatCompletionRequest = req.clone().into();
+        let fmt = serde_json::to_value(chat_req.response_format.unwrap()).unwrap();
+        assert_eq!(fmt.get("type"), Some(&serde_json::json!("json_schema")));
+        assert_eq!(
+            fmt.get("json_schema").and_then(|v| v.get("name")),
+            Some(&serde_json::json!(STRUCTURED_OUTPUT_SCHEMA_NAME))
+        );
+        assert_eq!(
+            fmt.get("json_schema").and_then(|v| v.get("strict")),
+            Some(&serde_json::json!(true))
+        );
+        assert_eq!(
+            fmt.get("json_schema").and_then(|v| v.get("schema")),
+            Some(&schema)
+        );
+
+        // Responses API: json_schema becomes text.format
+        let resp: rs::CreateResponse = (&req).into();
+        let rs::TextResponseFormatConfiguration::JsonSchema(f) = resp.text.unwrap().format else {
+            panic!("Expected json_schema format");
+        };
+        assert_eq!(f.name, STRUCTURED_OUTPUT_SCHEMA_NAME);
+        assert_eq!(f.strict, Some(true));
+        assert_eq!(f.schema, Some(schema.clone()));
+
+        // Messages API: json_schema becomes output_config.format
+        let msgs_req = build_messages_request(&req);
+        let output_config = msgs_req.output_config.expect("output_config should be set");
+        let fmt = output_config.format.expect("format should be set");
+        let crate::messages::OutputFormat::JsonSchema { schema: s } = fmt;
+        assert_eq!(s, schema);
+        assert!(msgs_req.thinking.is_none());
+        assert!(output_config.effort.is_none());
+    }
+
+    #[test]
+    fn test_messages_request_cache_breakpoint_placement() {
+        let json = agent_request(2);
+        let Some(messages) = json.get("messages").and_then(|v| v.as_array()) else {
+            panic!("expected messages array: {json:#}");
+        };
+
+        assert_eq!(
+            json.pointer("/system/0/cache_control/type")
+                .and_then(|v| v.as_str()),
+            Some("ephemeral"),
+            "{json:#}",
+        );
+        let Some(last_msg) = messages.last() else {
+            panic!("expected last message: {json:#}");
+        };
+        assert_eq!(
+            marker_on_last_block(last_msg),
+            Some("ephemeral"),
+            "tip: {json:#}"
+        );
+        assert_eq!(
+            last_msg
+                .get("content")
+                .and_then(|c| c.as_array())
+                .and_then(|b| b.last())
+                .and_then(|b| b.get("type"))
+                .and_then(|t| t.as_str()),
+            Some("tool_result"),
+        );
+
+        let Some(previous_user) = messages
+            .len()
+            .checked_sub(1)
+            .and_then(|n| messages.get(..n))
+            .and_then(|prefix| {
+                prefix
+                    .iter()
+                    .rposition(|m| m.get("role").and_then(|r| r.as_str()) == Some("user"))
+            })
+        else {
+            panic!("previous user: {json:#}");
+        };
+        let Some(prev) = messages.get(previous_user) else {
+            panic!("previous user index: {json:#}");
+        };
+        assert_eq!(
+            marker_on_last_block(prev),
+            Some("ephemeral"),
+            "previous turn's tip: {json:#}",
+        );
+        assert_eq!(count_cache_control(&json), 3, "{json:#}");
+    }
+
+    #[test]
+    fn multi_tco_reasoning_items_round_trip_as_siblings() {
+        let make_reasoning = |suffix: &str, summary: &str, encrypted: Option<&str>| {
+            rs::OutputItem::Reasoning(rs::ReasoningItem {
+                id: format!("rs_resp123_{suffix}"),
+                summary: if summary.is_empty() {
+                    vec![]
+                } else {
+                    vec![rs::SummaryPart::SummaryText(rs::SummaryTextContent {
+                        text: summary.to_string(),
+                    })]
+                },
+                content: None,
+                encrypted_content: encrypted.map(str::to_owned),
+                status: Some(rs::OutputStatus::Completed),
+            })
+        };
+        let make_tco = |suffix: &str| {
+            rs::OutputItem::Reasoning(rs::ReasoningItem {
+                id: format!("tco_resp123_call-{suffix}"),
+                summary: vec![],
+                content: None,
+                encrypted_content: Some(format!("enc_blob_{suffix}")),
+                status: Some(rs::OutputStatus::Completed),
+            })
+        };
+        let make_ws = |suffix: &str, query: &str| {
+            rs::OutputItem::WebSearchCall(rs::WebSearchToolCall {
+                id: format!("ws_resp123_{suffix}"),
+                status: rs::WebSearchToolCallStatus::Completed,
+                action: rs::WebSearchToolCallAction::Search(rs::WebSearchActionSearch {
+                    query: query.to_string(),
+                    sources: Some(vec![]),
+                }),
+            })
+        };
+
+        let response = rs::Response {
+            background: None,
+            billing: None,
+            conversation: None,
+            created_at: 0,
+            completed_at: None,
+            error: None,
+            id: "resp123".to_string(),
+            incomplete_details: None,
+            instructions: None,
+            max_output_tokens: None,
+            metadata: None,
+            model: "grok-build".to_string(),
+            object: "response".to_string(),
+            output: vec![
+                make_reasoning("a", "thinking pre-search", None),
+                make_ws("5", "capybara facts"),
+                make_ws("6", "wombat habitat"),
+                make_tco("5"),
+                make_tco("6"),
+                make_reasoning("b", "follow-up thinking", None),
+                make_ws("7", "platypus venom"),
+                make_tco("7"),
+            ],
+            parallel_tool_calls: None,
+            previous_response_id: None,
+            prompt: None,
+            prompt_cache_key: None,
+            prompt_cache_retention: None,
+            reasoning: None,
+            safety_identifier: None,
+            service_tier: None,
+            status: rs::Status::Completed,
+            temperature: None,
+            text: None,
+            tool_choice: None,
+            tools: None,
+            top_logprobs: None,
+            top_p: None,
+            truncation: None,
+            usage: None,
+        };
+
+        let items = response_to_conversation_items(response);
+
+        // Five reasoning siblings: 2 real `rs_*` and 3 encrypted `tco_*`
+        let reasoning_ids: Vec<&str> = items
+            .iter()
+            .filter_map(|i| match i {
+                ConversationItem::Reasoning(r) => Some(r.id.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            reasoning_ids,
+            vec![
+                "rs_resp123_a",
+                "tco_resp123_call-5",
+                "tco_resp123_call-6",
+                "rs_resp123_b",
+                "tco_resp123_call-7",
+            ],
+            "every reasoning item — including all 3 tco_* — must round-trip in emission order"
+        );
+
+        // Exactly one trailing Assistant.
+        assert!(matches!(items.last(), Some(ConversationItem::Assistant(_))));
+
+        // Backend tool calls preserved in order.
+        let bt_count = items
+            .iter()
+            .filter(|i| matches!(i, ConversationItem::BackendToolCall(_)))
+            .count();
+        assert_eq!(bt_count, 3);
+    }
+
+    /// INVARIANT: prefix stability across turns without reasoning.
+    /// Context and instructions must be prefixed once and consistently across requests.
+    #[test]
+    fn prefix_stable_across_turns_no_reasoning() {
+        let turn1_items = vec![
+            ConversationItem::system("You are a helpful assistant."),
+            ConversationItem::user("Hello"),
+        ];
+        let req1 = ConversationRequest::from_items(turn1_items.clone());
+
+        let mut turn2_items = turn1_items.clone();
+        turn2_items.push(ConversationItem::assistant("Hi there!"));
+        turn2_items.push(ConversationItem::user("How are you?"));
+        let req2 = ConversationRequest::from_items(turn2_items.clone());
+
+        assert_prefix_stable(&req1, &req2);
+
+        let mut turn3_items = turn2_items.clone();
+        turn3_items.push(ConversationItem::assistant("I'm well!"));
+        turn3_items.push(ConversationItem::tool_result("tc1", "x"));
+        turn3_items.push(ConversationItem::user("Great"));
+        let req3 = ConversationRequest::from_items(turn3_items);
+
+        assert_prefix_stable(&req2, &req3);
+    }
+
+    /// Prefix stability when turns carry Reasoning siblings with encrypted_content.
+    /// Encrypted reasoning is the cache-sensitive payload.
+    /// Its serialized position must be byte-identical across turns or the server-side prefix cache misses.
+    #[test]
+    fn prefix_stable_with_reasoning_siblings() {
+        let turn1 = vec![
+            ConversationItem::system("sys"),
+            ConversationItem::user("u1"),
+        ];
+        let req1 = ConversationRequest::from_items(turn1.clone());
+
+        let mut turn2 = turn1.clone();
+        turn2.push(reasoning_sibling("r1", "thinking 1", Some("enc1")));
+        turn2.push(ConversationItem::assistant("response 1"));
+        turn2.push(ConversationItem::user("u2"));
+        let req2 = ConversationRequest::from_items(turn2.clone());
+
+        assert_prefix_stable(&req1, &req2);
+
+        let mut turn3 = turn2.clone();
+        turn3.push(reasoning_sibling("r2", "thinking 2", Some("enc2")));
+        turn3.push(ConversationItem::assistant("response 2"));
+        turn3.push(ConversationItem::user("u3"));
+        let req3 = ConversationRequest::from_items(turn3);
+
+        assert_prefix_stable(&req2, &req3);
+    }
+
+    /// Reasoning sibling WITHOUT `encrypted_content` (e.g. synthesized from Chat Completions plaintext `reasoning_content`) still round-trips inline.
+    /// There is no "fast path" or "slow path", just typed serialization.
+    #[test]
+    fn reasoning_without_encrypted_content_round_trips_inline() {
+        let req = ConversationRequest::from_items(vec![
+            ConversationItem::system("sys"),
+            ConversationItem::user("u1"),
+            reasoning_sibling("r1", "I think about this...", None),
+            ConversationItem::assistant("response text"),
+        ]);
+
+        let input = input_items_json(&req);
+        let summary = summarise_input(&input);
+
+        assert_eq!(summary.len(), 4);
+        assert_eq!(summary.get(2).map(String::as_str), Some("reasoning:r1"));
+
+        // Encrypted content absent on the wire.
+        let enc = input.get(2).and_then(|v| v.get("encrypted_content"));
+        assert!(enc.is_none() || enc.and_then(|v| v.as_str()).is_none());
+
+        // The legacy placeholder sentinel must not appear
+        let body_str = serde_json::to_string(&input).unwrap();
+        assert!(!body_str.contains("__RAW_OUTPUT_PLACEHOLDER_"));
+    }
 
     #[test]
     fn neutral_stop_reason_classifies_truncation_and_refusal() {
@@ -2329,9 +2673,7 @@ mod tests {
                 reason.is_truncation(),
                 matches!(
                     reason,
-                    StopReason::Length
-                        | StopReason::ContextWindowExceeded
-                        | StopReason::Incomplete
+                    StopReason::Length | StopReason::ContextWindowExceeded | StopReason::Incomplete
                 ),
                 "is_truncation for {reason:?}"
             );
@@ -2399,10 +2741,7 @@ mod tests {
         // A non-truncation stop is untouched by the policy.
         let mut response = make_response(ConversationItem::user("hi"));
         response.stop_reason = Some(StopReason::ToolCalls);
-        assert_eq!(
-            LengthPolicy::Fail.verdict(&response),
-            LengthVerdict::Pass
-        );
+        assert_eq!(LengthPolicy::Fail.verdict(&response), LengthVerdict::Pass);
     }
 
     /// `forwards_prompt_cache_key()` must stay honest against the mapping: a key that

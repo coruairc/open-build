@@ -186,7 +186,9 @@ pub enum ToolChoiceParam {
     /// Disable tool use entirely (BACKEND-02); previously folded onto `Auto` by the converter.
     None,
     Any,
-    Tool { name: String },
+    Tool {
+        name: String,
+    },
 }
 
 /// Three modes per the Anthropic Messages API: Adaptive: 4.6+ models, API decides budget; Enabled: 4.0-4.5 models,
