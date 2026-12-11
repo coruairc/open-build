@@ -41,13 +41,13 @@
     {
       "number": "6",
       "name": "Documentation Truth & Freeze",
-      "status": "pending"
+      "status": "complete"
     }
   ],
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step (verify)",
-    "reason": "Phase 8 of 8 · ready to verify"
+    "reason": "Phase 5 of 8 · 75% · ready to verify"
   },
-  "updated_at": "2026-12-11T18:31:44.687Z"
+  "updated_at": "2026-12-11T19:09:00.907Z"
 }

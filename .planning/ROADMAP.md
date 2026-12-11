@@ -39,7 +39,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 5: Windows Support** - Builds, installs and runs on Windows at a named tier, with the sandbox refusing honestly instead of no-opping
 - [x] **Phase 5.1: Project Directory Rebrand (INSERTED)** - Project-local config is `.deepseek/`, `.grok` stays as a compatibility fallback, and one constant flips to `.ob` for open-build (completed 2026-11-26)
 - [x] **Phase 5.2: API Key Entry (INSERTED)** - A masked popup stores a key in a 0600 file when none is set, with the env var still winning (completed 2026-11-26)
-- [ ] **Phase 6: Documentation Truth & Freeze** - Docs match the tree, the author signs off, and the freeze marker moves no published tag
+- [x] **Phase 6: Documentation Truth & Freeze** - Docs match the tree, the author signs off, and the freeze marker moves no published tag (completed 2026-12-11)
 
 ## Phase Details
 
@@ -187,7 +187,7 @@ Plans:
   3. **Blocking gate:** the author has used the TUI for 20–30 minutes on a clone of a real repo and the signed acceptance note is committed; **FREEZE-01/02/03 do not run until that commit exists**, so no branch and no marker tag can precede the sign-off.
   4. Only after the acceptance note is committed, the pre-freeze checklist passes — completeness-asserted clean suite, `check-egress.sh --strict` exit 0 with a dated record (the three test-only strings must be resolved by a recorded decision, not by weakening the gate silently), `branding_surface`, `key-leak-check.sh`, `cargo-deny`, the runtime proof artifacts and the Phase 4 dry-run evidence.
   5. Branch **`deepseek-build`** exists at the freeze commit on `main`; a non-triggering marker tag sits on that commit with `git rev-parse <tag>^{}` equal to the branch tip; the pre-existing `deepseek` branch and `deepseek-v0.1-snapshot` tag at `4b305bd0` are unchanged and recorded as superseded; the marker triggered no workflow run and `v0.1.0` was not published.
-**Plans**: 5/5 plans executed; phase verification pending
+**Plans**: 5/5 plans complete; verified 2026-12-11 (7/7 must-haves; freeze at `75246e38`)
 
 Plans:
 - [x] 06-01: `DECISIONS.md` §E/§F rewritten from the tree; `TESTING.md` §2/§6 corrected
@@ -223,4 +223,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 5.1 → 5.2 → 6
 | 5. Windows Support | 4/5 | WIN-01/02/04 closed (zip published on v0.1.0-proof2); WIN-05 installer published but not executed; WIN-03/WIN-06 need a Windows host | - |
 | 5.1 Project Directory Rebrand (INSERTED) | 2/2 | Complete | 2026-11-26 |
 | 5.2 API Key Entry (INSERTED) | 1/1 | Complete — masked prompt + 0600 store (unit/dispatch tested) | 2026-11-26 |
-| 6. Documentation Truth & Freeze | 5/5 | Docs reconciled; ACC-01 signed; 06-05 = verification refresh + checklist + freeze refs + `open-build` | - |
+| 6. Documentation Truth & Freeze | 5/5 | Complete    | 2026-12-11 |

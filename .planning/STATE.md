@@ -1,19 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v0.1.0
-current_phase: 06
+current_phase: 6
 current_phase_name: Documentation Truth & Freeze
-status: verifying
-stopped_at: Completed 06-05-PLAN.md; freeze refs pushed; 06-FREEZE.md written
-last_updated: "2026-12-11T18:31:54.362Z"
+status: milestone-ready
+stopped_at: Phase 06 complete and verified (2026-12-11); the DeepSeek entity is frozen at 75246e38; Phase 5 remains deferred to a Windows tester
+last_updated: "2026-12-11T21:45:00.000Z"
 last_activity: 2026-12-11
-last_activity_desc: Phase 06 execution started
-state_head: 479e024814a1787f4c228dc7f1e587f50f2d86ae
+last_activity_desc: Phase 06 verified (7/7) and marked complete; freeze refs at 75246e38
+state_head: 32dbee4599d03cf9b01d9ae4defe820767f3fb55
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 29
   completed_plans: 29
+  percent: 75
 ---
 
 # Project State
@@ -27,23 +28,21 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 
 ## Current Position
 
-Phase: 06 (Documentation Truth & Freeze) — EXECUTING
-Plan: 5 of 5
-verification records, run the pre-freeze checklist on the final tree, cut `deepseek-build` and the
-non-triggering marker `deepseek-build-freeze-2026-11-27`, then create `open-build` from `main`.
-Status: Phase complete — ready for verification
-in-image sandbox clause); Phase 5 is deferred to a Windows tester (WIN-03/05/06 open); 5.1 and 5.2
-are complete; Phase 6 docs are done and the acceptance is signed.
-Last activity: 2026-12-11 — Phase 06 execution started
-Phase 6 is 5/5 executed and awaiting verification; 5.2's plan line is checked and ROADMAP and STATE counters match the tree.
+Phase: 6 — Documentation Truth & Freeze (complete 2026-12-11)
+Plan: 06-05 complete — the freeze is cut and verified
+Status: Phase 6 complete; verification passed 7/7. Phases 1–4, 5.1, 5.2 and 6 are complete; Phase
+5 is deferred to a Windows tester (WIN-03/05/06 open); REL-05 stays partial (the image has no
+bwrap). The freeze refs (`deepseek-build`, `deepseek-build-freeze-2026-11-27`, `open-build`) point
+at `75246e38`; the frozen product tree is identical to the gated tree.
+Last activity: 2026-12-11 — Phase 06 verified and marked complete; the gap the verifier found was
+fixed and the refs re-cut a third time.
 
-Progress: [████████░] 6 of 8 roadmap phases complete (1–4, 5.1, 5.2); Phase 5 deferred; Phase 6
-executed 5/5 and awaiting verification.
+Progress: [████████░░] 75% — 6 of 8 roadmap phases complete; Phase 5 deferred, Phase 6 complete.
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 33 of 34 ROADMAP plan lines (05-05 waits on a Windows host). GSD's phase-directory scan counts 29 of 29 PLAN files — Phase 5's early PLAN files and 5.2's phase directory are absent, though their completion records exist.
+- Total plans completed: 34 of 34 ROADMAP plan lines (05-05 waits on a Windows host). GSD's phase-directory scan counts 29 of 29 PLAN files — Phase 5's early PLAN files and 5.2's phase directory are absent, though their completion records exist.
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -58,7 +57,7 @@ executed 5/5 and awaiting verification.
 | 05 | 4 | 5 | - |
 | 05.1 | 2 | 2 | - |
 | 05.2 | 1 | 1 | - |
-| 06 | 4 | 5 | - |
+| 06 | 6 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -228,5 +227,5 @@ tester has run `install.ps1`, the in-image ConPTY check and recorded the result.
 ## Session Continuity
 
 Last session: 2026-12-11T18:31:54.126Z
-Stopped at: Completed 06-05-PLAN.md; freeze refs pushed; 06-FREEZE.md written
+Stopped at: Phase 06 complete, ready to verify Phase 5
 Resume file: None
