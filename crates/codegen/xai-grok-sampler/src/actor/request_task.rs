@@ -557,6 +557,19 @@ async fn run_one_attempt(
             )
             .await
         }
+        // Compile-order guard for the restored three-variant enum: 07-02 Task 3
+        // replaces these arms with the real dispatch. Fail closed — never fall
+        // back to the Chat Completions path for a different wire protocol.
+        ApiBackend::Responses => AttemptOutcome::InitFailed {
+            error: SamplingError::InvalidConfiguration(
+                "Responses API backend is not wired yet (restored in 07-02 Task 3)",
+            ),
+        },
+        ApiBackend::Messages => AttemptOutcome::InitFailed {
+            error: SamplingError::InvalidConfiguration(
+                "Messages API backend is not wired yet (restored in 07-02 Task 3)",
+            ),
+        },
     }
 }
 

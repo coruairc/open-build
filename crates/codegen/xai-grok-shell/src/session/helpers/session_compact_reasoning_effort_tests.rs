@@ -39,6 +39,11 @@ async fn compaction_request_body(
 ) -> serde_json::Value {
     let (path, events): (&str, fn() -> Vec<Event>) = match backend {
         ApiBackend::ChatCompletions => ("/v1/chat/completions", chat_completions_stream),
+        // Compile-order guard: 07-05 Task 2 replaces this arm with the real
+        // per-backend path and event script. Nothing in this plan calls it.
+        ApiBackend::Messages | ApiBackend::Responses => unimplemented!(
+            "Messages/Responses compaction test scripts are restored in 07-05 Task 2"
+        ),
     };
     let captured = Arc::new(Mutex::new(None::<serde_json::Value>));
     let cap = captured.clone();
