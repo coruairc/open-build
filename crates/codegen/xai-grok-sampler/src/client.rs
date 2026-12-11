@@ -25,15 +25,17 @@ use xai_grok_sampling_types::error::{
 };
 use xai_grok_sampling_types::{
     ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse, ConversationRequest,
-    ConversationResponse, MessagesRequestWrapper, ResponseModelMetadata, Result, SamplingError,
-    SentCredential, build_messages_request, messages,
+    ConversationResponse, CreateResponseWrapper, DEFAULT_EXACT_REPETITION_MIN_TOKENS,
+    DOOM_LOOP_CHECK_HEADER, EXACT_REPETITION_CHECK_HEADER, MessagesRequestWrapper,
+    ResponseModelMetadata, Result, SamplingError, SentCredential, build_messages_request,
+    is_check_event, messages, rs,
 };
 
 use crate::config::{AuthScheme, OriginClientInfo, RequestCompression, SamplerConfig};
 use crate::events::SamplingErrorInfo;
 use crate::request_compression::{compress_body, should_compress};
 use crate::span_timing::{ERROR, STATUS_CODE, SUCCESS, StreamSpanTiming};
-use crate::stream_classify::{chat_chunk_class, message_event_class};
+use crate::stream_classify::{chat_chunk_class, message_event_class, responses_event_class};
 use xai_grok_auth::bearer_suffix;
 
 pub use xai_grok_sampling_types::ApiBackend;
@@ -90,6 +92,101 @@ impl GrokRequestHeaders<'_> {
             b = b.header(h("user-id"), id);
         }
         b
+    }
+}
+
+/// Deserialize a Responses SSE event, stripping unknown tools and rewriting terminal `total_tokens` from `context_details`.
+pub(crate) fn deserialize_response_event(data: &str) -> Result<rs::ResponseStreamEvent> {
+    let mut event = match serde_json::from_str::<rs::ResponseStreamEvent>(data) {
+        Ok(event) => event,
+        Err(first_err) => {
+            // Try sanitizing: parse as Value, strip unknown tools, retry.
+            if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(data) {
+                // Strip tools that async_openai's rs::Tool can't deserialize (e.g., xAI-specific "x_search")
+                // Instead of maintaining a hardcoded allowlist, try deserializing each tool entry; if it fails, drop it
+                if let Some(tools) = value
+                    .pointer_mut("/response/tools")
+                    .and_then(|v| v.as_array_mut())
+                {
+                    tools.retain(|t| serde_json::from_value::<rs::Tool>(t.clone()).is_ok());
+                }
+                if let Ok(mut event) = serde_json::from_value::<rs::ResponseStreamEvent>(value) {
+                    apply_terminal_event_overrides(&mut event, data);
+                    return Ok(event);
+                }
+            }
+            tracing::error!(
+                error = %first_err,
+                raw_data = %data,
+                "Failed to deserialize ResponseStreamEvent from stream"
+            );
+            return Err(SamplingError::Serialization(first_err));
+        }
+    };
+    apply_terminal_event_overrides(&mut event, data);
+    Ok(event)
+}
+
+/// On `response.completed` / `response.incomplete`, rewrite `usage.total_tokens` to the live context length from `context_details`.
+/// Billing fields stay on the cumulative wire values, so telemetry is unaffected.
+fn apply_terminal_event_overrides(event: &mut rs::ResponseStreamEvent, data: &str) {
+    let response = match event {
+        rs::ResponseStreamEvent::ResponseCompleted(e) => &mut e.response,
+        rs::ResponseStreamEvent::ResponseIncomplete(e) => &mut e.response,
+        _ => return,
+    };
+    // Re-parse for fields async_openai's types omit (context total, cost ticks).
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(data) else {
+        return;
+    };
+    // Stash cost ticks in metadata for stream_responses.
+    if let Some(ticks) = xai_grok_sampling_types::reported_cost_ticks(
+        value
+            .pointer("/response/usage/cost_in_usd_ticks")
+            .and_then(|v| v.as_i64()),
+    ) {
+        response
+            .metadata
+            .get_or_insert_with(Default::default)
+            .insert(COST_USD_TICKS_METADATA_KEY.to_owned(), ticks.to_string());
+    }
+    let Some(usage) = response.usage.as_mut() else {
+        return;
+    };
+    let Some(total) = extract_context_total(&value) else {
+        return;
+    };
+    usage.total_tokens = total;
+}
+
+/// Metadata key that carries cost ticks through the typed Response events, which have no field for them.
+pub(crate) const COST_USD_TICKS_METADATA_KEY: &str = "xai.cost_usd_ticks";
+
+/// Read `response.usage.context_details.{input_tokens, output_tokens}` from the parsed terminal-event JSON and return their sum.
+/// Returns `None` if either field is missing or out of `u32` range.
+fn extract_context_total(value: &serde_json::Value) -> Option<u32> {
+    let cd = value.pointer("/response/usage/context_details")?;
+    let i = u32::try_from(cd.get("input_tokens")?.as_u64()?).ok()?;
+    let o = u32::try_from(cd.get("output_tokens")?.as_u64()?).ok()?;
+    Some(i.saturating_add(o))
+}
+
+/// Splice the raw-JSON hosted-tool entries for `web_search` and `x_search` into a serialized Responses request body's `tools` array.
+/// `x_search` has no `rs::Tool` variant, and `web_search`'s typed filters cannot carry `excluded_domains`, so both travel as raw JSON.
+/// Neither may also be emitted as a typed `rs::Tool`; the API rejects the duplicate.
+fn splice_extra_tool_entries(
+    request_body: &mut serde_json::Value,
+    entries: Vec<serde_json::Value>,
+) {
+    if entries.is_empty() {
+        return;
+    }
+    if let Some(tools) = request_body.get_mut("tools").and_then(|v| v.as_array_mut()) {
+        tools.extend(entries);
+    } else {
+        if let Some(obj) = request_body.as_object_mut() {
+            obj.insert("tools".to_owned(), serde_json::Value::Array(entries));
+        }
     }
 }
 
@@ -156,6 +253,30 @@ struct StreamingChatRequest<'a> {
 #[derive(Serialize)]
 struct StreamOptions {
     include_usage: bool,
+}
+
+fn append_response_includes(body: &mut serde_json::Value, extra_includes: &[String]) {
+    if extra_includes.is_empty() {
+        return;
+    }
+    let Some(body) = body.as_object_mut() else {
+        return;
+    };
+    let include = body.entry("include").or_insert(serde_json::Value::Null);
+    if include.is_null() {
+        *include = serde_json::Value::Array(Vec::new());
+    }
+    let Some(include) = include.as_array_mut() else {
+        return;
+    };
+    for value in extra_includes {
+        if !include
+            .iter()
+            .any(|existing| existing.as_str() == Some(value.as_str()))
+        {
+            include.push(serde_json::Value::String(value.clone()));
+        }
+    }
 }
 
 /// Resolve `env_http_headers` (`header -> env var`) into `headers` via `getenv`, skipping unset/blank/invalid entries and trimming values.
@@ -1189,6 +1310,396 @@ impl SamplingClient {
     }
 
     // =========================================================================
+    // Responses API
+    // =========================================================================
+
+    fn apply_response_defaults(&self, request: &mut CreateResponseWrapper) -> Result<()> {
+        if request.inner.model.is_none() {
+            request.inner.model = Some(self.defaults.model.clone());
+        }
+
+        if request.inner.temperature.is_none() {
+            request.inner.temperature = self.defaults.temperature;
+        }
+
+        if request.inner.top_p.is_none() {
+            request.inner.top_p = self.defaults.top_p;
+        }
+
+        if request.inner.max_output_tokens.is_none() {
+            request.inner.max_output_tokens = self.defaults.max_completion_tokens;
+        }
+
+        // The API defaults `store` to true, which breaks ZDR compliance
+        if request.inner.store.is_none() {
+            request.inner.store = Some(false);
+        }
+
+        if let Some(summary) = self.defaults.reasoning_summary {
+            let summary = summary.to_responses_api();
+            match request.inner.reasoning.as_mut() {
+                Some(reasoning) => reasoning.summary = summary,
+                None if summary.is_some() => {
+                    request.inner.reasoning = Some(rs::Reasoning {
+                        effort: None,
+                        summary,
+                    });
+                }
+                None => {}
+            }
+        }
+
+        // Include encrypted reasoning content if not specified
+        let includes = request.inner.include.get_or_insert_with(Vec::new);
+        if !includes.contains(&rs::IncludeEnum::ReasoningEncryptedContent) {
+            includes.push(rs::IncludeEnum::ReasoningEncryptedContent);
+        }
+
+        Ok(())
+    }
+
+    /// Create a response using the Responses API (non-streaming).
+    pub async fn create_response(
+        &self,
+        mut request: CreateResponseWrapper,
+    ) -> Result<rs::Response> {
+        self.apply_response_defaults(&mut request)?;
+
+        let x_grok_conv_id = request.x_grok_conv_id.as_deref().unwrap_or_default();
+        let x_grok_req_id = request.x_grok_req_id.as_deref().unwrap_or_default();
+        let model_id = request.inner.model.clone().unwrap_or_default();
+
+        let request_region = crate::span_timing::Region::from_span(tracing::info_span!(
+            "sampling.nonstream_request",
+            model = %model_id,
+            status_code = tracing::field::Empty,
+            success = tracing::field::Empty,
+        ));
+
+        // The trace field is process-local: upstream session code consumes it (and may upload a payload artifact); the sampler never forwards it
+        // Drop it before we send
+        request.trace.take();
+
+        tracing::debug!("create_response: {:?}", &request);
+        tracing::debug!("endpoint: {:?}", self.endpoint("responses"));
+
+        let grok_headers = GrokRequestHeaders {
+            conv_id: x_grok_conv_id,
+            req_id: x_grok_req_id,
+            model_id: &model_id,
+            session_id: request.x_grok_session_id.as_deref().unwrap_or_default(),
+            turn_idx: request.x_grok_turn_idx.as_deref(),
+            transient_retry: request.x_grok_transient_retry.as_deref(),
+            agent_id: request.x_grok_agent_id.as_deref().unwrap_or_default(),
+            deployment_id: request.x_grok_deployment_id.as_deref(),
+            user_id: request.x_grok_user_id.as_deref(),
+        };
+        let extra_tool_entries = std::mem::take(&mut request.extra_tool_entries);
+        let mut request_body = serde_json::to_value(&request.inner).map_err(|e| {
+            tracing::error!("Failed to serialize responses request: {}", e);
+            SamplingError::Serialization(e)
+        })?;
+        splice_extra_tool_entries(&mut request_body, extra_tool_entries);
+        append_response_includes(&mut request_body, &self.defaults.extra_response_includes);
+        // async-openai's ReasoningTextContent struct omits the `type` discriminator that the Responses API requires on input
+        // Patch it in after serializing
+        xai_grok_sampling_types::patch_reasoning_text_types(&mut request_body);
+        self.prepare_bearer().await;
+        let SentRequest {
+            builder,
+            sent_bearer,
+        } = self.post(self.endpoint("responses"));
+        let built_request = self
+            .build_json_request(grok_headers.apply(builder), &request_body)
+            .await?;
+        let response = self.send(built_request).await?;
+
+        let status = response.status();
+        request_region
+            .span()
+            .record("status_code", status.as_u16() as i64);
+        request_region.span().record("success", status.is_success());
+        let model_metadata = extract_model_metadata(response.headers());
+        let retry_after_secs = extract_retry_after(response.headers());
+        let should_retry = extract_should_retry(response.headers());
+        let bytes = response.bytes().await?;
+
+        if !status.is_success() {
+            if status == reqwest::StatusCode::UNAUTHORIZED {
+                self.record_401_attribution(
+                    crate::attribution::SamplingConsumer::Responses,
+                    sent_bearer.as_deref(),
+                );
+                let endpoint = self.endpoint("responses");
+                let server_message = user_facing_api_error_message(status, bytes.as_ref());
+                return Err(auth_rejected(
+                    format!("Unauthorized (401) from {endpoint}: {server_message}"),
+                    sent_bearer.as_deref(),
+                ));
+            }
+
+            let message = user_facing_api_error_message(status, bytes.as_ref());
+            tracing::warn!(
+                status = %status,
+                error_message = %message,
+                body_preview = %Self::body_preview(bytes.as_ref()),
+                model_id = %model_id,
+                "responses API error"
+            );
+            return Err(SamplingError::Api {
+                status,
+                message,
+                model_metadata,
+                retry_after_secs,
+                should_retry,
+                error_code: parse_error_code(bytes.as_ref()),
+            });
+        }
+
+        let response_obj = serde_json::from_slice::<rs::Response>(&bytes).map_err(|e| {
+            let raw_body = String::from_utf8_lossy(&bytes);
+            tracing::error!(
+                error = %e,
+                raw_body = %raw_body,
+                "Failed to deserialize rs::Response"
+            );
+            SamplingError::Serialization(e)
+        })?;
+        Ok(response_obj)
+    }
+
+    /// Create a streaming response using the Responses API.
+    ///
+    /// Third element is the doom-loop collector, `Some` only when `doom_loop_recovery` is set.
+    #[allow(clippy::type_complexity)]
+    pub async fn create_response_stream(
+        &self,
+        request: CreateResponseWrapper,
+    ) -> Result<(
+        BoxStream<'static, Result<rs::ResponseStreamEvent>>,
+        Option<ResponseModelMetadata>,
+        Option<crate::doom_loop::DoomLoopSignalCollector>,
+    )> {
+        let region = crate::span_timing::stream_span!(
+            "http.create_response_stream",
+            endpoint = %self.endpoint("responses"),
+            model_id = request.inner.model.as_deref().unwrap_or(""),
+        );
+        self.adopt_traceparent(region.span(), request.traceparent.as_deref());
+        if region.span().is_disabled() {
+            self.create_response_stream_inner(request, region).await
+        } else {
+            let span = region.span().clone();
+            self.create_response_stream_inner(request, region)
+                .instrument(span)
+                .await
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    async fn create_response_stream_inner(
+        &self,
+        mut request: CreateResponseWrapper,
+        region: crate::span_timing::Region,
+    ) -> Result<(
+        BoxStream<'static, Result<rs::ResponseStreamEvent>>,
+        Option<ResponseModelMetadata>,
+        Option<crate::doom_loop::DoomLoopSignalCollector>,
+    )> {
+        let mut span_timing = StreamSpanTiming::start(region);
+        self.apply_response_defaults(&mut request)?;
+
+        request.inner.stream = Some(true);
+
+        let x_grok_conv_id = request.x_grok_conv_id.as_deref().unwrap_or_default();
+        let x_grok_req_id = request.x_grok_req_id.as_deref().unwrap_or_default();
+        let model_id = request.inner.model.clone().unwrap_or_default();
+
+        // Drop process-local trace data (see note in `create_response`).
+        request.trace.take();
+
+        tracing::debug!(
+            base_url = %self.base_url,
+            model_id = model_id.as_str(),
+            "Sending responses API stream request"
+        );
+
+        let grok_headers = GrokRequestHeaders {
+            conv_id: x_grok_conv_id,
+            req_id: x_grok_req_id,
+            model_id: &model_id,
+            session_id: request.x_grok_session_id.as_deref().unwrap_or_default(),
+            turn_idx: request.x_grok_turn_idx.as_deref(),
+            transient_retry: request.x_grok_transient_retry.as_deref(),
+            agent_id: request.x_grok_agent_id.as_deref().unwrap_or_default(),
+            deployment_id: request.x_grok_deployment_id.as_deref(),
+            user_id: request.x_grok_user_id.as_deref(),
+        };
+        let extra_tool_entries = std::mem::take(&mut request.extra_tool_entries);
+        let mut request_body = serde_json::to_value(&request.inner).map_err(|e| {
+            tracing::error!("Failed to serialize responses request: {}", e);
+            SamplingError::Serialization(e)
+        })?;
+        // Inject xAI-specific fields not in async-openai's CreateResponse type.
+        if self.defaults.stream_tool_calls
+            && let Some(obj) = request_body.as_object_mut()
+        {
+            obj.insert("stream_tool_calls".to_owned(), serde_json::json!(true));
+        }
+        splice_extra_tool_entries(&mut request_body, extra_tool_entries);
+        append_response_includes(&mut request_body, &self.defaults.extra_response_includes);
+        xai_grok_sampling_types::patch_reasoning_text_types(&mut request_body);
+        // Fresh per attempt so signals never leak across retries; `None` (check disabled) sends no header and does no peek work per event
+        let doom_loop = self
+            .defaults
+            .doom_loop_recovery
+            .map(crate::doom_loop::DoomLoopSignalCollector::new);
+        self.prepare_bearer().await;
+        let SentRequest {
+            builder,
+            sent_bearer,
+        } = self.post(self.endpoint("responses"));
+        let mut http_request = grok_headers
+            .apply(builder)
+            .header(ACCEPT, HeaderValue::from_static("text/event-stream"));
+        if let Some(policy) = self.defaults.doom_loop_recovery {
+            http_request = http_request
+                .header(DOOM_LOOP_CHECK_HEADER, policy.window_tokens.to_string())
+                .header(
+                    EXACT_REPETITION_CHECK_HEADER,
+                    DEFAULT_EXACT_REPETITION_MIN_TOKENS.to_string(),
+                );
+        }
+        let built_request = self.build_json_request(http_request, &request_body).await?;
+
+        tracing::debug!(
+            url = %built_request.url(),
+            method = %built_request.method(),
+            "Sending responses API stream request"
+        );
+        Self::log_request_headers(&built_request, "responses");
+        let response = self
+            .execute_stream_request(built_request, &mut span_timing)
+            .await?;
+
+        let status = response.status();
+        span_timing
+            .span()
+            .record(STATUS_CODE, status.as_u16() as i64);
+        span_timing.span().record(SUCCESS, status.is_success());
+        if !status.is_success() {
+            if status == reqwest::StatusCode::UNAUTHORIZED {
+                span_timing.span().record(ERROR, "unauthorized (401)");
+                self.record_401_attribution(
+                    crate::attribution::SamplingConsumer::ResponsesStream,
+                    sent_bearer.as_deref(),
+                );
+                let endpoint = self.endpoint("responses");
+                let body = response.bytes().await.unwrap_or_default();
+                let server_message = user_facing_api_error_message(status, body.as_ref());
+                return Err(auth_rejected(
+                    format!("Unauthorized (401) from {endpoint}: {server_message}"),
+                    sent_bearer.as_deref(),
+                ));
+            }
+            let model_metadata = extract_model_metadata(response.headers());
+            let retry_after_secs = extract_retry_after(response.headers());
+            let should_retry = extract_should_retry(response.headers());
+            let bytes = response.bytes().await?;
+            let message = user_facing_api_error_message(status, bytes.as_ref());
+            span_timing.span().record(ERROR, message.as_str());
+            tracing::error!(
+                status = %status,
+                error_message = %message,
+                body_preview = %Self::body_preview(bytes.as_ref()),
+                model_id = %model_id,
+                "responses API error"
+            );
+            return Err(SamplingError::Api {
+                status,
+                message,
+                model_metadata,
+                retry_after_secs,
+                should_retry,
+                error_code: parse_error_code(bytes.as_ref()),
+            });
+        }
+
+        let model_metadata = extract_model_metadata(response.headers());
+
+        // Strip UTF-8 BOM if present
+        const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+        let mut is_first = true;
+        let byte_stream = response.bytes_stream().map(move |result| {
+            result.map(|bytes| {
+                if is_first {
+                    is_first = false;
+                    if bytes.starts_with(UTF8_BOM) {
+                        return bytes.slice(UTF8_BOM.len()..);
+                    }
+                }
+                bytes
+            })
+        });
+
+        let event_stream = byte_stream.eventsource();
+
+        let doom_loop_for_stream = doom_loop.clone();
+
+        // The scan item is an `Option`: `Some(None)` skips an absorbed doom-loop event without terminating the stream (`filter_map` below)
+        // An outer `None` still ends the stream
+        let events = event_stream
+            .scan(false, move |had_transport_error, event_res| {
+                if *had_transport_error {
+                    return std::future::ready(None);
+                }
+                let item = match event_res {
+                    Ok(event) => {
+                        let data = &event.data;
+                        if data == "[DONE]" {
+                            return std::future::ready(None);
+                        }
+
+                        tracing::info!(
+                            target: crate::sampling_log::TARGET,
+                            event = "sse_chunk",
+                            backend = "responses",
+                            data = %data,
+                        );
+
+                        // Intercept the non-standard doom-loop event before typed deserialization
+                        // async-openai's event enum does not know it and would fail to parse it
+                        // With the check disabled, `is_check_event` still guards against a server emitting it without opt-in (rollout skew)
+                        let swallow = match &doom_loop_for_stream {
+                            Some(collector) => collector.absorb(&event.event, data),
+                            None => is_check_event(&event.event, data),
+                        };
+                        if swallow {
+                            Some(None)
+                        } else if let Some(stream_error) = try_parse_stream_error(data) {
+                            Some(Some(Err(stream_error)))
+                        } else {
+                            Some(Some(deserialize_response_event(data)))
+                        }
+                    }
+                    Err(e) => {
+                        *had_transport_error = true;
+                        Some(Some(Err(SamplingError::EventStreamError(e.to_string()))))
+                    }
+                };
+                std::future::ready(item)
+            })
+            .filter_map(std::future::ready)
+            .boxed();
+
+        Ok((
+            span_timing.hold_until_first_content(events, responses_event_class),
+            model_metadata,
+            doom_loop,
+        ))
+    }
+
+    // =========================================================================
     // Anthropic Messages API
     // =========================================================================
 
@@ -1577,6 +2088,86 @@ impl SamplingClient {
         }
 
         self.chat_completion(chat_request).await
+    }
+
+    /// Send a conversation request using the Responses API (streaming).
+    /// The third tuple element is the per-request doom-loop signal collector (see [`Self::create_response_stream`]).
+    /// Callers that don't consume the signals can ignore it.
+    #[allow(clippy::type_complexity)]
+    pub async fn conversation_stream_responses(
+        &self,
+        mut request: ConversationRequest,
+    ) -> Result<(
+        BoxStream<'static, Result<rs::ResponseStreamEvent>>,
+        Option<ResponseModelMetadata>,
+        Option<crate::doom_loop::DoomLoopSignalCollector>,
+    )> {
+        self.apply_conversation_defaults(&mut request)?;
+
+        let trace = request.trace.take();
+        let x_grok_conv_id = request.x_grok_conv_id.clone();
+        let x_grok_req_id = request.x_grok_req_id.clone();
+        let x_grok_session_id = request.x_grok_session_id.clone();
+        let x_grok_turn_idx = request.x_grok_turn_idx.clone();
+        let x_grok_transient_retry = request.x_grok_transient_retry.clone();
+        let x_grok_agent_id = request.x_grok_agent_id.clone();
+
+        // The hosted tools travel as raw JSON, spliced in after serialization by `splice_extra_tool_entries`, whose doc explains why each one does
+        let extra_tools = xai_grok_sampling_types::extra_tool_entries(&request.hosted_tools);
+
+        let responses_request: rs::CreateResponse = (&request).into();
+
+        let mut wrapper = CreateResponseWrapper::new(responses_request);
+        wrapper.x_grok_conv_id = x_grok_conv_id;
+        wrapper.x_grok_req_id = x_grok_req_id;
+        wrapper.x_grok_session_id = x_grok_session_id;
+        wrapper.x_grok_turn_idx = x_grok_turn_idx;
+        wrapper.x_grok_transient_retry = x_grok_transient_retry;
+        wrapper.x_grok_agent_id = x_grok_agent_id;
+        wrapper.extra_tool_entries = extra_tools;
+        wrapper.traceparent = request.traceparent;
+
+        if let Some(trace) = trace {
+            wrapper.trace = Some(trace);
+        }
+
+        self.create_response_stream(wrapper).await
+    }
+
+    /// Send a conversation request using the Responses API (non-streaming).
+    pub async fn conversation_responses(
+        &self,
+        mut request: ConversationRequest,
+    ) -> Result<rs::Response> {
+        self.apply_conversation_defaults(&mut request)?;
+
+        let trace = request.trace.take();
+        let x_grok_conv_id = request.x_grok_conv_id.clone();
+        let x_grok_req_id = request.x_grok_req_id.clone();
+        let x_grok_session_id = request.x_grok_session_id.clone();
+        let x_grok_turn_idx = request.x_grok_turn_idx.clone();
+        let x_grok_transient_retry = request.x_grok_transient_retry.clone();
+        let x_grok_agent_id = request.x_grok_agent_id.clone();
+
+        // The hosted tools travel as raw JSON, spliced in by `create_response` via `splice_extra_tool_entries`, whose doc explains why
+        let extra_tools = xai_grok_sampling_types::extra_tool_entries(&request.hosted_tools);
+
+        let responses_request: rs::CreateResponse = (&request).into();
+
+        let mut wrapper = CreateResponseWrapper::new(responses_request);
+        wrapper.x_grok_conv_id = x_grok_conv_id;
+        wrapper.x_grok_req_id = x_grok_req_id;
+        wrapper.x_grok_session_id = x_grok_session_id;
+        wrapper.x_grok_turn_idx = x_grok_turn_idx;
+        wrapper.x_grok_transient_retry = x_grok_transient_retry;
+        wrapper.x_grok_agent_id = x_grok_agent_id;
+        wrapper.extra_tool_entries = extra_tools;
+
+        if let Some(trace) = trace {
+            wrapper.trace = Some(trace);
+        }
+
+        self.create_response(wrapper).await
     }
 
     /// Send a conversation request using the Anthropic Messages API (streaming).
