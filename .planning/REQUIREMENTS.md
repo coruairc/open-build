@@ -120,10 +120,10 @@ Requirements for the v0.1.0 freeze. Each maps to exactly one roadmap phase.
 
 ### Freeze
 
-- [ ] **FREEZE-01**: Branch `deepseek-build` exists at the freeze commit on `main`
-- [ ] **FREEZE-02**: A non-triggering freeze marker tag sits on that commit, and the pre-existing `deepseek` branch plus `deepseek-v0.1-snapshot` tag at `4b305bd0` are recorded as superseded rather than moved
-- [ ] **FREEZE-03**: The pre-freeze checklist passes — clean suite, egress gate, branding surface, key-leak check, deny check, runtime proof artifacts, and the release dry-run evidence — after the author's sign-off
-- [ ] **FREEZE-04**: Branch `open-build` is created from `main` as the next entity's starting point, after `deepseek-build` and its marker tag exist
+- [x] **FREEZE-01**: Branch `deepseek-build` exists at the freeze commit on `main`
+- [x] **FREEZE-02**: A non-triggering freeze marker tag sits on that commit, and the pre-existing `deepseek` branch plus `deepseek-v0.1-snapshot` tag at `4b305bd0` are recorded as superseded rather than moved
+- [x] **FREEZE-03**: The pre-freeze checklist passes — clean suite, egress gate, branding surface, key-leak check, deny check, runtime proof artifacts, and the release dry-run evidence — after the author's sign-off
+- [x] **FREEZE-04**: Branch `open-build` is created from `main` as the next entity's starting point, after `deepseek-build` and its marker tag exist
 
 ## v2 Requirements
 
@@ -228,10 +228,10 @@ Which phases cover which requirements. One phase per requirement, no duplicates,
 | DOCS-03 | Phase 6 — Documentation Truth & Freeze | Complete |
 | DOCS-04 | Phase 6 — Documentation Truth & Freeze | Complete |
 | ACC-01 | Phase 6 — Documentation Truth & Freeze | Complete — signed 2026-11-26, follow-up verified 2026-11-27 |
-| FREEZE-01 | Phase 6 — Documentation Truth & Freeze | Pending |
-| FREEZE-02 | Phase 6 — Documentation Truth & Freeze | Pending |
-| FREEZE-03 | Phase 6 — Documentation Truth & Freeze | Pending |
-| FREEZE-04 | Phase 6 — Documentation Truth & Freeze | Pending |
+| FREEZE-01 | Phase 6 — Documentation Truth & Freeze | Complete |
+| FREEZE-02 | Phase 6 — Documentation Truth & Freeze | Complete |
+| FREEZE-03 | Phase 6 — Documentation Truth & Freeze | Complete |
+| FREEZE-04 | Phase 6 — Documentation Truth & Freeze | Complete |
 
 **Coverage:**
 - v1 requirements: 55 total

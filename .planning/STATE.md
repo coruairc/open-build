@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v0.1.0
-current_phase: 6
+current_phase: 06
 current_phase_name: Documentation Truth & Freeze
-status: ready-for-freeze
-stopped_at: Session resumed 2026-12-11; planning docs reconciled; 06-05 (verification refresh + pre-freeze checklist + deepseek-build + marker + open-build) remains
-last_updated: "2026-12-11T15:13:08.718Z"
+status: verifying
+stopped_at: Completed 06-05-PLAN.md; freeze refs pushed; 06-FREEZE.md written
+last_updated: "2026-12-11T18:31:54.362Z"
 last_activity: 2026-12-11
-last_activity_desc: Resumed after 2026-11-27; planning bookkeeping reconciled — Phase 6 at 4/5, 5.2 closed, 06-SUMMARY refreshed; 06-05 remains
-state_head: 7e6ec594737026313a31b2ef1b4fdb1dfde22b7c
+last_activity_desc: Phase 06 execution started
+state_head: 479e024814a1787f4c228dc7f1e587f50f2d86ae
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 29
-  completed_plans: 28
+  completed_plans: 29
 ---
 
 # Project State
@@ -23,28 +23,27 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-23)
 
 **Core value:** One DeepSeek key in, a trustworthy daily coding agent out: the right model on every turn, zero traffic to any host you did not configure, and a release you can install with confidence.
-**Current focus:** Phase 6 — Documentation Truth & Freeze (06-05, the freeze)
+**Current focus:** Phase 06 — Documentation Truth & Freeze
 
 ## Current Position
 
-Phase: 6 — Documentation Truth & Freeze
-Plan: 06-04 complete (acceptance signed); **06-05 is the last plan** — refresh the two stale
+Phase: 06 (Documentation Truth & Freeze) — EXECUTING
+Plan: 5 of 5
 verification records, run the pre-freeze checklist on the final tree, cut `deepseek-build` and the
 non-triggering marker `deepseek-build-freeze-2026-11-27`, then create `open-build` from `main`.
-Status: Ready for the freeze. Phases 1–4 are complete (REL-04 closed; REL-05 partial on its
+Status: Phase complete — ready for verification
 in-image sandbox clause); Phase 5 is deferred to a Windows tester (WIN-03/05/06 open); 5.1 and 5.2
 are complete; Phase 6 docs are done and the acceptance is signed.
-Last activity: 2026-12-11 — resumed after 2026-11-27 and reconciled the planning bookkeeping:
-Phase 6 is 4/5 (06-05 open), 5.2's plan line is checked, ROADMAP and STATE counters match the
-tree, and `06-SUMMARY.md` no longer says the acceptance is blocked.
+Last activity: 2026-12-11 — Phase 06 execution started
+Phase 6 is 5/5 executed and awaiting verification; 5.2's plan line is checked and ROADMAP and STATE counters match the tree.
 
-Progress: [████████░] 6 of 8 roadmap phases complete (1–4, 5.1, 5.2); Phase 5 deferred, Phase 6
-at 4/5 — only 06-05 (the freeze) remains.
+Progress: [████████░] 6 of 8 roadmap phases complete (1–4, 5.1, 5.2); Phase 5 deferred; Phase 6
+executed 5/5 and awaiting verification.
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 32 of 34 ROADMAP plan lines (05-05 waits on a Windows host, 06-05 is the freeze). GSD's phase-directory scan counts 28 of 29 PLAN files — Phase 5's early PLAN files and 5.2's phase directory are absent, though their completion records exist.
+- Total plans completed: 33 of 34 ROADMAP plan lines (05-05 waits on a Windows host). GSD's phase-directory scan counts 29 of 29 PLAN files — Phase 5's early PLAN files and 5.2's phase directory are absent, though their completion records exist.
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -83,6 +82,7 @@ at 4/5 — only 06-05 (the freeze) remains.
 | Phase 02 P05 | 35m | 2 tasks | 9 files |
 | Phase 02 P06 | 55m | 2 tasks | 19 files |
 | Phase 02 P03 | 4m | 2 tasks | 11 files |
+| Phase 06 P05 | 1h 50m | 5 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -156,6 +156,11 @@ Full log in PROJECT.md Key Decisions. Those shaping current work:
 - [Phase 04]: An OCI index is asserted on its **platform** manifests. buildx also writes one `unknown/unknown` attestation manifest per platform (`vnd.docker.reference.type=attestation-manifest`); `registry.json` records those in `attestation_manifests`, and a fixture proves a third real platform is rejected while an attestation is not counted.
 - [Phase 04]: `:latest` is proven against a **recorded baseline**, not an assumption: `latest_status: absent` / `latest_digest: null` after == the baseline's values, and the index digest is never a `latest` target. The baseline's own post-push limitation stays documented.
 - [Phase 04]: REL-05 is environment-blocked and recorded as `result: skipped`, never `ok`. `image-run-blocked/commands.txt` pins the index digest, keeps the sandbox on (`--sandbox devbox`) and sets `DEEPSEEK_BUILD_HOME=/home/app/.deepseek-build` because the image config carries no `HOME`; the notes state in one sentence that the run did not happen. **ROADMAP Phase 4 criterion 1 ("pulled from the registry") stays unmet** and is named in `04-04-SUMMARY.md`.
+- [Phase 06]: 06-05: Task 1's refreshed verification reports were produced by the orchestrator and committed unmodified (105685ca); no verification verdict was hand-edited.
+- [Phase 06]: 06-05: The first full gate run was red on two shell-dependent tests under the harness's zsh; both reproduce in isolation and pass under SHELL=/bin/bash, the environment of the recorded green runs. The bash run (GATE PASS, 310 == 221 + 89) is the frozen-tree result; both runs are recorded in 06-FREEZE.md and the zsh portability gap in KNOWN-ISSUES.md.
+- [Phase 06]: 06-05: deepseek-build and the annotated non-v* marker deepseek-build-freeze-2026-11-27 point at 479e0248; open-build is cut from main at the same commit; 06-FREEZE.md and the SUMMARY are committed after the refs and are not part of the frozen tree.
+- [Phase 06]: 06-05: The Phase-4 evidence validator reports 9/10 because the seal's recorded hash of the shared index README was updated post-seal by 530f8728; recorded in 06-FREEZE.md, sealed evidence not rewritten.
+- [Phase 06]: 06-05: git.allow_default_branch_commits is enabled in .planning/config.json so the sequential main-tree dispatch can commit; the guard's documented override path.
 
 ### Pending Todos
 
@@ -221,6 +226,6 @@ tester has run `install.ps1`, the in-image ConPTY check and recorded the result.
 
 ## Session Continuity
 
-Last session: 2026-12-11
-Stopped at: Session resumed with no handoff or checkpoint on disk; planning docs reconciled at `7e6ec594` — Phase 6 is 4/5 with 06-05 open, 5.2's plan line is checked, 05.1 has per-plan summaries, and 06-SUMMARY says the acceptance is signed. Next: 06-05 — refresh the Phase 1/2 verification reports, run the full pre-freeze checklist, cut `deepseek-build` + the non-triggering marker tag, then create `open-build` from `main`.
+Last session: 2026-12-11T18:31:54.126Z
+Stopped at: Completed 06-05-PLAN.md; freeze refs pushed; 06-FREEZE.md written
 Resume file: None

@@ -187,14 +187,14 @@ Plans:
   3. **Blocking gate:** the author has used the TUI for 20–30 minutes on a clone of a real repo and the signed acceptance note is committed; **FREEZE-01/02/03 do not run until that commit exists**, so no branch and no marker tag can precede the sign-off.
   4. Only after the acceptance note is committed, the pre-freeze checklist passes — completeness-asserted clean suite, `check-egress.sh --strict` exit 0 with a dated record (the three test-only strings must be resolved by a recorded decision, not by weakening the gate silently), `branding_surface`, `key-leak-check.sh`, `cargo-deny`, the runtime proof artifacts and the Phase 4 dry-run evidence.
   5. Branch **`deepseek-build`** exists at the freeze commit on `main`; a non-triggering marker tag sits on that commit with `git rev-parse <tag>^{}` equal to the branch tip; the pre-existing `deepseek` branch and `deepseek-v0.1-snapshot` tag at `4b305bd0` are unchanged and recorded as superseded; the marker triggered no workflow run and `v0.1.0` was not published.
-**Plans**: 4/5 plans executed; 06-05 (the freeze) remains
+**Plans**: 5/5 plans executed; phase verification pending
 
 Plans:
 - [x] 06-01: `DECISIONS.md` §E/§F rewritten from the tree; `TESTING.md` §2/§6 corrected
 - [x] 06-02: `KNOWN-ISSUES.md` reconciled — superseded snapshot tag, plan-mode correction, sandbox findings, Windows tier
 - [x] 06-03: User guide — Flash default with caveat and revert path, estimate label, headless denial, container flags, cost levers, Windows tier
 - [x] 06-04: Human acceptance — 20–30 minutes in the TUI on a real repo clone, signed note committed (`docs/acceptance-2026-11-26.md`; follow-up verified 2026-11-27)
-- [ ] 06-05: Refresh the stale Phase-1/Phase-2 verification records, run the pre-freeze checklist on the final tree, cut `deepseek-build` + a non-triggering marker tag, then create `open-build` from `main`
+- [x] 06-05: Refresh the stale Phase-1/Phase-2 verification records, run the pre-freeze checklist on the final tree, cut `deepseek-build` + a non-triggering marker tag, then create `open-build` from `main`
 
 ## Sequencing Constraints
 
@@ -223,4 +223,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 5.1 → 5.2 → 6
 | 5. Windows Support | 4/5 | WIN-01/02/04 closed (zip published on v0.1.0-proof2); WIN-05 installer published but not executed; WIN-03/WIN-06 need a Windows host | - |
 | 5.1 Project Directory Rebrand (INSERTED) | 2/2 | Complete | 2026-11-26 |
 | 5.2 API Key Entry (INSERTED) | 1/1 | Complete — masked prompt + 0600 store (unit/dispatch tested) | 2026-11-26 |
-| 6. Documentation Truth & Freeze | 4/5 | Docs reconciled; ACC-01 signed; 06-05 = verification refresh + checklist + freeze refs + `open-build` | - |
+| 6. Documentation Truth & Freeze | 5/5 | Docs reconciled; ACC-01 signed; 06-05 = verification refresh + checklist + freeze refs + `open-build` | - |

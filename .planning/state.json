@@ -21,33 +21,33 @@
     {
       "number": "4",
       "name": "Distribution Proof",
-      "status": "complete"
+      "status": "pending"
     },
     {
       "number": "5",
       "name": "Windows Support",
-      "status": "deferred"
+      "status": "pending"
     },
     {
       "number": "5.1",
-      "name": "Project Directory Rebrand",
+      "name": "Project Directory Rebrand (INSERTED)",
       "status": "complete"
     },
     {
       "number": "5.2",
-      "name": "API Key Entry",
+      "name": "API Key Entry (INSERTED)",
       "status": "complete"
     },
     {
       "number": "6",
       "name": "Documentation Truth & Freeze",
-      "status": "in_progress"
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd-execute-phase 6",
-    "label": "Run 06-05 — verification refresh, pre-freeze checklist, deepseek-build + marker, open-build",
-    "reason": "Phase 6 is 4/5; ACC-01 is signed and the docs are reconciled. 06-05 is the only remaining plan."
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 8 of 8 · ready to verify"
   },
-  "updated_at": "2026-12-11T15:12:17.000Z"
+  "updated_at": "2026-12-11T18:31:44.687Z"
 }
