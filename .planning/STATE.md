@@ -23,7 +23,7 @@ current_phase_name: Documentation Truth & Freeze
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** One DeepSeek key in, a trustworthy daily coding agent out: the right model on every turn, zero traffic to any host you did not configure, and a release you can install with confidence.
-**Current focus:** Milestone v0.1.0 close — the freeze is cut and verified; publishing `v0.1.0` is the author's action.
+**Current focus:** Awaiting the next milestone — the author publishes `v0.1.0`; a Windows tester closes WIN-03/05/06; `open-build` is the next milestone.
 
 ## Current Position
 
