@@ -46,45 +46,44 @@ Shipped and confirmed valuable (from the codebase map, `.planning/codebase/`):
 - ✓ Adapter proof — wiremock suite plus live smoke 8/8 PASS
 - ✓ Sandbox deny materialization — a non-traversable deny-parent is skipped while every other resolution
   error stays fatal; `deny_paths_e2e` green unmodified, zero bwrap aborts — Phase 1 (`0bf46c84`)
-- ✓ Honest full-suite gate — count-asserted `results == binaries + doctests == expected` (308 = 219 + 89),
-  `config-docs` as a named step, and the restore_fetch flake closed by a bounded process-death poll with a
-  committed 35/35 repetition — Phase 1 (`1308903a`, `ad4d5e8a`)
+- ✓ Honest full-suite gate — count-asserted `results == binaries + doctests == expected`
+  (310 = 221 + 89), `config-docs` as a named step, and the restore_fetch flake closed by a bounded
+  process-death poll with a committed 35/35 repetition — Phase 1 (`1308903a`, `ad4d5e8a`; refreshed
+  at `e79aef5b`); the final-tree gate passed under `SHELL=/bin/bash` in Phase 6
 - ✓ Cost honesty — `deepseek-v4-flash` priced at Flash rates, the TUI figure labelled `~$… est.`, and
   headless honouring `[ui.status_line.pricing]` with TUI/JSON equality — Phase 1 (`e834f647`)
 - ✓ `deepseek-flash` is the catalog default, with the 63/63 at-ceiling caveat and both revert spellings
   documented — Phase 1 (`6d3cfcb9`)
 - ✓ Evidence convention — asciinema-v2 cast + 8-key `report.json` + notes under `docs/evidence/`, paths
   normalized, leak-scanned; four Phase-1 items committed — Phase 1 (`1308903a`, `ad4d5e8a`)
+- ✓ Daily loop verified with a throwaway key — live smoke, measured egress (provider + `web_fetch` host +
+  AF_UNIX only), key-leak scans, permission prompt/denial, plan mode, resume — Phase 2; evidence sealed
+- ✓ Release pipeline green — tarballs for Linux x86_64/aarch64 and both macOS arches, installer and
+  container image proven from the real prereleases; no `:latest`, no `v0.1.0` release/tag — Phases 3/4
+- ✓ Windows packaging — `build-windows` zip published on `v0.1.0-proof2` and checksum-verified; sandbox
+  refuses every profile but `off`; WIN-01/02/04 closed — Phase 5 (WIN-03/05/06 deferred)
+- ✓ Docs describe the tree — DECISIONS/TESTING/KNOWN-ISSUES reconciled, user guide swept, and the
+  code-review findings fixed and dispositioned — Phase 6
+- ✓ Author acceptance — a 20–30 minute TUI session signed in `docs/acceptance-2026-11-26.md` before any
+  freeze ref existed — Phase 6
+- ✓ Freeze — branch `deepseek-build`, the non-triggering marker `deepseek-build-freeze-2026-11-27` and
+  `open-build` at the frozen commit `75246e38`; `deepseek`/`deepseek-v0.1-snapshot` untouched at
+  `4b305bd0`; no workflow run, `v0.1.0` unpublished — Phase 6
 
 ### Active
 
-Building toward the Phase 1 freeze. Each is a hypothesis until shipped and verified:
+Remaining after the freeze:
 
-- [ ] Session resume, plan mode, permission prompts, and cost/cache display are verified against
-  real sessions, fixed where broken, and polished where the verification exposes UX gaps
-- [ ] The product is proven on a real model-driven session with a throwaway key: live smoke passes,
-  runtime egress shows only the provider plus the `web_fetch` host plus AF_UNIX sockets, and the
-  key-leak scan is green — each with a committed artifact
-- [ ] The release workflow is green including both macOS arches, and produces tarballs that
-  pass the installer checksum test
-- [ ] Installer and container image are proven from a throwaway pre-release tag, including
-  pulling the published image and running a real headless tool turn in it
-- [ ] Manifests are at `0.1.0` and `release.yml` is verified against the `v0.1.0` tag shape, with
-  no `deepseek-*` trigger added
-- [ ] Every loop item carries committed evidence: an automated test where feasible plus a
-  scripted pty/headless session transcript
-- [ ] `DECISIONS.md`, `TESTING.md`, and `KNOWN-ISSUES.md` are brought in line with the tree
-- [ ] The author has used the TUI for 20–30 minutes on a clone of a real repo and signed off; the
-  freeze waits for that sign-off
-- [ ] A `deepseek` branch exists at the freeze commit, carrying a **non-triggering** freeze marker
-  tag; the pre-existing `deepseek-v0.1-snapshot` tag at `4b305bd0` is recorded as superseded rather
-  than moved
+- [ ] The author publishes `v0.1.0` (the tag/release is the author's action; the tree and pipeline are proven)
+- [ ] A Windows tester runs WIN-03 (ConPTY TUI), WIN-05 (installer executed) and WIN-06 (acceptance record)
+- [ ] REL-05's in-image sandbox clause — either proven with a bwrap-equipped image or accepted as the
+  recorded partial (the image ships no `bwrap`)
 
 ### Out of Scope
 
-- **Phase 2 "open-build"** — provider registry, bring-your-own-provider and key, native Anthropic
-  and Responses backends, key-to-host binding, product rename. Explicitly deferred; this plan
-  covers Phase 1 only. Phase 2 branches from the freeze tag.
+- **`open-build`** — provider registry, bring-your-own-provider and key, native Anthropic and
+  Responses backends, key-to-host binding, product rename. Explicitly deferred to the branch of
+  that name, cut from `main` at the freeze commit.
 - **Automatic model routing of any kind** — `route_turn`/`ModelRoutingPolicy`, the `[models] routing`
   key, session pins, the `Route` status-line item, `/route`, and per-model cost accounting. Cut from
   this milestone by decision: routing is the first item after the freeze and is designed in the
@@ -157,24 +156,24 @@ Building toward the Phase 1 freeze. Each is a hypothesis until shipped and verif
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Phase 1 commits land on `main`; freeze cuts branch `deepseek` + tag `deepseek-v0.1-snapshot` from its tip | One linear history to prove; no divergence between what is tested and what is frozen | — Pending |
+| Phase 1 commits land on `main`; freeze cuts branch `deepseek` + tag `deepseek-v0.1-snapshot` from its tip | One linear history to prove; no divergence between what is tested and what is frozen | Superseded — the author chose branch `deepseek-build` + the new non-triggering marker `deepseek-build-freeze-2026-11-27`; `deepseek-v0.1-snapshot` was left untouched and recorded superseded |
 | Routing override = status line shows the routed model per turn; `/model` or `/effort` pins the session and routing never overrides a pin | Cost control must be visible and reversible; a silent router would undermine trust | — Pending |
-| `route_turn` is wired from the session sampler path rather than deleted | Measured Flash-vs-Pro savings in `docs/TUNING.md` are only realizable if the turn loop calls it | — Pending |
+| `route_turn` is wired from the session sampler path rather than deleted | Measured Flash-vs-Pro savings in `docs/TUNING.md` are only realizable if the turn loop calls it | Superseded — routing was cut from this milestone and belongs to open-build |
 | Sandbox stays on by default; runtime-socket denies are materialized only where the parent is traversable | Keeps the stronger default and the fail-closed invariant while removing a host-dependent startup failure | ✓ Phase 1 — `0bf46c84`, `deny_paths_e2e` 14/0/1 unmodified |
 | "Clean" full workspace run means zero failures on the author's host | A documented-but-red suite cannot support a trustworthy freeze | ✓ Phase 1 — counted gate green (31,913/0/386 + 6,201/0/4); any determinism claim now needs an artifact-backed repetition (35 runs), not a lucky sample |
-| macOS ships both arches in v0.1.0 | The timeout is a pipeline defect to fix, not a platform to abandon | — Pending |
-| Manifests bump to `0.1.0` and `release.yml` learns the DeepSeek tag shape in Phase 1 | The author's publish becomes a rerun, not a code change | — Pending |
-| Evidence per loop item = automated test where feasible + committed scripted session transcript | A freeze is only defensible if each claim has an artifact | — Pending |
-| Phase 2 (open-build) branches from the freeze tag and is not planned in this roadmap | Keeps Phase 1 shippable; provider abstraction is a different product decision | — Pending |
+| macOS ships both arches in v0.1.0 | The timeout is a pipeline defect to fix, not a platform to abandon | ✓ Phases 3/4 — both macOS tarballs built inside the budget and are on the `v0.1.0-proof1`/`proof2` prereleases |
+| Manifests bump to `0.1.0` and `release.yml` learns the DeepSeek tag shape in Phase 1 | The author's publish becomes a rerun, not a code change | ✓ Phase 3 — workspace version `0.1.0`, both version paths asserted, tag shape proven |
+| Evidence per loop item = automated test where feasible + committed scripted session transcript | A freeze is only defensible if each claim has an artifact | ✓ Phases 1/2/4 — `docs/evidence/` items sealed and re-validated |
+| Phase 2 (open-build) branches from the freeze tag and is not planned in this roadmap | Keeps Phase 1 shippable; provider abstraction is a different product decision | Superseded — `open-build` is a branch cut from `main` at the freeze commit, not a later phase in this milestone |
 | Publish tag is `v0.1.0`; no `deepseek-*` trigger support is added | Today's `v*` trigger already handles it, so the release workflow needs no tag-shape surgery and a snapshot can never be classified stable | — Pending |
-| The pre-existing `deepseek-v0.1-snapshot` tag at `4b305bd0` is superseded in docs, not moved or deleted | Moving a published ref is destructive and rewrites history other clones may hold; the marker's job can be done by a new non-triggering name | — Pending |
+| The pre-existing `deepseek-v0.1-snapshot` tag at `4b305bd0` is superseded in docs, not moved or deleted | Moving a published ref is destructive and rewrites history other clones may hold; the marker's job can be done by a new non-triggering name | ✓ Phase 6 — recorded superseded; both refs still at `4b305bd0` |
 | Routing is cut from this milestone entirely | Routing generalizes across providers, so designing it now would mean designing it twice; it is the first item after the freeze, inside open-build | — Pending |
 | `deepseek-flash` becomes the default model | 4.6× cheaper and 25% faster at equal measured pass rate; the author accepted that the 21-task set is at ceiling and therefore cannot prove sufficiency, so the caveat and the revert path are documented | ✓ Phase 1 — `6d3cfcb9`; resolver + docs verified |
 | Evidence is an asciinema cast plus `report.json` under `docs/evidence/`, paths normalized | The pty harness already produces both; a cast alone has no machine-checkable assertions | ✓ Phase 1 — four items (ipv6, test-gate, cost-estimate, determinism); convention documented and re-runnable |
 | Determinism claims require an artifact-backed repetition, never a single green sample | The Phase-1 verifier falsified a reported 5-run "no rotation" with 2 failures in 35 runs; a flake claim is only honest with a committed projection log and a real repetition | ✓ Phase 1 — bounded 5 s/20 ms death poll + 35/35 repetition item `ad4d5e8a` |
 | No `ci.yml` in this milestone | The gate is a green run on the author's host, which needs no CI; a test workflow is new scope | — Pending |
-| The container keeps the sandbox on, with documented run flags | The image is the artifact most likely to be tried first; shipping it sandbox-off would weaken the default where it is hardest to verify | — Pending |
-| A human acceptance session gates the freeze | Automated checks cannot tell whether the TUI is pleasant or whether a real repo round-trips cleanly; the author's 20–30 minute session on a repo clone is the only evidence for that | — Pending |
+| The container keeps the sandbox on, with documented run flags | The image is the artifact most likely to be tried first; shipping it sandbox-off would weaken the default where it is hardest to verify | ✓ Phase 4 — image proven with the sandbox flags; the image ships no bwrap (REL-05 partial, recorded) |
+| A human acceptance session gates the freeze | Automated checks cannot tell whether the TUI is pleasant or whether a real repo round-trips cleanly; the author's 20–30 minute session on a repo clone is the only evidence for that | ✓ Phase 6 — signed in `docs/acceptance-2026-11-26.md` before any freeze ref existed |
 | The ~435 internal `GROK_*` names are explicitly out of scope | Recorded as a decision so no phase treats them as leftover work; the rename belongs to open-build | — Pending |
 
 ## Evolution
@@ -195,4 +194,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-23 after Phase 1*
+*Last updated: 2026-12-11 after Phase 6 (the freeze)*

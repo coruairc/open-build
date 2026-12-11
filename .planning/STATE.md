@@ -21,10 +21,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-23)
+See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** One DeepSeek key in, a trustworthy daily coding agent out: the right model on every turn, zero traffic to any host you did not configure, and a release you can install with confidence.
-**Current focus:** Phase 06 — Documentation Truth & Freeze
+**Current focus:** Milestone v0.1.0 close — the freeze is cut and verified; publishing `v0.1.0` is the author's action.
 
 ## Current Position
 
@@ -42,7 +42,7 @@ Progress: [████████░░] 75% — 6 of 8 roadmap phases complet
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 34 of 34 ROADMAP plan lines (05-05 waits on a Windows host). GSD's phase-directory scan counts 29 of 29 PLAN files — Phase 5's early PLAN files and 5.2's phase directory are absent, though their completion records exist.
+- Total plans completed: 33 of 34 ROADMAP plan lines (05-05 waits on a Windows host). GSD's phase-directory scan counts 29 of 29 PLAN files — Phase 5's early PLAN files and 5.2's phase directory are absent, though their completion records exist.
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -57,7 +57,7 @@ Progress: [████████░░] 75% — 6 of 8 roadmap phases complet
 | 05 | 4 | 5 | - |
 | 05.1 | 2 | 2 | - |
 | 05.2 | 1 | 1 | - |
-| 06 | 6 | - | - |
+| 06 | 5 | 5 | - |
 
 **Recent Trend:**
 - Last 5 plans: —
@@ -168,39 +168,20 @@ None yet.
 
 ### Blockers/Concerns
 
-- **Phase 2 host block — cleared on resume (2026-11-25):** the 2026-11-23 block was the remote
-  Alpine box (no toolchain, 31 GB free, no key). This resume is on the author's build host:
-  `rustc 1.94.0`, `scripts/disk-guard.sh` exit 0 (961 GB free). 02-01 has since executed.
-  The inherited key was rejected; the login-shell key probed `models_ok` and is the one to
-  rotate after Phase 2. The value was not read.
-- **Acceptance gate (human, blocking):** ACC-01 needs a 20–30 minute TUI session on a real repo clone by the author. FREEZE-01/02/03 must not run until the signed note is committed — this is the milestone's only human-blocking dependency.
-- **Snapshot tag is public:** `deepseek-v0.1-snapshot` already exists on origin at `4b305bd0`. It must be recorded as superseded in docs and left untouched; moving or deleting it is destructive.
-- **Throwaway key for Phase 2 — RESOLVED (2026-11-23):** the author chose to use the existing env
-  `DEEPSEEK_API_KEY` and rotate it after the run (see Decisions). PROOF-01/02/03 are unblocked.
-  The author confirmed the rotation/revocation on 2026-11-25; 02-03 records it as a dated
-  attestation (no API can verify a revocation).
-- **Research base drift:** STACK/ARCHITECTURE read `main` @ `221a1a59`, PITFALLS @ `9e6780d9`. Re-verify `release.yml` edges and manifest versions before Phase 3.
-- **REL-04 / REL-05 — reconciled with Phase 4's close (2026-11-27):** REL-04 **closed** after the
-  image was pulled by digest and run (ROADMAP Phase 4, `7e6ec594`). REL-05 stays **partial**: the
-  in-image headless turn is proven, but the image ships no `bwrap`, so its sandbox clause cannot be
-  met. The earlier no-daemon block (04-04) is historical, not current. Do not claim REL-05 as `ok`.
-  `:latest` remains absent and no `v0.1.0` release/tag exists.
-- **README baseline drift — RESOLVED (2026-11-26, 04-02):** `README.md` never contained "not codesigned and not notarized" at this HEAD (03-03 had already written the ad-hoc-signed truth), and its "No release has been published yet" banner was falsified by rc1–rc5 and proof1. 04-02 rewrote the banner, the Status row, the install commands, the unpinned paragraph and the macOS note; `scripts/check-readme-distribution.py --stage install` is 12/12 and rejects the stale claims. 04-03/04-04 must keep it green.
-- **macOS time budget — mitigation landed, proof pending (2026-11-25, 03-03):** `build-macos` now carries 240 minutes (Linux 90) and `release-dist` no longer emits DWARF; no profile override was added. REL-02 still needs the Phase 4 tag run: read both macOS job durations there, and if 240 is still not enough apply `CARGO_PROFILE_RELEASE_DIST_LTO=off` / `CARGO_PROFILE_RELEASE_DIST_CODEGEN_UNITS=16` to `build-macos` only.
-- **Dry-run side effects:** a dry run is a real push. 03-01 removed both known silent paths (the image no longer waits for macOS; the tag list is guarded and the version job rejects non-semver tags). 03-04 closed the tag-shape half locally (`v0.1.0-proof1` is pre-verified as a prerelease with no `:latest`, and the installer URL shape is exercised), so the Phase 4 tag run is the first remaining real-world risk. The dispatch verification must still create no release and move no `:latest`, and no throwaway tag may be created until Phase 4.
-- **`--locked` lock prerequisite — RESOLVED (2026-11-25, 03-02):** both build jobs pass `--locked`; 03-02 regenerated `Cargo.lock` for the `0.1.0` workspace version (exactly four package versions) and `cargo check --workspace --locked` is green, so the Phase 4 tag run will not fail on a stale lock. REL-02 (both macOS legs inside the budget) remains open until that tag run.
-- **No `ci.yml`:** the gate is a green run on the author's host, wrapped in the shared build lock with `scripts/disk-guard.sh` first.
-- **Egress gate is red at base (Phase 5 owner):** `scripts/check-egress.sh --strict` exits 1 on three
-  committed test fixtures — `crates/codegen/xai-grok-shell-base/src/util/mod.rs:422-423`
-  (`api.x.ai`, `grok.com`) and `crates/codegen/xai-grok-shell/src/agent/config_tests.rs:2768`
-  (`gs://bucket`). **FIXED 2026-11-27:** the gate supports a line-scoped, reasoned
-  `egress-allow:` marker (verified non-vacuous) and the three test-only lines use it;
-  `scripts/check-egress.sh --strict` now exits 0.
-- ~~**Credential test prints an exported key (hygiene)**~~ **FIXED 2026-11-27:** the assertion now
-  compares without printing either side, and the affected tests unset `DEEPSEEK_API_KEY` /
-  `DEEPSEEK_BUILD_API_KEY` (as does the sampling-error helper). The shell lib suite now passes with an
-  ambient key exported (`6205 passed, 0 failed`) and the captured log contains zero occurrences of the
-  key. The Phase-2 key remains rotated per the 02-03 attestation.
+- **Nothing blocks phase progression.** Every phase that can run on this host is complete; Phase 6 verified 7/7.
+- **Deferred to a Windows tester:** WIN-03 (ConPTY TUI), WIN-05 (installer executed) and WIN-06
+  (acceptance record). The zip is published on `v0.1.0-proof2`; Phase 5 is under Deferred Verification below.
+- **REL-05 stays partial:** the image runs a real headless turn but ships no `bwrap`, so its sandbox
+  clause cannot be met. Do not claim REL-05 as `ok`.
+- **Publishing `v0.1.0` is the author's action.** `:latest` and a `v0.1.0` release/tag remain absent.
+- **Repository identity:** GitHub's canonical name for origin is now `coruairc/open-build`; the old
+  `coruairc/deepseek-build` URL redirects to it.
+- **No `ci.yml`:** the gate is a green run on the author's host, wrapped in the shared build lock
+  with `scripts/disk-guard.sh` first.
+- **Recorded residuals:** the Phase-4 evidence validator is 9/10 (post-seal index hash drift; sealed
+  evidence not rewritten); the gate is shell-sensitive (`SHELL=/bin/bash` required — two tests fail
+  under zsh); a failing sandbox test can dump a child environment into a local gate log (scrub
+  follow-up in `KNOWN-ISSUES.md`).
 
 ## Deferred Verification
 
@@ -226,6 +207,6 @@ tester has run `install.ps1`, the in-image ConPTY check and recorded the result.
 
 ## Session Continuity
 
-Last session: 2026-12-11T18:31:54.126Z
-Stopped at: Phase 06 complete, ready to verify Phase 5
+Last session: 2026-12-11
+Stopped at: Phase 06 complete and verified (7/7). The DeepSeek entity is frozen at `75246e38`; the freeze was re-cut three times to remove false or stale documentation, with the reviews and dispositions recorded. Remaining: the author publishes `v0.1.0`; a Windows tester runs WIN-03/05/06; REL-05's sandbox clause stays partial.
 Resume file: None
