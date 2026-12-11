@@ -178,6 +178,12 @@ pub fn conversation_item_to_chat_message(item: ConversationItem) -> ChatRequestM
             "conversation_to_chat_messages folds Reasoning siblings; \
                  conversation_item_to_chat_message is never called with one"
         ),
+        // An unknown Responses output item has no Chat Completions equivalent and is
+        // dropped by `conversation_to_chat_messages` before dispatch.
+        ConversationItem::OpaqueOutputItem { .. } => unreachable!(
+            "conversation_to_chat_messages drops OpaqueOutputItem siblings; \
+                 conversation_item_to_chat_message is never called with one"
+        ),
     }
 }
 
@@ -207,6 +213,9 @@ pub fn conversation_to_chat_messages(items: Vec<ConversationItem>) -> Vec<ChatRe
                 // Keep `pending_reasoning` so it still folds onto the following assistant, as the Responses path does
                 out.push(conversation_item_to_chat_message(item));
             }
+            // A Responses-only opaque item is dropped on the Chat wire. Filter it out
+            // entirely: it carries no content for this backend and must not break a run.
+            ConversationItem::OpaqueOutputItem { .. } => {}
             other => {
                 pending_reasoning.clear();
                 out.push(conversation_item_to_chat_message(other));

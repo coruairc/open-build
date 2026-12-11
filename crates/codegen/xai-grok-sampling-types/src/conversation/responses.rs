@@ -168,6 +168,16 @@ pub(super) fn build_responses_input(req: &ConversationRequest) -> rs::InputParam
     rs::InputParam::Items(items)
 }
 
+/// Build the ordered raw-JSON `input` array for a serialized Responses request body.
+/// Known items serialize through [`conversation_item_to_input_items`]; an opaque item produced
+/// by the Responses backend is inserted verbatim at its original position, and an opaque item
+/// from any other backend is skipped so a retained payload never crosses providers.
+pub fn build_responses_input_json(req: &ConversationRequest) -> Vec<serde_json::Value> {
+    // RED stub: replay is implemented in the GREEN phase.
+    let _ = req;
+    Vec::new()
+}
+
 /// Inject the `type: "reasoning_text"` discriminator the API requires.
 /// `async-openai`'s `ReasoningTextContent` has no `type` field, so it serializes to `{"text": ...}` and the API answers 400.
 /// Delete this once upstream grows the field.
@@ -281,6 +291,9 @@ fn conversation_item_to_input_items(item: &ConversationItem) -> Vec<rs::InputIte
                 }
             }]
         }
+        // Raw replay happens in `build_responses_input_json`, which can inject the
+        // untyped value; the typed converter has no wire representation for it.
+        ConversationItem::OpaqueOutputItem { .. } => Vec::new(),
     }
 }
 
@@ -358,4 +371,111 @@ pub fn extra_tool_entries(hosted_tools: &[HostedTool]) -> Vec<serde_json::Value>
         }
     }
     entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn opaque(backend: ApiBackend, item: serde_json::Value) -> ConversationItem {
+        ConversationItem::OpaqueOutputItem { backend, item }
+    }
+
+    #[test]
+    fn opaque_output_item_serde_tag_round_trips() {
+        let raw = serde_json::json!({
+            "type": "future_output_item",
+            "id": "foi_123",
+            "payload": { "nested": [1, 2, 3] }
+        });
+        let item = opaque(ApiBackend::Responses, raw.clone());
+
+        let value = serde_json::to_value(&item).expect("opaque item serializes");
+        assert_eq!(
+            value.get("type").and_then(serde_json::Value::as_str),
+            Some("opaque_output_item"),
+            "the persisted tag is the enum's snake_case variant name: {value}"
+        );
+
+        let back: ConversationItem =
+            serde_json::from_value(value).expect("opaque item deserializes");
+        let ConversationItem::OpaqueOutputItem {
+            backend,
+            item: round_tripped,
+        } = back
+        else {
+            panic!("expected OpaqueOutputItem, got {back:?}");
+        };
+        assert_eq!(backend, ApiBackend::Responses);
+        assert_eq!(
+            serde_json::to_string(&round_tripped).expect("serialize round-tripped item"),
+            serde_json::to_string(&raw).expect("serialize original item"),
+            "the raw item must survive serde byte-for-byte"
+        );
+    }
+
+    #[test]
+    fn opaque_replays_only_on_responses() {
+        let raw = serde_json::json!({"type": "future_output_item", "id": "foi_123"});
+        let req = ConversationRequest {
+            items: vec![
+                ConversationItem::user("before"),
+                opaque(ApiBackend::Responses, raw.clone()),
+                opaque(
+                    ApiBackend::Messages,
+                    serde_json::json!({"type": "future_block"}),
+                ),
+                ConversationItem::user("after"),
+            ],
+            ..Default::default()
+        };
+
+        let input = build_responses_input_json(&req);
+        assert_eq!(
+            input.len(),
+            3,
+            "two typed user messages plus the Responses-tagged opaque item, got: {input:?}"
+        );
+        assert_eq!(
+            input[1], raw,
+            "the Responses-tagged opaque item replays verbatim at its original position"
+        );
+        assert_eq!(
+            input[0].get("role").and_then(serde_json::Value::as_str),
+            Some("user")
+        );
+        assert_eq!(
+            input[2].get("content").and_then(serde_json::Value::as_str),
+            Some("after")
+        );
+    }
+
+    #[test]
+    fn messages_and_chat_converters_drop_opaque_items() {
+        let req = ConversationRequest {
+            items: vec![
+                ConversationItem::user("hi"),
+                opaque(
+                    ApiBackend::Responses,
+                    serde_json::json!({"type": "future_output_item"}),
+                ),
+            ],
+            model: Some("test-model".to_string()),
+            ..Default::default()
+        };
+
+        let messages = build_messages_request(&req);
+        assert_eq!(
+            messages.messages.len(),
+            1,
+            "the opaque item must not become a Messages message"
+        );
+
+        let chat = conversation_to_chat_messages(req.items.clone());
+        assert_eq!(
+            chat.len(),
+            1,
+            "the opaque item must not become a Chat message"
+        );
+    }
 }

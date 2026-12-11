@@ -254,6 +254,8 @@ pub fn build_messages_request(req: &ConversationRequest) -> crate::messages::Mes
                     cache_control: None,
                 });
             }
+            // A Responses-only opaque item has no Messages equivalent; drop it.
+            ConversationItem::OpaqueOutputItem { .. } => {}
             // `tco_*` blobs carry only `signature`; real reasoning sets `thinking`
             ConversationItem::Reasoning(r) => {
                 flush_tool_results(&mut pending_tool_results, &mut messages);

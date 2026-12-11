@@ -14,7 +14,8 @@ pub use chat_completions::{
 };
 pub use messages::build_messages_request;
 pub use responses::{
-    extra_tool_entries, patch_reasoning_text_types, response_to_conversation_items,
+    build_responses_input_json, extra_tool_entries, patch_reasoning_text_types,
+    response_to_conversation_items,
 };
 
 use std::sync::Arc;
@@ -60,9 +61,9 @@ use serde::{Deserialize, Serialize};
 use crate::rs;
 use crate::tool_overrides::{ToolOverrides, WebSearchOptions, XSearchOptions, drop_empty};
 use crate::types::{
-    ChatCompletionRequest, ChatContentBlock, ChatRequestMessage, ChatResponseMessage, FinishReason,
-    ImageUrl, MessageContent, ReasoningEffort, Role, ThinkingConfig, ToolCallRequest, ToolChoice,
-    ToolDefinition, TraceContext, Usage,
+    ApiBackend, ChatCompletionRequest, ChatContentBlock, ChatRequestMessage, ChatResponseMessage,
+    FinishReason, ImageUrl, MessageContent, ReasoningEffort, Role, ThinkingConfig, ToolCallRequest,
+    ToolChoice, ToolDefinition, TraceContext, Usage,
 };
 
 // ============================================================================
@@ -88,6 +89,13 @@ pub enum ConversationItem {
     /// A reasoning item from the Responses API, stored as a sibling of the assistant message so that: N parallel `tco_*` reasoning items (one per backend tool call) round-trip losslessly without last-write-wins clobbering; The interleaved order of `[reasoning, tool_call, reasoning, ..., message]` produced by the model stays byte-stable across turns. That stability is what lets the server-side prefix KV-cache hit.
     /// Wraps `rs::ReasoningItem` directly so no field is dropped on the way through.
     Reasoning(rs::ReasoningItem),
+    /// Unknown output item from a backend response, retained verbatim so it can be replayed.
+    /// Tagged with the producing backend: the Responses request path replays it in wire order,
+    /// while the Messages and Chat converters drop it so a payload never crosses providers.
+    OpaqueOutputItem {
+        backend: ApiBackend,
+        item: serde_json::Value,
+    },
 }
 
 /// System message content
@@ -721,7 +729,8 @@ fn strip_images_where(
             ConversationItem::System(_)
             | ConversationItem::Assistant(_)
             | ConversationItem::BackendToolCall(_)
-            | ConversationItem::Reasoning(_) => {}
+            | ConversationItem::Reasoning(_)
+            | ConversationItem::OpaqueOutputItem { .. } => {}
         }
     }
     stripped
@@ -1347,6 +1356,8 @@ impl ConversationItem {
             Self::BackendToolCall(_) => Role::Assistant,
             // Reasoning is part of the assistant's turn
             Self::Reasoning(_) => Role::Assistant,
+            // An unknown output item is downstream of the assistant's turn
+            Self::OpaqueOutputItem { .. } => Role::Assistant,
         }
     }
 
@@ -1358,7 +1369,8 @@ impl ConversationItem {
             Self::Assistant(_)
             | Self::ToolResult(_)
             | Self::Reasoning(_)
-            | Self::BackendToolCall(_) => None,
+            | Self::BackendToolCall(_)
+            | Self::OpaqueOutputItem { .. } => None,
         }
     }
 
@@ -1398,6 +1410,8 @@ impl ConversationItem {
             Self::ToolResult(t) => t.content.as_ref().to_owned(),
             Self::BackendToolCall(b) => b.text_summary(),
             Self::Reasoning(r) => reasoning_item_text(r),
+            // The raw payload is opaque data, not user-visible text.
+            Self::OpaqueOutputItem { .. } => String::new(),
         }
     }
 }
@@ -1951,6 +1965,8 @@ pub fn transform_conversation_cwd(
             }
             // Backend tool calls don't contain workspace paths, so there is nothing to rewrite
             ConversationItem::BackendToolCall(_) => {}
+            // Opaque payloads are replayed verbatim; rewriting inside them would corrupt the wire data
+            ConversationItem::OpaqueOutputItem { .. } => {}
             // Reasoning items rarely reference CWD paths, but they can; patch both summary parts and content blocks defensively
             ConversationItem::Reasoning(r) => {
                 for sp in r.summary.iter_mut() {
