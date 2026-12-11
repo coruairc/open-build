@@ -5,16 +5,16 @@ milestone_name: Open Build
 current_phase: 7
 current_phase_name: Backend Restoration (Messages + Responses)
 status: executing
-stopped_at: Completed 07-03-PLAN.md
-last_updated: "2026-12-11T21:53:25.997Z"
+stopped_at: Completed 07-04-PLAN.md
+last_updated: "2026-12-11T22:08:28.318Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 7 execution started
-state_head: 69dd0908f25f486259b0472bdd0d0ff0c357896d
+state_head: 519d70628deddd0d76a6942d7472df4ee8e0986e
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 10
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 7 (Backend Restoration (Messages + Responses)) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 7 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 7 P01 | 9 min | 3 tasks | 12 files |
 | Phase 7 P2 | 8 min | 3 tasks | 12 files |
 | Phase 07 P03 | 14 min | 3 tasks | 19 files |
+| Phase 07 P04 | 13 min | 3 tasks | 33 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,11 @@ Full log in PROJECT.md Key Decisions. Locked for v0.2.0:
 - [Phase 07]: Tolerant terminal decode splits unknown Responses output items into raw notices before the terminal event and preserves usage, status, incomplete details, and error
 - [Phase 07]: Opaque output items replay only on the Responses wire and are inserted ahead of the trailing assistant to preserve output_index order
 - [Phase 07]: CreateResponseWrapper.ordered_input rebuilds both serialized Responses bodies from build_responses_input_json; the strict decoder was removed
+- [Phase 07]: Argument validation fails the turn before a Completed response can carry the call; streaming ToolCallDelta frames still flow because the finished payload is unknowable until the done/stop frame
+- [Phase 07]: Responses argument validation runs at function_call_arguments.done, output_item.done, and the terminal output array so no provider frame ordering can skip it
+- [Phase 07]: Refusal-class stops are deterministic content-less turns in the actor, so a Messages refusal never triggers an empty-response retry storm
+- [Phase 07]: The effective anthropic-version is read from default_headers (compiled default or case-insensitive extra_headers override); unparseable values keep the default behavior
+- [Phase 07]: Responses max_prompt_tokens maps to ContextWindowExceeded and max_time_limit to Incomplete; max_output_tokens stays Length with raw max_tokens
 
 ### Pending Todos
 
@@ -107,8 +113,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T21:53:25.966Z
-Stopped at: Completed 07-03-PLAN.md
+Last session: 2026-12-11T22:08:28.282Z
+Stopped at: Completed 07-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

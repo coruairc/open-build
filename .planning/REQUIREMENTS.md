@@ -56,7 +56,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase. P0 = mu
   - Verify: Adversarial event corpus + unknown-event fixture
 - [ ] **BACKEND-05** (P0): `StopReason` is extended (Stop, Length, ToolCalls, ContentFilter, StopSequence, Pause, Refusal, ContextWindowExceeded, Incomplete, ProviderUnavailable, Interrupted, ProtocolError) with the raw provider reason retained; truncation/filter/incomplete beats tool intent; an incomplete tool call is never executed.
   - Verify: Table-driven stop values incl. incomplete-with-tool-call
-- [ ] **BACKEND-06** (P0): Each backend passes a raw-SSE and request-byte conformance suite: create, stream, parallel tool calls, thinking, usage, 429/5xx, and a 3+ turn tool loop; assertions cover path, auth header, required fields, system placement, and tool schema shape.
+- [x] **BACKEND-06** (P0): Each backend passes a raw-SSE and request-byte conformance suite: create, stream, parallel tool calls, thinking, usage, 429/5xx, and a 3+ turn tool loop; assertions cover path, auth header, required fields, system placement, and tool schema shape.
   - Verify: `wiremock` suite; byte-boundary split property test
 - [ ] **BACKEND-07** (P1): Compaction, title, recap, turn-summary, and prompt-suggestion side calls dispatch per backend and complete a session on a non-Chat model.
   - Verify: Forced compaction/summary test on Messages and Responses
@@ -77,7 +77,7 @@ Requirements for this milestone. Each maps to exactly one roadmap phase. P0 = mu
   - Verify: Cross-backend sanitizer negative tests
 - [ ] **REASON-05** (P0): Switch policy: same provider+model+credential → byte-exact replay; different provider/model → drop reasoning with a visible note while keeping assistant text; a provider that requires preservation → refuse the switch with an actionable error; resume restores the pin, never another provider's reasoning; no fabricated signature/encrypted data.
   - Verify: Switch/resume matrix per backend
-- [ ] **REASON-06** (P1): One tool-call accumulator per backend keyed by the correct identity (Chat `index`, Messages block `index`, Responses `item_id`; `output_index` for ordering only); the done/stop event is authoritative for arguments; N started calls require N validated results with parseable JSON, else the turn fails.
+- [x] **REASON-06** (P1): One tool-call accumulator per backend keyed by the correct identity (Chat `index`, Messages block `index`, Responses `item_id`; `output_index` for ordering only); the done/stop event is authoritative for arguments; N started calls require N validated results with parseable JSON, else the turn fails.
   - Verify: Parallel-call raw fixtures; N calls → N results
 - [ ] **REASON-07** (P1): Golden-trajectory tests send the same internal transcript through all three backends and assert equivalent neutral responses; second-turn replay byte-matches what each provider requires; signature/encrypted-content lengths are unchanged.
   - Verify: Golden corpus per backend
@@ -227,9 +227,9 @@ Finalized by the v0.2.0 roadmap. Each requirement maps to exactly one roadmap ph
 | BACKEND-03 | Phase 7 | Pending |
 | BACKEND-04 | Phase 7 | Complete |
 | BACKEND-05 | Phase 7 | Pending |
-| BACKEND-06 | Phase 7 | Pending |
+| BACKEND-06 | Phase 7 | Complete |
 | BACKEND-07 | Phase 7 | Pending |
-| REASON-06 | Phase 7 | Pending |
+| REASON-06 | Phase 7 | Complete |
 | RENAME-01 | Phase 8 | Pending |
 | RENAME-02 | Phase 8 | Pending |
 | RENAME-03 | Phase 8 | Pending |
