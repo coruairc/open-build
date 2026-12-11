@@ -67,7 +67,21 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Parallel tool calls on each of the three backends produce exactly N validated results keyed by that protocol's own identity (Chat `index`, Messages block `index`, Responses `item_id`).
   5. Compaction, title, recap, turn-summary and prompt-suggestion side calls complete a session on a Messages or Responses model, and the existing Chat Completions suite is unchanged.
 **Pitfalls to embed**: A1 thinking-signature mapping preserved; A2 tool-call identity; A3 stop/truncation precedence; A4 SSE framing (no `[DONE]` assumption outside Chat Completions); A5 usage full-prompt invariant; A6 request conformance; D3 unknown backend values stay fatal; F1 raw-byte fixtures.
-**Plans**: TBD
+**Plans**: 5 plans (sequential waves 1-5)
+**Wave 1**
+- [ ] 07-01-PLAN.md — Restore Messages wire types, three-variant ApiBackend, converters, and extended StopReason
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 07-02-PLAN.md — Restore sampler client, Messages and Responses stream transforms, and three-backend dispatch
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 07-03-PLAN.md — Envelope-first tolerant decoding and opaque output-item retention
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 07-04-PLAN.md — Stop precedence, tool identity, request conformance, and raw-SSE conformance
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 07-05-PLAN.md — Shell side-call dispatch, restored Messages predicates, and session proof
 
 ### Phase 8: Rename Foundation + Internal GROK_* Codemod
 **Goal**: The user-visible product is `open-build` everywhere — binary, config home, project dir, env prefix, ACP namespace and docs — existing state stays readable, and the ~435 internal `GROK_*` names are retired in categorized, build-verified commits.
@@ -167,7 +181,7 @@ Phases execute in numeric order: 7 → 8 → 9 → 10 → 11 → 12 → 13 → 1
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Backend Restoration (Messages + Responses) | 0/TBD | Not started | - |
+| 7. Backend Restoration (Messages + Responses) | 0/5 | Planned | - |
 | 8. Rename Foundation + Internal GROK_* Codemod | 0/TBD | Not started | - |
 | 9. Provider Registry + Per-Provider Credentials + Key-to-Host Binding | 0/TBD | Not started | - |
 | 10. Provider-Neutral Model Layer + Reasoning Replay | 0/TBD | Not started | - |
