@@ -25,14 +25,15 @@ use xai_grok_sampling_types::error::{
 };
 use xai_grok_sampling_types::{
     ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse, ConversationRequest,
-    ConversationResponse, ResponseModelMetadata, Result, SamplingError, SentCredential,
+    ConversationResponse, MessagesRequestWrapper, ResponseModelMetadata, Result, SamplingError,
+    SentCredential, build_messages_request, messages,
 };
 
 use crate::config::{AuthScheme, OriginClientInfo, RequestCompression, SamplerConfig};
 use crate::events::SamplingErrorInfo;
 use crate::request_compression::{compress_body, should_compress};
 use crate::span_timing::{ERROR, STATUS_CODE, SUCCESS, StreamSpanTiming};
-use crate::stream_classify::chat_chunk_class;
+use crate::stream_classify::{chat_chunk_class, message_event_class};
 use xai_grok_auth::bearer_suffix;
 
 pub use xai_grok_sampling_types::ApiBackend;
@@ -42,6 +43,14 @@ const DEFAULT_CLIENT_IDENTIFIER: &str = xai_grok_brand::NAME;
 
 /// Product identifier baked into User-Agent strings.
 const AGENT_PRODUCT: &str = xai_grok_brand::NAME;
+
+/// Default `anthropic-version` sent on Messages requests. A configured `extra_headers`
+/// value wins because it is applied after this default.
+const DEFAULT_ANTHROPIC_VERSION: &str = "2023-06-01";
+
+/// Conservative fallback `max_tokens` for the Messages API when neither the request nor
+/// the client defaults supply one. The provider requires a positive value.
+const ANTHROPIC_DEFAULT_MAX_TOKENS: u32 = 8192;
 
 /// Per-request `x-deepseek-build-*` headers. Optional fields are skipped when empty/`None`.
 struct GrokRequestHeaders<'a> {
@@ -453,6 +462,15 @@ impl SamplingClient {
                     headers.insert(AUTHORIZATION, header_value);
                 }
             }
+        }
+
+        // The Messages API requires `anthropic-version`. Insert the compiled default
+        // before `extra_headers`, so an explicitly configured header wins.
+        if config.api_backend == ApiBackend::Messages {
+            headers.insert(
+                HeaderName::from_static("anthropic-version"),
+                HeaderValue::from_static(DEFAULT_ANTHROPIC_VERSION),
+            );
         }
 
         // Apply all extra headers verbatim
@@ -1171,6 +1189,338 @@ impl SamplingClient {
     }
 
     // =========================================================================
+    // Anthropic Messages API
+    // =========================================================================
+
+    fn apply_message_defaults(&self, request: &mut MessagesRequestWrapper) -> Result<()> {
+        if request.inner.model.is_empty() {
+            request.inner.model = self.defaults.model.clone();
+        }
+
+        if request.inner.max_tokens == 0 {
+            request.inner.max_tokens = self
+                .defaults
+                .max_completion_tokens
+                .unwrap_or(ANTHROPIC_DEFAULT_MAX_TOKENS);
+        }
+
+        if request.inner.temperature.is_none() {
+            request.inner.temperature = self.defaults.temperature;
+        }
+
+        if request.inner.top_p.is_none() {
+            request.inner.top_p = self.defaults.top_p;
+        }
+
+        // Enforce the provider's request invariants before send: a positive max_tokens
+        // and, when thinking is enabled, a budget strictly below it.
+        request
+            .inner
+            .validate()
+            .map_err(SamplingError::InvalidConfiguration)?;
+
+        Ok(())
+    }
+
+    /// Create a message using the Anthropic Messages API (non-streaming).
+    pub async fn create_message(
+        &self,
+        mut request: MessagesRequestWrapper,
+    ) -> Result<messages::MessagesResponse> {
+        self.apply_message_defaults(&mut request)?;
+
+        let x_grok_conv_id = request.x_grok_conv_id.as_deref().unwrap_or_default();
+        let x_grok_req_id = request.x_grok_req_id.as_deref().unwrap_or_default();
+        let model_id = request.inner.model.clone();
+
+        let request_region = crate::span_timing::Region::from_span(tracing::info_span!(
+            "sampling.nonstream_request",
+            model = %model_id,
+            status_code = tracing::field::Empty,
+            success = tracing::field::Empty,
+        ));
+
+        // Drop process-local trace data.
+        request.trace.take();
+
+        tracing::debug!("create_message: {:?}", &request.inner);
+        tracing::debug!("endpoint: {:?}", self.endpoint("messages"));
+
+        let grok_headers = GrokRequestHeaders {
+            conv_id: x_grok_conv_id,
+            req_id: x_grok_req_id,
+            model_id: &model_id,
+            session_id: request.x_grok_session_id.as_deref().unwrap_or_default(),
+            turn_idx: request.x_grok_turn_idx.as_deref(),
+            transient_retry: request.x_grok_transient_retry.as_deref(),
+            agent_id: request.x_grok_agent_id.as_deref().unwrap_or_default(),
+            deployment_id: request.x_grok_deployment_id.as_deref(),
+            user_id: request.x_grok_user_id.as_deref(),
+        };
+        self.prepare_bearer().await;
+        let SentRequest {
+            builder,
+            sent_bearer,
+        } = self.post(self.endpoint("messages"));
+        let built_request = self
+            .build_json_request(grok_headers.apply(builder), &request.inner)
+            .await?;
+        let response = self.send(built_request).await?;
+
+        let status = response.status();
+        request_region
+            .span()
+            .record("status_code", status.as_u16() as i64);
+        request_region.span().record("success", status.is_success());
+        let model_metadata = extract_model_metadata(response.headers());
+        let retry_after_secs = extract_retry_after(response.headers());
+        let should_retry = extract_should_retry(response.headers());
+        let bytes = response.bytes().await?;
+
+        if !status.is_success() {
+            if status == reqwest::StatusCode::UNAUTHORIZED {
+                self.record_401_attribution(
+                    crate::attribution::SamplingConsumer::Messages,
+                    sent_bearer.as_deref(),
+                );
+                let endpoint = self.endpoint("messages");
+                let server_message = user_facing_api_error_message(status, bytes.as_ref());
+                return Err(auth_rejected(
+                    format!("Unauthorized (401) from {endpoint}: {server_message}"),
+                    sent_bearer.as_deref(),
+                ));
+            }
+
+            let message = user_facing_api_error_message(status, bytes.as_ref());
+            tracing::warn!(
+                status = %status,
+                error_message = %message,
+                body_preview = %Self::body_preview(bytes.as_ref()),
+                model_id = %model_id,
+                "messages API error"
+            );
+            return Err(SamplingError::Api {
+                status,
+                message,
+                model_metadata,
+                retry_after_secs,
+                should_retry,
+                error_code: parse_error_code(bytes.as_ref()),
+            });
+        }
+
+        let response_obj =
+            serde_json::from_slice::<messages::MessagesResponse>(&bytes).map_err(|e| {
+                let raw_body = String::from_utf8_lossy(&bytes);
+                tracing::error!(
+                    error = %e,
+                    raw_body = %raw_body,
+                    "Failed to deserialize MessagesResponse"
+                );
+                SamplingError::Serialization(e)
+            })?;
+        Ok(response_obj)
+    }
+
+    /// Create a streaming message using the Anthropic Messages API.
+    pub async fn create_message_stream(
+        &self,
+        request: MessagesRequestWrapper,
+    ) -> Result<(
+        BoxStream<'static, Result<messages::MessageStreamEvent>>,
+        Option<ResponseModelMetadata>,
+    )> {
+        let region = crate::span_timing::stream_span!(
+            "http.create_message_stream",
+            endpoint = %self.endpoint("messages"),
+            model_id = request.inner.model.as_str(),
+        );
+        self.adopt_traceparent(region.span(), request.traceparent.as_deref());
+        if region.span().is_disabled() {
+            self.create_message_stream_inner(request, region).await
+        } else {
+            let span = region.span().clone();
+            self.create_message_stream_inner(request, region)
+                .instrument(span)
+                .await
+        }
+    }
+
+    async fn create_message_stream_inner(
+        &self,
+        mut request: MessagesRequestWrapper,
+        region: crate::span_timing::Region,
+    ) -> Result<(
+        BoxStream<'static, Result<messages::MessageStreamEvent>>,
+        Option<ResponseModelMetadata>,
+    )> {
+        let mut span_timing = StreamSpanTiming::start(region);
+        self.apply_message_defaults(&mut request)?;
+
+        request.inner.stream = Some(true);
+
+        let x_grok_conv_id = request.x_grok_conv_id.as_deref().unwrap_or_default();
+        let x_grok_req_id = request.x_grok_req_id.as_deref().unwrap_or_default();
+        let model_id = request.inner.model.clone();
+
+        // Drop process-local trace data.
+        request.trace.take();
+
+        tracing::debug!(
+            base_url = %self.base_url,
+            model_id = model_id.as_str(),
+            "Sending Messages API stream request"
+        );
+
+        let grok_headers = GrokRequestHeaders {
+            conv_id: x_grok_conv_id,
+            req_id: x_grok_req_id,
+            model_id: &model_id,
+            session_id: request.x_grok_session_id.as_deref().unwrap_or_default(),
+            turn_idx: request.x_grok_turn_idx.as_deref(),
+            transient_retry: request.x_grok_transient_retry.as_deref(),
+            agent_id: request.x_grok_agent_id.as_deref().unwrap_or_default(),
+            deployment_id: request.x_grok_deployment_id.as_deref(),
+            user_id: request.x_grok_user_id.as_deref(),
+        };
+        self.prepare_bearer().await;
+        let SentRequest {
+            builder,
+            sent_bearer,
+        } = self.post(self.endpoint("messages"));
+        let http_request = grok_headers
+            .apply(builder)
+            .header(ACCEPT, HeaderValue::from_static("text/event-stream"));
+        let built_request = self
+            .build_json_request(http_request, &request.inner)
+            .await?;
+
+        tracing::debug!(
+            url = %built_request.url(),
+            method = %built_request.method(),
+            "Sending messages API stream request"
+        );
+        Self::log_request_headers(&built_request, "messages");
+        let response = self
+            .execute_stream_request(built_request, &mut span_timing)
+            .await?;
+
+        let status = response.status();
+        span_timing
+            .span()
+            .record(STATUS_CODE, status.as_u16() as i64);
+        span_timing.span().record(SUCCESS, status.is_success());
+        if !status.is_success() {
+            if status == reqwest::StatusCode::UNAUTHORIZED {
+                span_timing.span().record(ERROR, "unauthorized (401)");
+                self.record_401_attribution(
+                    crate::attribution::SamplingConsumer::MessagesStream,
+                    sent_bearer.as_deref(),
+                );
+                let endpoint = self.endpoint("messages");
+                let body = response.bytes().await.unwrap_or_default();
+                let server_message = user_facing_api_error_message(status, body.as_ref());
+                return Err(auth_rejected(
+                    format!("Unauthorized (401) from {endpoint}: {server_message}"),
+                    sent_bearer.as_deref(),
+                ));
+            }
+            let model_metadata = extract_model_metadata(response.headers());
+            let retry_after_secs = extract_retry_after(response.headers());
+            let should_retry = extract_should_retry(response.headers());
+            let bytes = response.bytes().await?;
+            let message = user_facing_api_error_message(status, bytes.as_ref());
+            span_timing.span().record(ERROR, message.as_str());
+            tracing::error!(
+                status = %status,
+                error_message = %message,
+                body_preview = %Self::body_preview(bytes.as_ref()),
+                model_id = %model_id,
+                "messages API error"
+            );
+            return Err(SamplingError::Api {
+                status,
+                message,
+                model_metadata,
+                retry_after_secs,
+                should_retry,
+                error_code: parse_error_code(bytes.as_ref()),
+            });
+        }
+
+        let model_metadata = extract_model_metadata(response.headers());
+
+        // Strip UTF-8 BOM if present
+        const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+        let mut is_first = true;
+        let byte_stream = response.bytes_stream().map(move |result| {
+            result.map(|bytes| {
+                if is_first {
+                    is_first = false;
+                    if bytes.starts_with(UTF8_BOM) {
+                        return bytes.slice(UTF8_BOM.len()..);
+                    }
+                }
+                bytes
+            })
+        });
+
+        let event_stream = byte_stream.eventsource();
+
+        // Map SSE events into MessageStreamEvent.
+        // Uses `scan` so transport errors terminate the stream after the first error (same pattern as `chat_completion_stream`)
+        let events = event_stream
+            .scan(false, |had_transport_error, event_res| {
+                if *had_transport_error {
+                    return std::future::ready(None);
+                }
+                let item = match event_res {
+                    Ok(event) => {
+                        let data = &event.data;
+                        if data == "[DONE]" {
+                            return std::future::ready(None);
+                        }
+
+                        tracing::info!(
+                            target: crate::sampling_log::TARGET,
+                            event = "sse_chunk",
+                            backend = "messages",
+                            data = %data,
+                        );
+
+                        if let Some(stream_error) = try_parse_stream_error(data) {
+                            Some(Err(stream_error))
+                        } else {
+                            Some(
+                                serde_json::from_str::<messages::MessageStreamEvent>(data).map_err(
+                                    |e| {
+                                        tracing::error!(
+                                            error = %e,
+                                            raw_data = %data,
+                                            "Failed to deserialize MessageStreamEvent from stream"
+                                        );
+                                        SamplingError::Serialization(e)
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                    Err(e) => {
+                        *had_transport_error = true;
+                        Some(Err(SamplingError::EventStreamError(e.to_string())))
+                    }
+                };
+                std::future::ready(item)
+            })
+            .boxed();
+
+        Ok((
+            span_timing.hold_until_first_content(events, message_event_class),
+            model_metadata,
+        ))
+    }
+
+    // =========================================================================
     // Unified Conversation API
     // =========================================================================
 
@@ -1227,6 +1577,74 @@ impl SamplingClient {
         }
 
         self.chat_completion(chat_request).await
+    }
+
+    /// Send a conversation request using the Anthropic Messages API (streaming).
+    pub async fn conversation_stream_messages(
+        &self,
+        mut request: ConversationRequest,
+    ) -> Result<(
+        BoxStream<'static, Result<messages::MessageStreamEvent>>,
+        Option<ResponseModelMetadata>,
+    )> {
+        self.apply_conversation_defaults(&mut request)?;
+
+        let trace = request.trace.take();
+        let x_grok_conv_id = request.x_grok_conv_id.clone();
+        let x_grok_req_id = request.x_grok_req_id.clone();
+        let x_grok_session_id = request.x_grok_session_id.clone();
+        let x_grok_turn_idx = request.x_grok_turn_idx.clone();
+        let x_grok_transient_retry = request.x_grok_transient_retry.clone();
+        let x_grok_agent_id = request.x_grok_agent_id.clone();
+
+        let messages_request = build_messages_request(&request);
+
+        let mut wrapper = MessagesRequestWrapper::new(messages_request);
+        wrapper.x_grok_conv_id = x_grok_conv_id;
+        wrapper.x_grok_req_id = x_grok_req_id;
+        wrapper.x_grok_session_id = x_grok_session_id;
+        wrapper.x_grok_turn_idx = x_grok_turn_idx;
+        wrapper.x_grok_transient_retry = x_grok_transient_retry;
+        wrapper.x_grok_agent_id = x_grok_agent_id;
+        wrapper.traceparent = request.traceparent;
+
+        if let Some(trace) = trace {
+            wrapper.trace = Some(trace);
+        }
+
+        self.create_message_stream(wrapper).await
+    }
+
+    /// Send a conversation request using the Anthropic Messages API (non-streaming).
+    pub async fn conversation_messages(
+        &self,
+        mut request: ConversationRequest,
+    ) -> Result<messages::MessagesResponse> {
+        self.apply_conversation_defaults(&mut request)?;
+
+        let trace = request.trace.take();
+        let x_grok_conv_id = request.x_grok_conv_id.clone();
+        let x_grok_req_id = request.x_grok_req_id.clone();
+        let x_grok_session_id = request.x_grok_session_id.clone();
+        let x_grok_turn_idx = request.x_grok_turn_idx.clone();
+        let x_grok_transient_retry = request.x_grok_transient_retry.clone();
+        let x_grok_agent_id = request.x_grok_agent_id.clone();
+
+        let messages_request = build_messages_request(&request);
+
+        let mut wrapper = MessagesRequestWrapper::new(messages_request);
+        wrapper.x_grok_conv_id = x_grok_conv_id;
+        wrapper.x_grok_req_id = x_grok_req_id;
+        wrapper.x_grok_session_id = x_grok_session_id;
+        wrapper.x_grok_turn_idx = x_grok_turn_idx;
+        wrapper.x_grok_transient_retry = x_grok_transient_retry;
+        wrapper.x_grok_agent_id = x_grok_agent_id;
+
+        if let Some(trace) = trace {
+            wrapper.trace = Some(trace);
+        }
+
+        self.create_message(wrapper).await
     }
 
     /// Backend-aware streaming call that collects the full response.
