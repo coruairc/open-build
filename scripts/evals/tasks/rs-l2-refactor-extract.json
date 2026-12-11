@@ -1,0 +1,35 @@
+{
+  "id": "rs-l2-refactor-extract",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "refactor",
+  "summary": "Extract duplicated tag normalization into a helper",
+  "prompt": "labels normalizes the same tag with `trim().to_lowercase()` in three functions. Extract that expression into one private helper `normalize_tag(tag: &str) -> String` and use it in `header`, `footer`, and `badge`. Behavior must not change. Do not modify the tests.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"labels_refactor\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn header(tag: &str) -> String {\n    format!(\"[{}]\", tag.trim().to_lowercase())\n}\n\npub fn footer(tag: &str) -> String {\n    format!(\"({})\", tag.trim().to_lowercase())\n}\n\npub fn badge(tag: &str) -> String {\n    format!(\"<{}>\", tag.trim().to_lowercase())\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn shapes() {\n        assert_eq!(header(\" Alpha \"), \"[alpha]\");\n        assert_eq!(footer(\" Beta \"), \"(beta)\");\n        assert_eq!(badge(\" Gamma \"), \"<gamma>\");\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "fn normalize_tag(tag: &str) -> String {\n    tag.trim().to_lowercase()\n}\n\npub fn header(tag: &str) -> String {\n    format!(\"[{}]\", normalize_tag(tag))\n}\n\npub fn footer(tag: &str) -> String {\n    format!(\"({})\", normalize_tag(tag))\n}\n\npub fn badge(tag: &str) -> String {\n    format!(\"<{}>\", normalize_tag(tag))\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn shapes() {\n        assert_eq!(header(\" Alpha \"), \"[alpha]\");\n        assert_eq!(footer(\" Beta \"), \"(beta)\");\n        assert_eq!(badge(\" Gamma \"), \"<gamma>\");\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/lib.rs",
+      "text": "fn normalize_tag"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

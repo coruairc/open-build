@@ -1,0 +1,30 @@
+{
+  "id": "rs-l2-fix-borrow",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Borrow-checker error when duplicating the first inventory item",
+  "prompt": "inventory does not compile: `duplicate_first` borrows `self` immutably through `first()` and then pushes to `self.items`. Make it compile without changing the public API or the tests. Keep every test passing.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"inventory\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "#[derive(Debug)]\npub struct Inventory {\n    items: Vec<String>,\n}\n\nimpl Inventory {\n    pub fn new() -> Self {\n        Self { items: Vec::new() }\n    }\n\n    pub fn with_items(items: &[&str]) -> Self {\n        Self { items: items.iter().map(|s| s.to_string()).collect() }\n    }\n\n    pub fn first(&self) -> Option<&str> {\n        self.items.first().map(|item| item.as_str())\n    }\n\n    pub fn duplicate_first(&mut self) -> bool {\n        let first = match self.items.first() {\n            Some(first) => first,\n            None => return false,\n        };\n        self.items.push(first.to_string());\n        self.items.len() > 1 && !first.is_empty()\n    }\n\n    pub fn len(&self) -> usize {\n        self.items.len()\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn duplicates_the_first_item() {\n        let mut inv = Inventory::with_items(&[\"a\", \"b\"]);\n        assert!(inv.duplicate_first());\n        assert_eq!(inv.len(), 3);\n        assert_eq!(inv.first(), Some(\"a\"));\n    }\n\n    #[test]\n    fn empty_inventory_does_not_duplicate() {\n        let mut inv = Inventory::new();\n        assert!(!inv.duplicate_first());\n        assert_eq!(inv.len(), 0);\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "#[derive(Debug)]\npub struct Inventory {\n    items: Vec<String>,\n}\n\nimpl Inventory {\n    pub fn new() -> Self {\n        Self { items: Vec::new() }\n    }\n\n    pub fn with_items(items: &[&str]) -> Self {\n        Self { items: items.iter().map(|s| s.to_string()).collect() }\n    }\n\n    pub fn first(&self) -> Option<&str> {\n        self.items.first().map(|item| item.as_str())\n    }\n\n    pub fn duplicate_first(&mut self) -> bool {\n        let first = match self.items.first() {\n            Some(first) => first.clone(),\n            None => return false,\n        };\n        self.items.push(first);\n        self.items.len() > 1\n    }\n\n    pub fn len(&self) -> usize {\n        self.items.len()\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn duplicates_the_first_item() {\n        let mut inv = Inventory::with_items(&[\"a\", \"b\"]);\n        assert!(inv.duplicate_first());\n        assert_eq!(inv.len(), 3);\n        assert_eq!(inv.first(), Some(\"a\"));\n    }\n\n    #[test]\n    fn empty_inventory_does_not_duplicate() {\n        let mut inv = Inventory::new();\n        assert!(!inv.duplicate_first());\n        assert_eq!(inv.len(), 0);\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

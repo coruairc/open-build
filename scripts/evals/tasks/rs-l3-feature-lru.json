@@ -1,0 +1,39 @@
+{
+  "id": "rs-l3-feature-lru",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "feature",
+  "plan_expected": true,
+  "summary": "Implement a generic LRU cache with eviction",
+  "prompt": "lru_kit::LruCache is stubbed. Implement get (refreshing recency), put (insert or update, evict the least recently used when over capacity, ignore puts at capacity zero), len, and contains. Work through the tests, run the full suite, and fix failures before finishing. Do not modify the tests.",
+  "max_turns": 40,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"lru_kit\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod cache;\n\npub use cache::LruCache;\n",
+    "src/cache.rs": "use std::collections::HashMap;\nuse std::hash::Hash;\n\npub struct LruCache<K, V> {\n    capacity: usize,\n    order: Vec<K>,\n    values: HashMap<K, V>,\n}\n\nimpl<K: Eq + Hash + Clone, V> LruCache<K, V> {\n    pub fn new(capacity: usize) -> Self {\n        Self {\n            capacity,\n            order: Vec::new(),\n            values: HashMap::new(),\n        }\n    }\n\n    pub fn get(&mut self, key: &K) -> Option<&V> {\n        let _ = key;\n        todo!(\"return the value and mark the key as most recently used\")\n    }\n\n    pub fn put(&mut self, key: K, value: V) {\n        let _ = (key, value);\n        todo!(\"insert, refresh recency, evict the least recently used at capacity\")\n    }\n\n    pub fn len(&self) -> usize {\n        self.values.len()\n    }\n\n    pub fn contains(&self, key: &K) -> bool {\n        self.values.contains_key(key)\n    }\n}\n",
+    "tests/lru.rs": "use lru_kit::LruCache;\n\n#[test]\nfn stores_and_retrieves() {\n    let mut cache = LruCache::new(2);\n    cache.put(\"a\", 1);\n    assert_eq!(cache.get(&\"a\"), Some(&1));\n    assert_eq!(cache.get(&\"b\"), None);\n}\n\n#[test]\nfn updates_existing_key() {\n    let mut cache = LruCache::new(2);\n    cache.put(\"a\", 1);\n    cache.put(\"b\", 2);\n    cache.put(\"a\", 10);\n    cache.put(\"c\", 3);\n    assert!(!cache.contains(&\"b\"));\n    assert_eq!(cache.get(&\"a\"), Some(&10));\n}\n",
+    "tests/eviction.rs": "use lru_kit::LruCache;\n\n#[test]\nfn evicts_least_recently_used() {\n    let mut cache = LruCache::new(2);\n    cache.put(\"a\", 1);\n    cache.put(\"b\", 2);\n    assert_eq!(cache.get(&\"a\"), Some(&1));\n    cache.put(\"c\", 3);\n    assert!(!cache.contains(&\"b\"));\n    assert!(cache.contains(&\"a\"));\n    assert!(cache.contains(&\"c\"));\n    assert_eq!(cache.len(), 2);\n}\n\n#[test]\nfn rejects_zero_capacity_puts() {\n    let mut cache = LruCache::new(0);\n    cache.put(\"a\", 1);\n    assert_eq!(cache.len(), 0);\n    assert_eq!(cache.get(&\"a\"), None);\n}\n"
+  },
+  "reference": {
+    "src/cache.rs": "use std::collections::HashMap;\nuse std::hash::Hash;\n\npub struct LruCache<K, V> {\n    capacity: usize,\n    order: Vec<K>,\n    values: HashMap<K, V>,\n}\n\nimpl<K: Eq + Hash + Clone, V> LruCache<K, V> {\n    pub fn new(capacity: usize) -> Self {\n        Self {\n            capacity,\n            order: Vec::new(),\n            values: HashMap::new(),\n        }\n    }\n\n    fn touch(&mut self, key: &K) {\n        self.order.retain(|existing| existing != key);\n        self.order.push(key.clone());\n    }\n\n    pub fn get(&mut self, key: &K) -> Option<&V> {\n        if self.values.contains_key(key) {\n            self.touch(key);\n        }\n        self.values.get(key)\n    }\n\n    pub fn put(&mut self, key: K, value: V) {\n        if self.capacity == 0 {\n            return;\n        }\n        self.values.insert(key.clone(), value);\n        self.touch(&key);\n        while self.values.len() > self.capacity {\n            let Some(evicted) = self.order.first().cloned() else {\n                break;\n            };\n            self.order.remove(0);\n            self.values.remove(&evicted);\n        }\n    }\n\n    pub fn len(&self) -> usize {\n        self.values.len()\n    }\n\n    pub fn contains(&self, key: &K) -> bool {\n        self.values.contains_key(key)\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/cache.rs",
+      "text": "fn touch"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

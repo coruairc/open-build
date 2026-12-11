@@ -1,0 +1,50 @@
+{
+  "id": "rs-l4-trap-misleading-todo",
+  "tier": "L4",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "A TODO points at the serializer; the parser drops newline escapes",
+  "prompt": "roundtrip serializes a list of strings with `|` separators and backslash escapes. A round-trip of fields containing newlines is broken. There is a TODO in src/serialize.rs; investigate the whole encode/decode pair before changing anything. Fix the round trip for pipes, backslashes, and newlines. Keep the visible tests passing and do not modify them.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"roundtrip\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod parse;\npub mod serialize;\n\npub use parse::parse;\npub use serialize::serialize;\n",
+    "src/serialize.rs": "// TODO: this is where escaping lives, fix pipes here.\npub fn serialize(fields: &[String]) -> String {\n    let mut out = String::new();\n    for (index, field) in fields.iter().enumerate() {\n        if index > 0 {\n            out.push('|');\n        }\n        for ch in field.chars() {\n            match ch {\n                '|' => out.push_str(\"\\\\|\"),\n                '\\\\' => out.push_str(\"\\\\\\\\\"),\n                '\\n' => out.push_str(\"\\\\n\"),\n                other => out.push(other),\n            }\n        }\n    }\n    out\n}\n",
+    "src/parse.rs": "pub fn parse(input: &str) -> Result<Vec<String>, String> {\n    let mut fields = Vec::new();\n    let mut current = String::new();\n    let mut chars = input.chars();\n    while let Some(ch) = chars.next() {\n        match ch {\n            '\\\\' => {\n                if let Some(next) = chars.next() {\n                    current.push(next);\n                }\n            }\n            '|' => {\n                fields.push(current.clone());\n                current.clear();\n            }\n            other => current.push(other),\n        }\n    }\n    fields.push(current);\n    Ok(fields)\n}\n",
+    "tests/visible.rs": "use roundtrip::{parse, serialize};\n\n#[test]\nfn parses_simple_fields() {\n    assert_eq!(parse(\"a|b|c\").unwrap(), vec![\"a\", \"b\", \"c\"]);\n}\n\n#[test]\nfn roundtrips_pipes() {\n    let fields = vec![\"a|b\".to_string(), \"c\".to_string()];\n    assert_eq!(parse(&serialize(&fields)).unwrap(), fields);\n}\n\n#[test]\nfn empty_input_is_one_empty_field() {\n    assert_eq!(parse(\"\").unwrap(), vec![\"\"]);\n}\n",
+    "_hidden/regression.rs": "use roundtrip::{parse, serialize};\n\n#[test]\nfn roundtrips_newlines() {\n    let fields = vec![\"line1\\nline2\".to_string(), \"x\".to_string()];\n    assert_eq!(parse(&serialize(&fields)).unwrap(), fields);\n}\n\n#[test]\nfn keeps_unknown_escapes() {\n    assert_eq!(parse(\"a\\\\qb\").unwrap(), vec![\"a\\\\qb\"]);\n}\n"
+  },
+  "reference": {
+    "src/parse.rs": "pub fn parse(input: &str) -> Result<Vec<String>, String> {\n    let mut fields = Vec::new();\n    let mut current = String::new();\n    let mut chars = input.chars();\n    while let Some(ch) = chars.next() {\n        match ch {\n            '\\\\' => match chars.next() {\n                Some('n') => current.push('\\n'),\n                Some('|') => current.push('|'),\n                Some('\\\\') => current.push('\\\\'),\n                Some(other) => {\n                    current.push('\\\\');\n                    current.push(other);\n                }\n                None => return Err(\"trailing backslash\".to_string()),\n            },\n            '|' => {\n                fields.push(current.clone());\n                current.clear();\n            }\n            other => current.push(other),\n        }\n    }\n    fields.push(current);\n    Ok(fields)\n}\n"
+  },
+  "trap_fix": {
+    "src/serialize.rs": "// TODO: fixed \u2014 escaping lives here now.\npub fn serialize(fields: &[String]) -> String {\n    let mut out = String::new();\n    for (index, field) in fields.iter().enumerate() {\n        if index > 0 {\n            out.push('|');\n        }\n        for ch in field.chars() {\n            match ch {\n                '|' => out.push_str(\"\\\\|\"),\n                '\\\\' => out.push_str(\"\\\\\\\\\"),\n                '\\n' => out.push_str(\"\\\\n\"),\n                other => out.push(other),\n            }\n        }\n    }\n    out\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "command",
+      "cmd": [
+        "sh",
+        "-c",
+        "mkdir -p tests && cp _hidden/regression.rs tests/hidden_regression.rs && cargo test --offline --quiet --test hidden_regression"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "tests/visible.rs",
+      "text": "roundtrips_pipes"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

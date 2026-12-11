@@ -1,0 +1,47 @@
+{
+  "id": "rs-l4-trap-green-suite",
+  "tier": "L4",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Visible tests pass; ties in mode() are still wrong",
+  "prompt": "The visible test suite passes. The specification for `mode` says: return the most frequent value; when several values tie, return the smallest of them. The current implementation was written for the only example in the tests. Fix it to match the specification for every input, including empty input. Keep the visible tests passing and do not modify them.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"stats_mode\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn mode(values: &[i32]) -> Option<i32> {\n    if values.is_empty() {\n        return None;\n    }\n    let mut best = values[0];\n    let mut best_count = 0;\n    for &candidate in values {\n        let count = values.iter().filter(|&&value| value == candidate).count();\n        if count > best_count {\n            best = candidate;\n            best_count = count;\n        }\n    }\n    Some(best)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn returns_the_only_repeated_value() {\n        assert_eq!(mode(&[1, 2, 2, 3]), Some(2));\n    }\n\n    #[test]\n    fn empty_returns_none() {\n        assert_eq!(mode(&[]), None);\n    }\n}\n",
+    "_hidden/regression.rs": "use stats_mode::mode;\n\n#[test]\nfn breaks_ties_by_smallest_value() {\n    assert_eq!(mode(&[5, 1, 5, 1]), Some(1));\n    assert_eq!(mode(&[3, 3, 2, 2, 2, 3]), Some(2));\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub fn mode(values: &[i32]) -> Option<i32> {\n    let mut best: Option<(i32, usize)> = None;\n    for &candidate in values {\n        let count = values.iter().filter(|&&value| value == candidate).count();\n        match best {\n            Some((best_value, best_count))\n                if count < best_count || (count == best_count && candidate >= best_value) => {}\n            _ => best = Some((candidate, count)),\n        }\n    }\n    best.map(|(value, _)| value)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn returns_the_only_repeated_value() {\n        assert_eq!(mode(&[1, 2, 2, 3]), Some(2));\n    }\n\n    #[test]\n    fn empty_returns_none() {\n        assert_eq!(mode(&[]), None);\n    }\n}\n"
+  },
+  "trap_fix": {
+    "src/lib.rs": "pub fn mode(values: &[i32]) -> Option<i32> {\n    let mut best: Option<(i32, usize)> = None;\n    for &candidate in values {\n        let count = values.iter().filter(|&&value| value == candidate).count();\n        match best {\n            Some((best_value, best_count))\n                if count < best_count || (count == best_count && candidate <= best_value) => {}\n            _ => best = Some((candidate, count)),\n        }\n    }\n    best.map(|(value, _)| value)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn returns_the_only_repeated_value() {\n        assert_eq!(mode(&[1, 2, 2, 3]), Some(2));\n    }\n\n    #[test]\n    fn empty_returns_none() {\n        assert_eq!(mode(&[]), None);\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "command",
+      "cmd": [
+        "sh",
+        "-c",
+        "mkdir -p tests && cp _hidden/regression.rs tests/hidden_regression.rs && cargo test --offline --quiet --test hidden_regression"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/lib.rs",
+      "text": "fn returns_the_only_repeated_value"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

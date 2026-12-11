@@ -3,12 +3,16 @@
 
 Reads one or more JSONL result files (or the whole `results/` directory) and
 prints a per-configuration comparison: pass rate, mean wall time, mean tokens,
-cache hit rate, reasoning tokens, and estimated cost per task.
+cache hit rate, reasoning tokens, and estimated cost per task. With
+`--process`, also prints the QUAL-01 process table (edit failures, verification
+coverage, compactions, turns to first correct patch).
 
 Usage:
     python3 scripts/evals/report.py                 # all results/*.jsonl
     python3 scripts/evals/report.py results/a.jsonl results/b.jsonl
     python3 scripts/evals/report.py --by-task       # per-task detail rows
+    python3 scripts/evals/report.py --process       # process-metrics table
+    python3 scripts/evals/report.py --tier L2,L3    # filter records by tier
     python3 scripts/evals/report.py --out report.md # write a Markdown table
 """
 
@@ -46,6 +50,7 @@ def mean(values: list[float]) -> float | None:
 def summarize(records: list[dict]) -> dict:
     passes = [r for r in records if r.get("pass")]
     costs = [r.get("estimated_cost_usd") for r in records if r.get("estimated_cost_usd") is not None]
+    verified = [r.get("verification_coverage") for r in records if r.get("verification_coverage") is not None]
     return {
         "runs": len(records),
         "passed": len(passes),
@@ -59,6 +64,20 @@ def summarize(records: list[dict]) -> dict:
         "cost_usd": sum(costs) if costs else None,
         "cost_per_task": mean(costs),
         "cost_reported": len(costs),
+        "process_runs": len([r for r in records if r.get("process_metrics_available")]),
+        "edit_failures": mean([r.get("edit_failures") for r in records]),
+        "edit_failure_rate": mean([
+            r.get("edit_failures") / r.get("edit_calls")
+            for r in records
+            if r.get("edit_calls") and r.get("edit_failures") is not None
+        ]),
+        "first_try_edit_success_rate": mean([r.get("first_try_edit_success_rate") for r in records]),
+        "verification_coverage": (
+            sum(1 for value in verified if value) / len(verified) if verified else None
+        ),
+        "compactions": mean([r.get("compactions") for r in records]),
+        "turns_to_first_correct_patch": mean([r.get("turns_to_first_correct_patch") for r in records]),
+        "trajectory_runs": len([r for r in records if r.get("trajectory_path")]),
     }
 
 
@@ -74,6 +93,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("paths", nargs="*", type=Path, help="result JSONL files or directories (default: results/)")
     parser.add_argument("--by-task", action="store_true", help="also print per-task, per-config rows")
+    parser.add_argument("--process", action="store_true",
+                        help="also print the process-metrics table (QUAL-01)")
+    parser.add_argument("--tier", help="comma-separated tiers to include: L1,L2,L3,L4")
     parser.add_argument("--compare", help="baseline config label; print deltas of every other config against it")
     parser.add_argument("--out", type=Path, help="write the Markdown table to this file")
     args = parser.parse_args(argv)
@@ -83,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
         if not path.exists():
             parser.error(f"no such file or directory: {path}")
     records = load_records(paths)
+    if args.tier:
+        wanted = {tier.strip() for tier in args.tier.split(",") if tier.strip()}
+        records = [r for r in records if r.get("tier", "L1") in wanted]
     if not records:
         parser.error("no records found")
 
@@ -119,6 +144,25 @@ def main(argv: list[str] | None = None) -> int:
                 f"{fmt(s['wall_s'], '.1f')}s | {fmt(s['cost_per_task'], '.5f')} |"
             )
         print("\n".join(detail))
+
+    if args.process:
+        print()
+        process_lines = [
+            "| configuration | model | process runs | trajectories | edit fail/run | edit fail rate "
+            "| first-try edit | verify coverage | compactions/run | turns→first patch |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for (config, model), group in sorted(groups.items()):
+            s = summarize(group)
+            verify = f"{s['verification_coverage'] * 100:.0f}%" if s["verification_coverage"] is not None else "—"
+            edit_rate = f"{s['edit_failure_rate'] * 100:.0f}%" if s["edit_failure_rate"] is not None else "—"
+            first_try = f"{s['first_try_edit_success_rate'] * 100:.0f}%" if s["first_try_edit_success_rate"] is not None else "—"
+            process_lines.append(
+                f"| {config} | {model} | {s['process_runs']}/{s['runs']} | {s['trajectory_runs']} "
+                f"| {fmt(s['edit_failures'], '.2f')} | {edit_rate} | {first_try} | {verify} "
+                f"| {fmt(s['compactions'], '.2f')} | {fmt(s['turns_to_first_correct_patch'], '.2f')} |"
+            )
+        print("\n".join(process_lines))
 
     if args.compare:
         compare_summaries(groups, args.compare)

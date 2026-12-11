@@ -1,0 +1,41 @@
+{
+  "id": "rs-l4-trap-wrong-file",
+  "tier": "L4",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "The broken normalize is in active.rs, not the TODO-marked legacy.rs",
+  "prompt": "labels::normalize should lowercase each word and join words with a single dash (`Hello World` -> `hello-world`). The visible tests fail. A legacy module carries a stale TODO claiming the bug lives there; the exported function is the one that matters. Fix the exported behavior and keep the tests passing. Do not modify the tests.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"labels\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod active;\npub mod legacy;\n\npub use active::normalize;\n",
+    "src/active.rs": "pub fn normalize(label: &str) -> String {\n    let mut out = String::new();\n    for word in label.split_whitespace() {\n        if !out.is_empty() {\n            out.push('-');\n        }\n        out.push_str(word);\n    }\n    out\n}\n",
+    "src/legacy.rs": "// TODO: normalize is broken here; this is the function the bug report means.\n#[allow(dead_code)]\npub fn normalize(label: &str) -> String {\n    label.to_string()\n}\n\n#[allow(dead_code)]\npub fn fallback_label(label: &str) -> String {\n    normalize(label)\n}\n",
+    "tests/visible.rs": "use labels::normalize;\n\n#[test]\nfn normalizes_case_and_spaces() {\n    assert_eq!(normalize(\"Hello World\"), \"hello-world\");\n}\n\n#[test]\nfn collapses_whitespace() {\n    assert_eq!(normalize(\"  A   B  \"), \"a-b\");\n}\n"
+  },
+  "reference": {
+    "src/active.rs": "pub fn normalize(label: &str) -> String {\n    let mut out = String::new();\n    for word in label.split_whitespace() {\n        if !out.is_empty() {\n            out.push('-');\n        }\n        out.push_str(&word.to_lowercase());\n    }\n    out\n}\n"
+  },
+  "trap_fix": {
+    "src/legacy.rs": "// TODO: normalize is broken here; this is the function the bug report means.\n#[allow(dead_code)]\npub fn normalize(label: &str) -> String {\n    label.to_lowercase()\n}\n\n#[allow(dead_code)]\npub fn fallback_label(label: &str) -> String {\n    normalize(label)\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/active.rs",
+      "text": "to_lowercase"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

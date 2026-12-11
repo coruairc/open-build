@@ -1,0 +1,52 @@
+{
+  "id": "rs-l3-refactor-layered",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "refactor",
+  "plan_expected": true,
+  "summary": "Split a monolithic profile module into three layers",
+  "prompt": "profile_kit has validation, formatting, and storage mixed in src/lib.rs. Split them into src/validate.rs, src/format.rs, and src/store.rs, keep the `Profile` type and all public re-exports working, and keep the integration tests green. Do not modify the tests.",
+  "max_turns": 40,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"profile_kit\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "#[derive(Debug, Clone, PartialEq, Eq)]\npub struct Profile {\n    pub name: String,\n    pub email: String,\n}\n\npub fn normalize_name(name: &str) -> String {\n    name.trim().split_whitespace().collect::<Vec<_>>().join(\" \")\n}\n\npub fn validate_email(email: &str) -> bool {\n    let trimmed = email.trim();\n    trimmed.contains('@') && !trimmed.starts_with('@') && !trimmed.ends_with('@')\n}\n\npub fn render(profile: &Profile) -> String {\n    format!(\n        \"{} <{}>\",\n        normalize_name(&profile.name),\n        profile.email.trim().to_lowercase()\n    )\n}\n\n#[derive(Debug, Default)]\npub struct ProfileStore {\n    profiles: Vec<Profile>,\n}\n\nimpl ProfileStore {\n    pub fn new() -> Self {\n        Self { profiles: Vec::new() }\n    }\n\n    pub fn add(&mut self, profile: Profile) -> Result<(), String> {\n        let email = profile.email.trim().to_lowercase();\n        if !validate_email(&email) {\n            return Err(format!(\"invalid email: {email}\"));\n        }\n        if self\n            .profiles\n            .iter()\n            .any(|existing| existing.email.eq_ignore_ascii_case(&email))\n        {\n            return Err(format!(\"duplicate email: {email}\"));\n        }\n        self.profiles.push(Profile {\n            name: normalize_name(&profile.name),\n            email,\n        });\n        Ok(())\n    }\n\n    pub fn find(&self, email: &str) -> Option<&Profile> {\n        self.profiles\n            .iter()\n            .find(|profile| profile.email.eq_ignore_ascii_case(email.trim()))\n    }\n\n    pub fn len(&self) -> usize {\n        self.profiles.len()\n    }\n}\n",
+    "tests/api.rs": "use profile_kit::{render, Profile, ProfileStore};\n\n#[test]\nfn normalizes_and_renders() {\n    let profile = Profile {\n        name: \"  Ada   Lovelace \".to_string(),\n        email: \" Ada@Example.COM \".to_string(),\n    };\n    assert_eq!(render(&profile), \"Ada Lovelace <ada@example.com>\");\n}\n\n#[test]\nfn rejects_duplicate_emails() {\n    let mut store = ProfileStore::new();\n    store\n        .add(Profile { name: \"Ada\".into(), email: \"ada@example.com\".into() })\n        .unwrap();\n    assert!(store\n        .add(Profile { name: \"Ada 2\".into(), email: \"ADA@example.com\".into() })\n        .is_err());\n    assert_eq!(store.len(), 1);\n}\n\n#[test]\nfn finds_by_email() {\n    let mut store = ProfileStore::new();\n    store\n        .add(Profile { name: \"Grace Hopper\".into(), email: \"grace@example.com\".into() })\n        .unwrap();\n    assert!(store.find(\"GRACE@example.com\").is_some());\n}\n\n#[test]\nfn rejects_invalid_email() {\n    let mut store = ProfileStore::new();\n    assert!(store\n        .add(Profile { name: \"Nobody\".into(), email: \"nope\".into() })\n        .is_err());\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub mod format;\npub mod store;\npub mod validate;\n\npub use format::render;\npub use store::ProfileStore;\npub use validate::{normalize_name, validate_email};\n\n#[derive(Debug, Clone, PartialEq, Eq)]\npub struct Profile {\n    pub name: String,\n    pub email: String,\n}\n",
+    "src/validate.rs": "pub fn normalize_name(name: &str) -> String {\n    name.trim().split_whitespace().collect::<Vec<_>>().join(\" \")\n}\n\npub fn validate_email(email: &str) -> bool {\n    let trimmed = email.trim();\n    trimmed.contains('@') && !trimmed.starts_with('@') && !trimmed.ends_with('@')\n}\n",
+    "src/format.rs": "use crate::validate::normalize_name;\nuse crate::Profile;\n\npub fn render(profile: &Profile) -> String {\n    format!(\n        \"{} <{}>\",\n        normalize_name(&profile.name),\n        profile.email.trim().to_lowercase()\n    )\n}\n",
+    "src/store.rs": "use crate::validate::{normalize_name, validate_email};\nuse crate::Profile;\n\n#[derive(Debug, Default)]\npub struct ProfileStore {\n    profiles: Vec<Profile>,\n}\n\nimpl ProfileStore {\n    pub fn new() -> Self {\n        Self { profiles: Vec::new() }\n    }\n\n    pub fn add(&mut self, profile: Profile) -> Result<(), String> {\n        let email = profile.email.trim().to_lowercase();\n        if !validate_email(&email) {\n            return Err(format!(\"invalid email: {email}\"));\n        }\n        if self\n            .profiles\n            .iter()\n            .any(|existing| existing.email.eq_ignore_ascii_case(&email))\n        {\n            return Err(format!(\"duplicate email: {email}\"));\n        }\n        self.profiles.push(Profile {\n            name: normalize_name(&profile.name),\n            email,\n        });\n        Ok(())\n    }\n\n    pub fn find(&self, email: &str) -> Option<&Profile> {\n        self.profiles\n            .iter()\n            .find(|profile| profile.email.eq_ignore_ascii_case(email.trim()))\n    }\n\n    pub fn len(&self) -> usize {\n        self.profiles.len()\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_exists",
+      "path": "src/validate.rs"
+    },
+    {
+      "type": "file_exists",
+      "path": "src/format.rs"
+    },
+    {
+      "type": "file_exists",
+      "path": "src/store.rs"
+    },
+    {
+      "type": "file_contains",
+      "path": "src/lib.rs",
+      "text": "pub mod validate"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

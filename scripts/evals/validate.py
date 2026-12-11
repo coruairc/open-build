@@ -3,15 +3,19 @@
 
 For every task:
 
-1. the pristine fixture must FAIL its checks (`fails_before: true`), and
-2. a reference fix must make every check PASS.
+1. the pristine fixture must FAIL its checks (`fails_before: true`),
+2. a reference fix must make every check PASS, and
+3. for adversarial tasks, the stored `trap_fix` (the plausible wrong fix) must
+   still FAIL the checks — otherwise the trap is not a trap.
 
-The reference fixes live in `PATCHES` below. A new task needs an entry here
-before it can be trusted in a comparison.
+The reference fix is the task's embedded `reference` object (preferred) or, for
+the original L1 tasks, an entry in `PATCHES` below. New tasks should embed
+`reference` so the task file is self-contained.
 
 Usage:
     python3 scripts/evals/validate.py
     python3 scripts/evals/validate.py --tasks py-fix-add
+    python3 scripts/evals/validate.py --tier L2,L3,L4
 """
 
 from __future__ import annotations
@@ -91,52 +95,88 @@ PATCHES: dict[str, dict[str, str]] = {
 }
 
 
+def apply_files(root: Path, files: dict[str, str]) -> None:
+    for rel, content in files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+
+
+def check_task(harness, task: dict, tmp: Path) -> tuple[bool, bool, bool | None, list[dict], list[dict]]:
+    """Return (pristine_fail, reference_pass, trap_fails, pristine_checks, fixed_checks)."""
+    scratch = tmp / "repo"
+    harness.build_fixture(task, scratch)
+    harness.clear_pycache(scratch)
+    pristine = harness.run_checks(task, scratch, 120)
+    reference = task.get("reference") or PATCHES.get(task["id"])
+    trap = task.get("trap_fix")
+    if reference is None:
+        return False, False, None, pristine, []
+    apply_files(scratch, reference)
+    harness.clear_pycache(scratch)
+    fixed = harness.run_checks(task, scratch, 120)
+
+    trap_fails = None
+    if trap:
+        trap_scratch = tmp / "trap-repo"
+        harness.build_fixture(task, trap_scratch)
+        apply_files(trap_scratch, trap)
+        harness.clear_pycache(trap_scratch)
+        trap_checks = harness.run_checks(task, trap_scratch, 120)
+        trap_fails = not all(c["pass"] for c in trap_checks)
+    return (
+        not all(c["pass"] for c in pristine),
+        all(c["pass"] for c in fixed),
+        trap_fails,
+        pristine,
+        fixed,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tasks-dir", type=Path, default=EVALS / "tasks")
     parser.add_argument("--tasks", help="comma-separated task ids (default: all)")
+    parser.add_argument("--tier", help="comma-separated tiers to include: L1,L2,L3,L4")
+    parser.add_argument("--split", choices=("all", "tune", "heldout"), default="all")
     args = parser.parse_args(argv)
 
     harness = load_harness()
     try:
-        tasks = harness.load_tasks(args.tasks_dir, args.tasks)
+        tasks = harness.load_tasks(
+            args.tasks_dir, args.tasks, tier=args.tier, split=args.split,
+        )
     except ValueError as exc:
         parser.error(str(exc))
 
     bad = 0
     for task in tasks:
         task_id = task["id"]
+        if not (task.get("reference") or task.get("trap_fix") or task_id in PATCHES):
+            print(f"[skip]     {task_id}: no reference patch registered")
+            bad += 1
+            continue
         with tempfile.TemporaryDirectory(prefix="eval-validate-") as tmp:
-            scratch = Path(tmp) / "repo"
-            harness.build_fixture(task, scratch)
-            harness.clear_pycache(scratch)
-            pristine = harness.run_checks(task, scratch, 120)
-            patch = PATCHES.get(task_id)
-            if patch is None:
-                print(f"[skip]     {task_id}: no reference patch registered")
-                bad += 1
-                continue
-            for rel, content in patch.items():
-                target = scratch / rel
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(content)
-            # The pristine run may have byte-compiled the fixture; a same-second
-            # rewrite can otherwise be served from the stale `__pycache__`.
-            harness.clear_pycache(scratch)
-            fixed = harness.run_checks(task, scratch, 120)
+            pristine_fail, fixed_pass, trap_fails, _, fixed = check_task(
+                harness, task, Path(tmp),
+            )
 
-        pristine_fail = not all(c["pass"] for c in pristine)
-        fixed_pass = all(c["pass"] for c in fixed)
         if pristine_fail and fixed_pass:
             print(f"[ok]       {task_id}")
-            continue
-        bad += 1
-        print(f"[INVALID]  {task_id}"
-              f" (pristine{' fails' if pristine_fail else ' PASSES'}," 
-              f" reference fix{' PASSES' if fixed_pass else ' FAILS'})")
-        for check in fixed:
-            if not check["pass"]:
-                print(f"    fix: {check['type']}: {check.get('detail', check.get('pattern', ''))}"[:200])
+        else:
+            bad += 1
+            print(f"[INVALID]  {task_id}"
+                  f" (pristine{' fails' if pristine_fail else ' PASSES'},"
+                  f" reference fix{' PASSES' if fixed_pass else ' FAILS'})")
+            for check in fixed:
+                if not check["pass"]:
+                    print(f"    fix: {check['type']}: {check.get('detail', check.get('pattern', ''))}"[:200])
+        if trap_fails is not None:
+            if trap_fails:
+                print(f"[trap-ok]  {task_id}: the plausible wrong fix still fails")
+            else:
+                bad += 1
+                print(f"[TRAP-BAD] {task_id}: the stored trap_fix PASSES — the task is not adversarial")
 
     print(f"\nvalidate: {len(tasks) - bad}/{len(tasks)} task(s) valid")
     return 1 if bad else 0

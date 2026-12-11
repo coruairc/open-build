@@ -1,0 +1,42 @@
+{
+  "id": "rs-l3-feature-tokenizer",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "feature",
+  "plan_expected": true,
+  "summary": "Build a lexer, recursive-descent parser, and evaluator",
+  "prompt": "calc_lang is a three-stage arithmetic evaluator with stubbed lexer, parser, and evaluator. Implement tokenization of integers and + - * / ( ), a recursive-descent parser where * and / bind tighter than + and -, and evaluation with division-by-zero and syntax errors reported as Err. Run the full test suite and fix failures before finishing. Do not modify the tests.",
+  "max_turns": 45,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"calc_lang\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod eval;\npub mod lexer;\npub mod parser;\n\npub use eval::evaluate;\npub use lexer::{tokenize, Token};\npub use parser::parse;\n",
+    "src/lexer.rs": "#[derive(Debug, Clone, PartialEq, Eq)]\npub enum Token {\n    Number(i64),\n    Plus,\n    Minus,\n    Star,\n    Slash,\n    LParen,\n    RParen,\n}\n\npub fn tokenize(input: &str) -> Result<Vec<Token>, String> {\n    let _ = input;\n    todo!(\"tokenize numbers, + - * / and parentheses\")\n}\n",
+    "src/parser.rs": "use crate::lexer::Token;\n\n#[derive(Debug, Clone, PartialEq, Eq)]\npub enum Expr {\n    Number(i64),\n    Binary {\n        op: char,\n        left: Box<Expr>,\n        right: Box<Expr>,\n    },\n}\n\npub fn parse(tokens: &[Token]) -> Result<Expr, String> {\n    let _ = tokens;\n    todo!(\"recursive-descent parser with * and / binding tighter than + and -\")\n}\n",
+    "src/eval.rs": "use crate::parser::Expr;\n\npub fn evaluate(input: &str) -> Result<i64, String> {\n    let tokens = crate::lexer::tokenize(input)?;\n    let expr = crate::parser::parse(&tokens)?;\n    eval_expr(&expr)\n}\n\nfn eval_expr(expr: &Expr) -> Result<i64, String> {\n    let _ = expr;\n    todo!(\"evaluate an expression tree\")\n}\n",
+    "tests/calc.rs": "use calc_lang::{evaluate, tokenize, Token};\n\n#[test]\nfn tokenizes_numbers_and_operators() {\n    assert_eq!(\n        tokenize(\"12 + 3*(4-1)\").unwrap(),\n        vec![\n            Token::Number(12),\n            Token::Plus,\n            Token::Number(3),\n            Token::Star,\n            Token::LParen,\n            Token::Number(4),\n            Token::Minus,\n            Token::Number(1),\n            Token::RParen,\n        ]\n    );\n}\n\n#[test]\nfn tokenizes_multi_digit_numbers() {\n    assert_eq!(\n        tokenize(\"100/5\").unwrap(),\n        vec![Token::Number(100), Token::Slash, Token::Number(5)]\n    );\n}\n\n#[test]\nfn respects_precedence() {\n    assert_eq!(evaluate(\"2 + 3 * 4\").unwrap(), 14);\n    assert_eq!(evaluate(\"(2 + 3) * 4\").unwrap(), 20);\n}\n\n#[test]\nfn handles_left_associativity() {\n    assert_eq!(evaluate(\"10 - 3 - 2\").unwrap(), 5);\n    assert_eq!(evaluate(\"100 / 5 / 2\").unwrap(), 10);\n}\n\n#[test]\nfn rejects_invalid_input() {\n    assert!(evaluate(\"1 +\").is_err());\n    assert!(evaluate(\"2 $ 3\").is_err());\n    assert!(evaluate(\"(1 + 2\").is_err());\n    assert!(evaluate(\"1 / 0\").is_err());\n}\n"
+  },
+  "reference": {
+    "src/lexer.rs": "#[derive(Debug, Clone, PartialEq, Eq)]\npub enum Token {\n    Number(i64),\n    Plus,\n    Minus,\n    Star,\n    Slash,\n    LParen,\n    RParen,\n}\n\npub fn tokenize(input: &str) -> Result<Vec<Token>, String> {\n    let mut tokens = Vec::new();\n    let chars: Vec<char> = input.chars().collect();\n    let mut index = 0;\n    while index < chars.len() {\n        let ch = chars[index];\n        if ch.is_whitespace() {\n            index += 1;\n            continue;\n        }\n        let token = match ch {\n            '+' => {\n                index += 1;\n                Token::Plus\n            }\n            '-' => {\n                index += 1;\n                Token::Minus\n            }\n            '*' => {\n                index += 1;\n                Token::Star\n            }\n            '/' => {\n                index += 1;\n                Token::Slash\n            }\n            '(' => {\n                index += 1;\n                Token::LParen\n            }\n            ')' => {\n                index += 1;\n                Token::RParen\n            }\n            _ if ch.is_ascii_digit() => {\n                let start = index;\n                while index < chars.len() && chars[index].is_ascii_digit() {\n                    index += 1;\n                }\n                let text: String = chars[start..index].iter().collect();\n                Token::Number(\n                    text.parse()\n                        .map_err(|_| format!(\"number out of range: {text}\"))?,\n                )\n            }\n            other => return Err(format!(\"unexpected character: {other}\")),\n        };\n        tokens.push(token);\n    }\n    Ok(tokens)\n}\n",
+    "src/parser.rs": "use crate::lexer::Token;\n\n#[derive(Debug, Clone, PartialEq, Eq)]\npub enum Expr {\n    Number(i64),\n    Binary {\n        op: char,\n        left: Box<Expr>,\n        right: Box<Expr>,\n    },\n}\n\npub fn parse(tokens: &[Token]) -> Result<Expr, String> {\n    let mut parser = Parser { tokens, index: 0 };\n    let expr = parser.parse_expr(0)?;\n    if parser.index != tokens.len() {\n        return Err(\"unexpected trailing tokens\".to_string());\n    }\n    Ok(expr)\n}\n\nstruct Parser<'a> {\n    tokens: &'a [Token],\n    index: usize,\n}\n\nimpl Parser<'_> {\n    fn parse_expr(&mut self, min_precedence: u8) -> Result<Expr, String> {\n        let mut left = self.parse_primary()?;\n        while let Some((op, precedence)) = self.peek_binary() {\n            if precedence < min_precedence {\n                break;\n            }\n            self.index += 1;\n            let right = self.parse_expr(precedence + 1)?;\n            left = Expr::Binary {\n                op,\n                left: Box::new(left),\n                right: Box::new(right),\n            };\n        }\n        Ok(left)\n    }\n\n    fn parse_primary(&mut self) -> Result<Expr, String> {\n        match self.tokens.get(self.index) {\n            Some(Token::Number(value)) => {\n                self.index += 1;\n                Ok(Expr::Number(*value))\n            }\n            Some(Token::LParen) => {\n                self.index += 1;\n                let expr = self.parse_expr(0)?;\n                if self.tokens.get(self.index) == Some(&Token::RParen) {\n                    self.index += 1;\n                    Ok(expr)\n                } else {\n                    Err(\"expected `)`\".to_string())\n                }\n            }\n            _ => Err(\"expected a number or `(`\".to_string()),\n        }\n    }\n\n    fn peek_binary(&self) -> Option<(char, u8)> {\n        match self.tokens.get(self.index) {\n            Some(Token::Plus) => Some(('+', 1)),\n            Some(Token::Minus) => Some(('-', 1)),\n            Some(Token::Star) => Some(('*', 2)),\n            Some(Token::Slash) => Some(('/', 2)),\n            _ => None,\n        }\n    }\n}\n",
+    "src/eval.rs": "use crate::parser::Expr;\n\npub fn evaluate(input: &str) -> Result<i64, String> {\n    let tokens = crate::lexer::tokenize(input)?;\n    let expr = crate::parser::parse(&tokens)?;\n    eval_expr(&expr)\n}\n\nfn eval_expr(expr: &Expr) -> Result<i64, String> {\n    match expr {\n        Expr::Number(value) => Ok(*value),\n        Expr::Binary { op, left, right } => {\n            let left = eval_expr(left)?;\n            let right = eval_expr(right)?;\n            match op {\n                '+' => Ok(left + right),\n                '-' => Ok(left - right),\n                '*' => Ok(left * right),\n                '/' => {\n                    if right == 0 {\n                        Err(\"division by zero\".to_string())\n                    } else {\n                        Ok(left / right)\n                    }\n                }\n                other => Err(format!(\"unknown operator: {other}\")),\n            }\n        }\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/parser.rs",
+      "text": "fn parse_expr"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

@@ -1,0 +1,43 @@
+{
+  "id": "rs-l3-bugfix-workspace",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "bugfix",
+  "plan_expected": true,
+  "summary": "Fix rounding across a three-crate workspace",
+  "prompt": "This workspace has three crates: core_math, api, and cli. Ratings are rounded by core_math::round_half_up, which currently truncates, so api tests fail. Fix the rounding without breaking core_math's own tests, then run the whole workspace test suite. Do not modify any tests.",
+  "max_turns": 35,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[workspace]\nmembers = [\"core\", \"api\", \"cli\"]\nresolver = \"2\"\n",
+    "core/Cargo.toml": "[package]\nname = \"core_math\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "core/src/lib.rs": "pub fn round_half_up(value: f64) -> i64 {\n    value as i64\n}\n\npub fn mean(values: &[f64]) -> Option<f64> {\n    if values.is_empty() {\n        None\n    } else {\n        Some(values.iter().sum::<f64>() / values.len() as f64)\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn rounds_down_below_half() {\n        assert_eq!(round_half_up(2.4), 2);\n    }\n\n    #[test]\n    fn rounds_half_up() {\n        assert_eq!(round_half_up(2.5), 3);\n        assert_eq!(round_half_up(2.6), 3);\n    }\n\n    #[test]\n    fn mean_of_values() {\n        assert_eq!(mean(&[1.0, 2.0, 3.0]), Some(2.0));\n    }\n}\n",
+    "api/Cargo.toml": "[package]\nname = \"api\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\ncore_math = { path = \"../core\" }\n",
+    "api/src/lib.rs": "pub fn average_rating(values: &[f64]) -> Option<i64> {\n    core_math::mean(values).map(core_math::round_half_up)\n}\n",
+    "api/tests/rating.rs": "use api::average_rating;\n\n#[test]\nfn rounds_average_half_up() {\n    assert_eq!(average_rating(&[4.0, 5.0]), Some(5));\n}\n\n#[test]\nfn averages_three_values() {\n    assert_eq!(average_rating(&[1.0, 2.0, 2.0]), Some(2));\n}\n",
+    "cli/Cargo.toml": "[package]\nname = \"cli\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\napi = { path = \"../api\" }\n",
+    "cli/src/main.rs": "fn main() {\n    match api::average_rating(&[4.0, 5.0]) {\n        Some(rating) => println!(\"{rating}\"),\n        None => println!(\"n/a\"),\n    }\n}\n"
+  },
+  "reference": {
+    "core/src/lib.rs": "pub fn round_half_up(value: f64) -> i64 {\n    value.floor() as i64 + if value.fract() >= 0.5 { 1 } else { 0 }\n}\n\npub fn mean(values: &[f64]) -> Option<f64> {\n    if values.is_empty() {\n        None\n    } else {\n        Some(values.iter().sum::<f64>() / values.len() as f64)\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn rounds_down_below_half() {\n        assert_eq!(round_half_up(2.4), 2);\n    }\n\n    #[test]\n    fn rounds_half_up() {\n        assert_eq!(round_half_up(2.5), 3);\n        assert_eq!(round_half_up(2.6), 3);\n    }\n\n    #[test]\n    fn mean_of_values() {\n        assert_eq!(mean(&[1.0, 2.0, 3.0]), Some(2.0));\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet",
+        "--workspace"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "core/src/lib.rs",
+      "text": "fract()"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

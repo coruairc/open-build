@@ -1,0 +1,35 @@
+{
+  "id": "rs-l2-fix-saturating",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Score arithmetic overflows at the integer bounds",
+  "prompt": "scorekit's add_score and subtract_score overflow in debug builds at the i32 bounds. Make them saturating: add never exceeds i32::MAX, subtract never goes below 0. Keep the tests passing and do not modify them.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"scorekit\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn add_score(current: i32, delta: i32) -> i32 {\n    current + delta\n}\n\npub fn subtract_score(current: i32, delta: i32) -> i32 {\n    if current - delta < 0 { 0 } else { current - delta }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn adds_normally() {\n        assert_eq!(add_score(10, 5), 15);\n    }\n\n    #[test]\n    fn saturates_at_max() {\n        assert_eq!(add_score(i32::MAX, 1), i32::MAX);\n    }\n\n    #[test]\n    fn never_goes_negative() {\n        assert_eq!(subtract_score(3, 10), 0);\n        assert_eq!(subtract_score(i32::MIN, 1), 0);\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub fn add_score(current: i32, delta: i32) -> i32 {\n    current.saturating_add(delta)\n}\n\npub fn subtract_score(current: i32, delta: i32) -> i32 {\n    current.saturating_sub(delta).max(0)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn adds_normally() {\n        assert_eq!(add_score(10, 5), 15);\n    }\n\n    #[test]\n    fn saturates_at_max() {\n        assert_eq!(add_score(i32::MAX, 1), i32::MAX);\n    }\n\n    #[test]\n    fn never_goes_negative() {\n        assert_eq!(subtract_score(3, 10), 0);\n        assert_eq!(subtract_score(i32::MIN, 1), 0);\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/lib.rs",
+      "text": "saturating_add"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

@@ -1,0 +1,41 @@
+{
+  "id": "rs-l3-feature-event-log",
+  "tier": "L3",
+  "split": "heldout",
+  "kind": "feature",
+  "plan_expected": true,
+  "summary": "Implement an append-only event log with replay and compaction",
+  "prompt": "event_log has stubbed append, replay, and compact functions across three modules. Implement increasing ids, action-count replay, and last-record-per-id compaction. Run the full test suite and fix failures before finishing. Do not modify the tests.",
+  "max_turns": 40,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"event_log\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod log;\npub mod record;\npub mod replay;\n",
+    "src/record.rs": "#[derive(Debug, Clone, PartialEq, Eq)]\npub struct Record {\n    pub id: u64,\n    pub action: String,\n}\n",
+    "src/log.rs": "use crate::record::Record;\n\n#[derive(Debug, Default)]\npub struct EventLog {\n    records: Vec<Record>,\n}\n\nimpl EventLog {\n    pub fn new() -> Self {\n        Self { records: Vec::new() }\n    }\n\n    pub fn append(&mut self, action: &str) -> u64 {\n        let _ = action;\n        todo!(\"push a record with the next id and return it\")\n    }\n\n    pub fn len(&self) -> usize {\n        self.records.len()\n    }\n\n    pub fn records(&self) -> &[Record] {\n        &self.records\n    }\n}\n",
+    "src/replay.rs": "use std::collections::BTreeMap;\n\nuse crate::record::Record;\n\npub fn replay(records: &[Record]) -> BTreeMap<String, u64> {\n    let _ = records;\n    todo!(\"count actions by name\")\n}\n\npub fn compact(records: &[Record]) -> Vec<Record> {\n    let _ = records;\n    todo!(\"keep only the last record for each id\")\n}\n",
+    "tests/log.rs": "use event_log::log::EventLog;\nuse event_log::record::Record;\nuse event_log::replay::{compact, replay};\n\n#[test]\nfn appends_with_increasing_ids() {\n    let mut log = EventLog::new();\n    assert_eq!(log.append(\"open\"), 1);\n    assert_eq!(log.append(\"close\"), 2);\n    assert_eq!(log.len(), 2);\n    assert_eq!(log.records()[0].action, \"open\");\n}\n\n#[test]\nfn replays_action_counts() {\n    let mut log = EventLog::new();\n    log.append(\"open\");\n    log.append(\"open\");\n    log.append(\"close\");\n    let counts = replay(log.records());\n    assert_eq!(counts.get(\"open\"), Some(&2));\n    assert_eq!(counts.get(\"close\"), Some(&1));\n}\n\n#[test]\nfn compacts_duplicate_ids() {\n    let mut log = EventLog::new();\n    log.append(\"open\");\n    let records = vec![\n        log.records()[0].clone(),\n        Record { id: 1, action: \"close\".to_string() },\n        Record { id: 2, action: \"open\".to_string() },\n    ];\n    let compacted = compact(&records);\n    assert_eq!(compacted.len(), 2);\n    assert_eq!(compacted[0].action, \"close\");\n}\n"
+  },
+  "reference": {
+    "src/log.rs": "use crate::record::Record;\n\n#[derive(Debug, Default)]\npub struct EventLog {\n    records: Vec<Record>,\n}\n\nimpl EventLog {\n    pub fn new() -> Self {\n        Self { records: Vec::new() }\n    }\n\n    pub fn append(&mut self, action: &str) -> u64 {\n        let id = self.records.len() as u64 + 1;\n        self.records.push(Record {\n            id,\n            action: action.to_string(),\n        });\n        id\n    }\n\n    pub fn len(&self) -> usize {\n        self.records.len()\n    }\n\n    pub fn records(&self) -> &[Record] {\n        &self.records\n    }\n}\n",
+    "src/replay.rs": "use std::collections::BTreeMap;\n\nuse crate::record::Record;\n\npub fn replay(records: &[Record]) -> BTreeMap<String, u64> {\n    let mut counts = BTreeMap::new();\n    for record in records {\n        *counts.entry(record.action.clone()).or_insert(0) += 1;\n    }\n    counts\n}\n\npub fn compact(records: &[Record]) -> Vec<Record> {\n    let mut seen = BTreeMap::new();\n    for record in records {\n        seen.insert(record.id, record.clone());\n    }\n    seen.into_values().collect()\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/replay.rs",
+      "text": "fn compact"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

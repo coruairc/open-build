@@ -1,0 +1,30 @@
+{
+  "id": "rs-l2-feature-trait",
+  "tier": "L2",
+  "split": "heldout",
+  "kind": "feature",
+  "summary": "Implement Display and Add for a Money type",
+  "prompt": "money implements a `Money` struct but not the traits its tests need. Implement `std::fmt::Display` (`$12.34`, `-$1.05`, `$5.00`) and `std::ops::Add` (sums the cents). Do not modify the tests.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"money\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct Money {\n    pub cents: i64,\n}\n\nimpl Money {\n    pub fn new(cents: i64) -> Self {\n        Self { cents }\n    }\n\n    pub fn from_dollars(dollars: i64, cents: u8) -> Self {\n        Self { cents: dollars * 100 + i64::from(cents) }\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    use std::ops::Add;\n\n    #[test]\n    fn displays_positive_amounts() {\n        assert_eq!(Money::new(1234).to_string(), \"$12.34\");\n    }\n\n    #[test]\n    fn displays_negative_amounts() {\n        assert_eq!(Money::new(-105).to_string(), \"-$1.05\");\n    }\n\n    #[test]\n    fn displays_whole_dollars_with_two_digits() {\n        assert_eq!(Money::new(500).to_string(), \"$5.00\");\n    }\n\n    #[test]\n    fn adds_amounts() {\n        let total: Money = Money::new(250).add(Money::new(125));\n        assert_eq!(total, Money::new(375));\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "use std::fmt;\nuse std::ops::Add;\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub struct Money {\n    pub cents: i64,\n}\n\nimpl Money {\n    pub fn new(cents: i64) -> Self {\n        Self { cents }\n    }\n\n    pub fn from_dollars(dollars: i64, cents: u8) -> Self {\n        Self { cents: dollars * 100 + i64::from(cents) }\n    }\n}\n\nimpl fmt::Display for Money {\n    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {\n        let sign = if self.cents < 0 { \"-\" } else { \"\" };\n        let abs = self.cents.abs();\n        write!(f, \"{sign}${}.{:02}\", abs / 100, abs % 100)\n    }\n}\n\nimpl Add for Money {\n    type Output = Money;\n\n    fn add(self, other: Money) -> Money {\n        Money::new(self.cents + other.cents)\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    use std::ops::Add;\n\n    #[test]\n    fn displays_positive_amounts() {\n        assert_eq!(Money::new(1234).to_string(), \"$12.34\");\n    }\n\n    #[test]\n    fn displays_negative_amounts() {\n        assert_eq!(Money::new(-105).to_string(), \"-$1.05\");\n    }\n\n    #[test]\n    fn displays_whole_dollars_with_two_digits() {\n        assert_eq!(Money::new(500).to_string(), \"$5.00\");\n    }\n\n    #[test]\n    fn adds_amounts() {\n        let total: Money = Money::new(250).add(Money::new(125));\n        assert_eq!(total, Money::new(375));\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

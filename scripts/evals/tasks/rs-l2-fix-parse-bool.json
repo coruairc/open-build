@@ -1,0 +1,30 @@
+{
+  "id": "rs-l2-fix-parse-bool",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Boolean parser maps false values to None",
+  "prompt": "parse_bool treats `false` and `no` as unknown instead of `Some(false)`. Fix it so true/yes -> Some(true), false/no -> Some(false), and anything else -> None. Keep the tests passing; do not modify them.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"boolish\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn parse_bool(text: &str) -> Option<bool> {\n    match text.trim() {\n        \"true\" | \"yes\" => Some(true),\n        \"false\" | \"no\" => None,\n        _ => None,\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn true_values() {\n        assert_eq!(parse_bool(\"true\"), Some(true));\n        assert_eq!(parse_bool(\" yes \"), Some(true));\n    }\n\n    #[test]\n    fn false_values() {\n        assert_eq!(parse_bool(\"false\"), Some(false));\n        assert_eq!(parse_bool(\"no\"), Some(false));\n    }\n\n    #[test]\n    fn unknown_values() {\n        assert_eq!(parse_bool(\"maybe\"), None);\n        assert_eq!(parse_bool(\"\"), None);\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub fn parse_bool(text: &str) -> Option<bool> {\n    match text.trim() {\n        \"true\" | \"yes\" => Some(true),\n        \"false\" | \"no\" => Some(false),\n        _ => None,\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn true_values() {\n        assert_eq!(parse_bool(\"true\"), Some(true));\n        assert_eq!(parse_bool(\" yes \"), Some(true));\n    }\n\n    #[test]\n    fn false_values() {\n        assert_eq!(parse_bool(\"false\"), Some(false));\n        assert_eq!(parse_bool(\"no\"), Some(false));\n    }\n\n    #[test]\n    fn unknown_values() {\n        assert_eq!(parse_bool(\"maybe\"), None);\n        assert_eq!(parse_bool(\"\"), None);\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

@@ -1,0 +1,30 @@
+{
+  "id": "rs-l2-fix-jsonish",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Config parser mishandles comments, blanks, and quoted values",
+  "prompt": "parse_config in configish reads `key = value` lines but panics on blank or comment lines and keeps the quotes on quoted values. It must skip blank lines and lines starting with `#`, and strip surrounding double quotes from values. Fix it; do not modify the tests.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"configish\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn parse_config(input: &str) -> Vec<(String, String)> {\n    input\n        .lines()\n        .map(|line| {\n            let (key, value) = line.split_once('=').unwrap();\n            (key.trim().to_string(), value.trim().to_string())\n        })\n        .collect()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    fn pairs(input: &str) -> Vec<(String, String)> {\n        parse_config(input)\n    }\n\n    fn owned(items: &[(&str, &str)]) -> Vec<(String, String)> {\n        items\n            .iter()\n            .map(|(key, value)| (key.to_string(), value.to_string()))\n            .collect()\n    }\n\n    #[test]\n    fn parses_simple_pairs() {\n        assert_eq!(pairs(\"a=1\\nb = 2\\n\"), owned(&[(\"a\", \"1\"), (\"b\", \"2\")]));\n    }\n\n    #[test]\n    fn skips_comments_and_blank_lines() {\n        assert_eq!(pairs(\"# note\\n\\nmode = fast\\n\"), owned(&[(\"mode\", \"fast\")]));\n    }\n\n    #[test]\n    fn unquotes_values() {\n        assert_eq!(\n            pairs(\"greeting = \\\"hello world\\\"\\n\"),\n            owned(&[(\"greeting\", \"hello world\")])\n        );\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub fn parse_config(input: &str) -> Vec<(String, String)> {\n    let mut pairs = Vec::new();\n    for line in input.lines() {\n        let line = line.trim();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let Some((key, value)) = line.split_once('=') else {\n            continue;\n        };\n        let value = value.trim();\n        let value = if value.len() >= 2 && value.starts_with('\"') && value.ends_with('\"') {\n            &value[1..value.len() - 1]\n        } else {\n            value\n        };\n        pairs.push((key.trim().to_string(), value.to_string()));\n    }\n    pairs\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    fn pairs(input: &str) -> Vec<(String, String)> {\n        parse_config(input)\n    }\n\n    fn owned(items: &[(&str, &str)]) -> Vec<(String, String)> {\n        items\n            .iter()\n            .map(|(key, value)| (key.to_string(), value.to_string()))\n            .collect()\n    }\n\n    #[test]\n    fn parses_simple_pairs() {\n        assert_eq!(pairs(\"a=1\\nb = 2\\n\"), owned(&[(\"a\", \"1\"), (\"b\", \"2\")]));\n    }\n\n    #[test]\n    fn skips_comments_and_blank_lines() {\n        assert_eq!(pairs(\"# note\\n\\nmode = fast\\n\"), owned(&[(\"mode\", \"fast\")]));\n    }\n\n    #[test]\n    fn unquotes_values() {\n        assert_eq!(\n            pairs(\"greeting = \\\"hello world\\\"\\n\"),\n            owned(&[(\"greeting\", \"hello world\")])\n        );\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

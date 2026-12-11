@@ -1,0 +1,41 @@
+{
+  "id": "rs-l3-feature-inventory",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "feature",
+  "plan_expected": true,
+  "summary": "Implement an inventory store across four modules",
+  "prompt": "inventory_store is a multi-module crate with stubbed Store and report functions. Implement merging adds by SKU, quantity-aware removal (drop the item at zero), totals, category totals sorted by category, and the summary string. Work through the modules, run the full test suite, and fix failures before finishing. Do not modify the tests.",
+  "max_turns": 40,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"inventory_store\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod item;\npub mod report;\npub mod store;\n\npub use item::Item;\npub use store::Store;\n",
+    "src/item.rs": "#[derive(Debug, Clone, PartialEq, Eq)]\npub struct Item {\n    pub sku: String,\n    pub category: String,\n    pub quantity: u32,\n    pub unit_cents: u64,\n}\n\nimpl Item {\n    pub fn new(sku: &str, category: &str, quantity: u32, unit_cents: u64) -> Self {\n        Self {\n            sku: sku.to_string(),\n            category: category.to_string(),\n            quantity,\n            unit_cents,\n        }\n    }\n\n    pub fn total_cents(&self) -> u64 {\n        self.unit_cents * u64::from(self.quantity)\n    }\n}\n",
+    "src/store.rs": "use crate::item::Item;\n\n#[derive(Debug, Default)]\npub struct Store {\n    items: Vec<Item>,\n}\n\nimpl Store {\n    pub fn new() -> Self {\n        Self { items: Vec::new() }\n    }\n\n    pub fn add(&mut self, item: Item) {\n        let _ = item;\n        todo!(\"merge quantities for an existing sku\")\n    }\n\n    pub fn remove(&mut self, sku: &str, quantity: u32) -> bool {\n        let _ = (sku, quantity);\n        todo!(\"remove quantity, drop the item when it reaches zero\")\n    }\n\n    pub fn total_cents(&self) -> u64 {\n        todo!(\"sum item totals\")\n    }\n\n    pub fn by_category(&self) -> Vec<(String, u64)> {\n        todo!(\"group totals by category, sorted by category\")\n    }\n\n    pub fn len(&self) -> usize {\n        self.items.len()\n    }\n}\n",
+    "src/report.rs": "use crate::store::Store;\n\npub fn summary(store: &Store) -> String {\n    let _ = store;\n    todo!(\"render 'SKUs: N, total: $D.DD'\")\n}\n",
+    "tests/inventory.rs": "use inventory_store::report::summary;\nuse inventory_store::{Item, Store};\n\nfn item(sku: &str, category: &str, quantity: u32, cents: u64) -> Item {\n    Item::new(sku, category, quantity, cents)\n}\n\n#[test]\nfn adds_and_merges_by_sku() {\n    let mut store = Store::new();\n    store.add(item(\"A1\", \"tools\", 2, 500));\n    store.add(item(\"A1\", \"tools\", 3, 500));\n    assert_eq!(store.len(), 1);\n    assert_eq!(store.total_cents(), 2500);\n}\n\n#[test]\nfn removes_quantities() {\n    let mut store = Store::new();\n    store.add(item(\"A1\", \"tools\", 4, 100));\n    assert!(store.remove(\"A1\", 2));\n    assert_eq!(store.total_cents(), 200);\n    assert!(store.remove(\"A1\", 2));\n    assert_eq!(store.len(), 0);\n    assert!(!store.remove(\"A1\", 1));\n}\n\n#[test]\nfn groups_by_category() {\n    let mut store = Store::new();\n    store.add(item(\"A1\", \"tools\", 1, 500));\n    store.add(item(\"B2\", \"books\", 2, 250));\n    store.add(item(\"C3\", \"tools\", 2, 100));\n    assert_eq!(\n        store.by_category(),\n        vec![(\"books\".to_string(), 500), (\"tools\".to_string(), 700)]\n    );\n}\n\n#[test]\nfn renders_summary() {\n    let mut store = Store::new();\n    store.add(item(\"A1\", \"tools\", 1, 500));\n    store.add(item(\"B2\", \"books\", 2, 250));\n    assert_eq!(summary(&store), \"SKUs: 2, total: $10.00\");\n}\n"
+  },
+  "reference": {
+    "src/store.rs": "use crate::item::Item;\n\n#[derive(Debug, Default)]\npub struct Store {\n    items: Vec<Item>,\n}\n\nimpl Store {\n    pub fn new() -> Self {\n        Self { items: Vec::new() }\n    }\n\n    pub fn add(&mut self, item: Item) {\n        if let Some(existing) = self.items.iter_mut().find(|existing| existing.sku == item.sku) {\n            existing.quantity += item.quantity;\n        } else {\n            self.items.push(item);\n        }\n    }\n\n    pub fn remove(&mut self, sku: &str, quantity: u32) -> bool {\n        if let Some(index) = self.items.iter().position(|item| item.sku == sku) {\n            let item = &mut self.items[index];\n            if item.quantity >= quantity {\n                item.quantity -= quantity;\n                if item.quantity == 0 {\n                    self.items.remove(index);\n                }\n                return true;\n            }\n        }\n        false\n    }\n\n    pub fn total_cents(&self) -> u64 {\n        self.items.iter().map(Item::total_cents).sum()\n    }\n\n    pub fn by_category(&self) -> Vec<(String, u64)> {\n        let mut totals: Vec<(String, u64)> = Vec::new();\n        for item in &self.items {\n            if let Some(entry) = totals\n                .iter_mut()\n                .find(|(category, _)| category == &item.category)\n            {\n                entry.1 += item.total_cents();\n            } else {\n                totals.push((item.category.clone(), item.total_cents()));\n            }\n        }\n        totals.sort_by(|a, b| a.0.cmp(&b.0));\n        totals\n    }\n\n    pub fn len(&self) -> usize {\n        self.items.len()\n    }\n}\n",
+    "src/report.rs": "use crate::store::Store;\n\npub fn summary(store: &Store) -> String {\n    let total = store.total_cents();\n    format!(\"SKUs: {}, total: ${}.{:02}\", store.len(), total / 100, total % 100)\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/store.rs",
+      "text": "fn by_category"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

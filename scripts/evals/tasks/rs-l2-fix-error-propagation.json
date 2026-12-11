@@ -1,0 +1,32 @@
+{
+  "id": "rs-l2-fix-error-propagation",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Port parser panics instead of returning Result",
+  "prompt": "portkit::parse_port panics on invalid input. Change it to `Result<u16, String>`, reject 0 and values above 65535, and make the error text contain `invalid port`. The integration tests in tests/ports.rs define the contract; do not modify them.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"portkit\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod config;\n\npub use config::parse_port;\n",
+    "src/config.rs": "pub fn parse_port(text: &str) -> u16 {\n    text.trim().parse().unwrap()\n}\n",
+    "tests/ports.rs": "use portkit::parse_port;\n\n#[test]\nfn accepts_valid_port() {\n    assert_eq!(parse_port(\"8080\"), Ok(8080));\n}\n\n#[test]\nfn rejects_text() {\n    let err = parse_port(\"abc\").unwrap_err();\n    assert!(err.to_lowercase().contains(\"invalid port\"), \"{err}\");\n}\n\n#[test]\nfn rejects_zero_and_overflow() {\n    assert!(parse_port(\"0\").is_err());\n    assert!(parse_port(\"70000\").is_err());\n}\n"
+  },
+  "reference": {
+    "src/config.rs": "pub fn parse_port(text: &str) -> Result<u16, String> {\n    let trimmed = text.trim();\n    let port: u16 = trimmed\n        .parse()\n        .map_err(|_| format!(\"invalid port: {trimmed:?}\"))?;\n    if port == 0 {\n        return Err(\"invalid port: 0\".to_string());\n    }\n    Ok(port)\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

@@ -1,0 +1,51 @@
+{
+  "id": "rs-l3-bugfix-feature-flags",
+  "tier": "L3",
+  "split": "heldout",
+  "kind": "bugfix",
+  "plan_expected": true,
+  "summary": "Fix feature-gated batch limits under strict",
+  "prompt": "limits has a `strict` Cargo feature. With `--features strict`, max_batch(0) must return 1 and minimum_batch() must return 1, while MAX_BATCH stays 10; without the feature the minimum is 0 and MAX_BATCH is 100. The current code ignores the minimum. Fix it, then run both `cargo test` and `cargo test --features strict`. Do not modify the tests.",
+  "max_turns": 35,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"limits\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[features]\nstrict = []\n",
+    "src/lib.rs": "pub mod batch;\npub mod limits;\n\npub use batch::max_batch;\npub use limits::{minimum_batch, MAX_BATCH};\n",
+    "src/limits.rs": "#[cfg(feature = \"strict\")]\npub const MAX_BATCH: usize = 10;\n\n#[cfg(not(feature = \"strict\"))]\npub const MAX_BATCH: usize = 100;\n\n#[cfg(feature = \"strict\")]\npub fn minimum_batch() -> usize {\n    100\n}\n\n#[cfg(not(feature = \"strict\"))]\npub fn minimum_batch() -> usize {\n    0\n}\n",
+    "src/batch.rs": "use crate::limits::MAX_BATCH;\n\npub fn max_batch(requested: usize) -> usize {\n    requested.min(MAX_BATCH)\n}\n",
+    "tests/limits.rs": "use limits::{max_batch, minimum_batch, MAX_BATCH};\n\n#[test]\nfn caps_at_the_configured_limit() {\n    assert_eq!(max_batch(MAX_BATCH + 5), MAX_BATCH);\n    assert_eq!(max_batch(3), 3);\n}\n\n#[test]\nfn honors_minimum() {\n    #[cfg(feature = \"strict\")]\n    assert_eq!(max_batch(0), 1);\n    #[cfg(not(feature = \"strict\"))]\n    assert_eq!(max_batch(0), 0);\n}\n\n#[test]\nfn minimum_matches_the_feature() {\n    #[cfg(feature = \"strict\")]\n    assert_eq!(minimum_batch(), 1);\n    #[cfg(not(feature = \"strict\"))]\n    assert_eq!(minimum_batch(), 0);\n}\n\n#[test]\nfn limit_matches_the_feature() {\n    #[cfg(feature = \"strict\")]\n    assert_eq!(MAX_BATCH, 10);\n    #[cfg(not(feature = \"strict\"))]\n    assert_eq!(MAX_BATCH, 100);\n}\n"
+  },
+  "reference": {
+    "src/limits.rs": "#[cfg(feature = \"strict\")]\npub const MAX_BATCH: usize = 10;\n\n#[cfg(not(feature = \"strict\"))]\npub const MAX_BATCH: usize = 100;\n\n#[cfg(feature = \"strict\")]\npub fn minimum_batch() -> usize {\n    1\n}\n\n#[cfg(not(feature = \"strict\"))]\npub fn minimum_batch() -> usize {\n    0\n}\n",
+    "src/batch.rs": "use crate::limits::{minimum_batch, MAX_BATCH};\n\npub fn max_batch(requested: usize) -> usize {\n    requested.max(minimum_batch()).min(MAX_BATCH)\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet",
+        "--features",
+        "strict"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/limits.rs",
+      "text": "fn minimum_batch"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

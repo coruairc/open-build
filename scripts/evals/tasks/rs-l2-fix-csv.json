@@ -1,0 +1,30 @@
+{
+  "id": "rs-l2-fix-csv",
+  "tier": "L2",
+  "split": "heldout",
+  "kind": "bugfix",
+  "summary": "CSV splitter breaks quoted fields",
+  "prompt": "split_row splits on every comma, so quoted fields containing commas and escaped double quotes are corrupted. Implement a small state machine that handles quoted fields and doubled quotes. Do not modify the tests.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"csvline\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn split_row(line: &str) -> Vec<String> {\n    line.split(',')\n        .map(|field| field.trim().to_string())\n        .collect()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn simple_row() {\n        assert_eq!(split_row(\"a,b,c\"), vec![\"a\", \"b\", \"c\"]);\n    }\n\n    #[test]\n    fn quoted_comma() {\n        assert_eq!(split_row(\"a,\\\"b,c\\\",d\"), vec![\"a\", \"b,c\", \"d\"]);\n    }\n\n    #[test]\n    fn escaped_quote() {\n        assert_eq!(split_row(\"\\\"say \\\"\\\"hi\\\"\\\"\\\",x\"), vec![\"say \\\"hi\\\"\", \"x\"]);\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub fn split_row(line: &str) -> Vec<String> {\n    let mut fields = Vec::new();\n    let mut field = String::new();\n    let mut quoted = false;\n    let mut chars = line.chars().peekable();\n    while let Some(ch) = chars.next() {\n        match ch {\n            '\"' if quoted && chars.peek() == Some(&'\"') => {\n                field.push('\"');\n                chars.next();\n            }\n            '\"' => quoted = !quoted,\n            ',' if !quoted => {\n                fields.push(field.trim().to_string());\n                field.clear();\n            }\n            _ => field.push(ch),\n        }\n    }\n    fields.push(field.trim().to_string());\n    fields\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn simple_row() {\n        assert_eq!(split_row(\"a,b,c\"), vec![\"a\", \"b\", \"c\"]);\n    }\n\n    #[test]\n    fn quoted_comma() {\n        assert_eq!(split_row(\"a,\\\"b,c\\\",d\"), vec![\"a\", \"b,c\", \"d\"]);\n    }\n\n    #[test]\n    fn escaped_quote() {\n        assert_eq!(split_row(\"\\\"say \\\"\\\"hi\\\"\\\"\\\",x\"), vec![\"say \\\"hi\\\"\", \"x\"]);\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

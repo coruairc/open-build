@@ -1,0 +1,39 @@
+{
+  "id": "rs-l3-bugfix-state-machine",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "bugfix",
+  "plan_expected": true,
+  "summary": "Fix three order state-machine bugs",
+  "prompt": "order_fsm has three defects: cancelling a paid order is rejected, a delivered order can be cancelled, and shipping increments the parcel counter by two. Fix the machine so the tests pass. Run the full suite and do not modify the tests.",
+  "max_turns": 35,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"order_fsm\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod events;\npub mod machine;\n",
+    "src/events.rs": "#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum Event {\n    Pay,\n    Ship,\n    Deliver,\n    Cancel,\n}\n",
+    "src/machine.rs": "use crate::events::Event;\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum State {\n    New,\n    Paid,\n    Shipped,\n    Delivered,\n    Cancelled,\n}\n\n#[derive(Debug)]\npub struct Order {\n    state: State,\n    shipped_items: u32,\n}\n\nimpl Order {\n    pub fn new() -> Self {\n        Self {\n            state: State::New,\n            shipped_items: 0,\n        }\n    }\n\n    pub fn state(&self) -> State {\n        self.state\n    }\n\n    pub fn shipped_items(&self) -> u32 {\n        self.shipped_items\n    }\n\n    pub fn apply(&mut self, event: Event) -> Result<(), String> {\n        self.state = match (self.state, event) {\n            (State::New, Event::Pay) => State::Paid,\n            (State::New, Event::Cancel) => State::Cancelled,\n            (State::Paid, Event::Ship) => State::Shipped,\n            (State::Shipped, Event::Deliver) => State::Delivered,\n            (State::Delivered, Event::Cancel) => State::Cancelled,\n            (state, event) => return Err(format!(\"cannot apply {event:?} while {state:?}\")),\n        };\n        if event == Event::Ship {\n            self.shipped_items += 2;\n        }\n        Ok(())\n    }\n}\n",
+    "tests/flow.rs": "use order_fsm::events::Event;\nuse order_fsm::machine::{Order, State};\n\n#[test]\nfn happy_path() {\n    let mut order = Order::new();\n    assert_eq!(order.state(), State::New);\n    order.apply(Event::Pay).unwrap();\n    order.apply(Event::Ship).unwrap();\n    assert_eq!(order.shipped_items(), 1);\n    order.apply(Event::Deliver).unwrap();\n    assert_eq!(order.state(), State::Delivered);\n}\n\n#[test]\nfn cancel_after_payment_is_allowed() {\n    let mut order = Order::new();\n    order.apply(Event::Pay).unwrap();\n    order.apply(Event::Cancel).unwrap();\n    assert_eq!(order.state(), State::Cancelled);\n}\n\n#[test]\nfn delivered_is_terminal() {\n    let mut order = Order::new();\n    order.apply(Event::Pay).unwrap();\n    order.apply(Event::Ship).unwrap();\n    order.apply(Event::Deliver).unwrap();\n    assert!(order.apply(Event::Cancel).is_err());\n    assert_eq!(order.state(), State::Delivered);\n}\n\n#[test]\nfn rejects_out_of_order_events() {\n    let mut order = Order::new();\n    assert!(order.apply(Event::Deliver).is_err());\n    assert!(order.apply(Event::Ship).is_err());\n    assert_eq!(order.state(), State::New);\n}\n"
+  },
+  "reference": {
+    "src/machine.rs": "use crate::events::Event;\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum State {\n    New,\n    Paid,\n    Shipped,\n    Delivered,\n    Cancelled,\n}\n\n#[derive(Debug)]\npub struct Order {\n    state: State,\n    shipped_items: u32,\n}\n\nimpl Order {\n    pub fn new() -> Self {\n        Self {\n            state: State::New,\n            shipped_items: 0,\n        }\n    }\n\n    pub fn state(&self) -> State {\n        self.state\n    }\n\n    pub fn shipped_items(&self) -> u32 {\n        self.shipped_items\n    }\n\n    pub fn apply(&mut self, event: Event) -> Result<(), String> {\n        self.state = match (self.state, event) {\n            (State::New, Event::Pay) => State::Paid,\n            (State::New, Event::Cancel) | (State::Paid, Event::Cancel) => State::Cancelled,\n            (State::Paid, Event::Ship) => State::Shipped,\n            (State::Shipped, Event::Deliver) => State::Delivered,\n            (state, event) => return Err(format!(\"cannot apply {event:?} while {state:?}\")),\n        };\n        if event == Event::Ship {\n            self.shipped_items += 1;\n        }\n        Ok(())\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/machine.rs",
+      "text": "State::Paid, Event::Cancel"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

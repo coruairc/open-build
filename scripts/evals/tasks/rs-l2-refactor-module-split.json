@@ -1,0 +1,46 @@
+{
+  "id": "rs-l2-refactor-module-split",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "refactor",
+  "summary": "Split a tokenizer out of lib.rs into its own module",
+  "prompt": "Move `Lexer` out of src/lib.rs into a new src/lexer.rs module, re-export it as `tokenkit::Lexer`, and keep `count_tokens` working. The public API and tests in tests/api.rs must not change.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"tokenkit\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub struct Lexer<'a> {\n    input: &'a str,\n}\n\nimpl<'a> Lexer<'a> {\n    pub fn new(input: &'a str) -> Self {\n        Self { input }\n    }\n\n    pub fn tokens(&self) -> Vec<String> {\n        self.input\n            .split_whitespace()\n            .map(|token| token.to_string())\n            .collect()\n    }\n}\n\npub fn count_tokens(input: &str) -> usize {\n    Lexer::new(input).tokens().len()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn splits_words() {\n        assert_eq!(Lexer::new(\"a b c\").tokens(), vec![\"a\", \"b\", \"c\"]);\n    }\n\n    #[test]\n    fn counts_words() {\n        assert_eq!(count_tokens(\"one two\"), 2);\n    }\n}\n",
+    "tests/api.rs": "use tokenkit::{count_tokens, Lexer};\n\n#[test]\nfn public_api_still_works() {\n    assert_eq!(Lexer::new(\"a b\").tokens().len(), 2);\n    assert_eq!(count_tokens(\"a b c d\"), 4);\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub mod lexer;\n\npub use lexer::Lexer;\n\npub fn count_tokens(input: &str) -> usize {\n    Lexer::new(input).tokens().len()\n}\n",
+    "src/lexer.rs": "pub struct Lexer<'a> {\n    input: &'a str,\n}\n\nimpl<'a> Lexer<'a> {\n    pub fn new(input: &'a str) -> Self {\n        Self { input }\n    }\n\n    pub fn tokens(&self) -> Vec<String> {\n        self.input\n            .split_whitespace()\n            .map(|token| token.to_string())\n            .collect()\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_exists",
+      "path": "src/lexer.rs"
+    },
+    {
+      "type": "file_contains",
+      "path": "src/lib.rs",
+      "text": "pub mod lexer"
+    },
+    {
+      "type": "file_contains",
+      "path": "src/lib.rs",
+      "text": "pub use lexer::Lexer"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

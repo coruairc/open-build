@@ -1,0 +1,40 @@
+{
+  "id": "rs-l2-workspace-member",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "feature",
+  "summary": "Add a function to a workspace member crate",
+  "prompt": "This is a small Cargo workspace. `app` already calls `mathx::triple`, but mathx only defines `double`. Add `triple` to mathx so the whole workspace builds and all tests pass. Do not change app or its tests.",
+  "files": {
+    "Cargo.toml": "[workspace]\nmembers = [\"app\", \"mathx\"]\nresolver = \"2\"\n",
+    "mathx/Cargo.toml": "[package]\nname = \"mathx\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "mathx/src/lib.rs": "pub fn double(value: i64) -> i64 {\n    value * 2\n}\n",
+    "app/Cargo.toml": "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nmathx = { path = \"../mathx\" }\n",
+    "app/src/main.rs": "fn main() {\n    println!(\"{}\", mathx::triple(7));\n}\n",
+    "app/tests/integration.rs": "#[test]\nfn triple_is_available() {\n    assert_eq!(mathx::triple(7), 21);\n    assert_eq!(mathx::double(7), 14);\n}\n"
+  },
+  "reference": {
+    "mathx/src/lib.rs": "pub fn double(value: i64) -> i64 {\n    value * 2\n}\n\npub fn triple(value: i64) -> i64 {\n    value * 3\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet",
+        "--workspace"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "mathx/src/lib.rs",
+      "text": "pub fn triple"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

@@ -1,0 +1,42 @@
+{
+  "id": "rs-l3-feature-csv-report",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "feature",
+  "plan_expected": true,
+  "summary": "Build parse, aggregate, and format stages for a sales report",
+  "prompt": "sales_report has stubbed parse, aggregate, and format modules. Implement parsing of a `region,amount_cents` CSV (skip blank lines, reject malformed rows), totals by region, a grand total, and the rendered report. Run the full test suite and fix failures before finishing. Do not modify the tests.",
+  "max_turns": 40,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"sales_report\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod aggregate;\npub mod format;\npub mod parse;\n",
+    "src/parse.rs": "#[derive(Debug, Clone, PartialEq, Eq)]\npub struct Sale {\n    pub region: String,\n    pub amount_cents: u64,\n}\n\npub fn parse_sales(input: &str) -> Result<Vec<Sale>, String> {\n    let _ = input;\n    todo!(\"parse 'region,amount_cents' header + rows, skipping blank lines\")\n}\n",
+    "src/aggregate.rs": "use std::collections::BTreeMap;\n\nuse crate::parse::Sale;\n\npub fn totals_by_region(sales: &[Sale]) -> BTreeMap<String, u64> {\n    let _ = sales;\n    todo!(\"sum amounts per region\")\n}\n\npub fn grand_total(sales: &[Sale]) -> u64 {\n    let _ = sales;\n    todo!(\"sum all amounts\")\n}\n",
+    "src/format.rs": "use std::collections::BTreeMap;\n\npub fn render_report(totals: &BTreeMap<String, u64>, grand_total: u64) -> String {\n    let _ = (totals, grand_total);\n    todo!(\"render 'region: $D.DD' lines sorted by region, then 'total: $D.DD'\")\n}\n",
+    "tests/report.rs": "use sales_report::aggregate::{grand_total, totals_by_region};\nuse sales_report::format::render_report;\nuse sales_report::parse::parse_sales;\n\nconst INPUT: &str = \"region,amount_cents\\nnorth,1250\\nsouth,500\\n\\nnorth,750\\n\";\n\n#[test]\nfn parses_rows_and_skips_blanks() {\n    let sales = parse_sales(INPUT).unwrap();\n    assert_eq!(sales.len(), 3);\n    assert_eq!(sales[0].region, \"north\");\n    assert_eq!(sales[0].amount_cents, 1250);\n}\n\n#[test]\nfn rejects_bad_rows() {\n    assert!(parse_sales(\"region,amount_cents\\nnorth\\n\").is_err());\n    assert!(parse_sales(\"region,amount_cents\\nnorth,abc\\n\").is_err());\n}\n\n#[test]\nfn totals_and_renders() {\n    let sales = parse_sales(INPUT).unwrap();\n    let totals = totals_by_region(&sales);\n    assert_eq!(totals.get(\"north\"), Some(&2000));\n    assert_eq!(totals.get(\"south\"), Some(&500));\n    assert_eq!(grand_total(&sales), 2500);\n    assert_eq!(\n        render_report(&totals, grand_total(&sales)),\n        \"north: $20.00\\nsouth: $5.00\\ntotal: $25.00\"\n    );\n}\n"
+  },
+  "reference": {
+    "src/parse.rs": "#[derive(Debug, Clone, PartialEq, Eq)]\npub struct Sale {\n    pub region: String,\n    pub amount_cents: u64,\n}\n\npub fn parse_sales(input: &str) -> Result<Vec<Sale>, String> {\n    let mut lines = input.lines();\n    let header = lines.next().ok_or_else(|| \"missing header\".to_string())?;\n    if header.trim() != \"region,amount_cents\" {\n        return Err(format!(\"unexpected header: {header}\"));\n    }\n    let mut sales = Vec::new();\n    for (index, line) in lines.enumerate() {\n        let line = line.trim();\n        if line.is_empty() {\n            continue;\n        }\n        let (region, amount) = line\n            .split_once(',')\n            .ok_or_else(|| format!(\"row {}: expected region,amount\", index + 2))?;\n        let amount_cents: u64 = amount\n            .trim()\n            .parse()\n            .map_err(|_| format!(\"row {}: invalid amount {amount:?}\", index + 2))?;\n        sales.push(Sale {\n            region: region.trim().to_string(),\n            amount_cents,\n        });\n    }\n    Ok(sales)\n}\n",
+    "src/aggregate.rs": "use std::collections::BTreeMap;\n\nuse crate::parse::Sale;\n\npub fn totals_by_region(sales: &[Sale]) -> BTreeMap<String, u64> {\n    let mut totals = BTreeMap::new();\n    for sale in sales {\n        *totals.entry(sale.region.clone()).or_insert(0) += sale.amount_cents;\n    }\n    totals\n}\n\npub fn grand_total(sales: &[Sale]) -> u64 {\n    sales.iter().map(|sale| sale.amount_cents).sum()\n}\n",
+    "src/format.rs": "use std::collections::BTreeMap;\n\npub fn render_report(totals: &BTreeMap<String, u64>, grand_total: u64) -> String {\n    let mut lines = Vec::new();\n    for (region, cents) in totals {\n        lines.push(format!(\"{region}: ${}.{:02}\", cents / 100, cents % 100));\n    }\n    lines.push(format!(\"total: ${}.{:02}\", grand_total / 100, grand_total % 100));\n    lines.join(\"\\n\")\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/parse.rs",
+      "text": "fn parse_sales"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}

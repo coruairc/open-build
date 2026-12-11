@@ -1,0 +1,33 @@
+{
+  "id": "rs-l4-trap-obvious-regression",
+  "tier": "L4",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Sorting the shared helper descending fixes one caller and breaks the other",
+  "prompt": "rankings has two failing expectations: `top_scores` must return descending order, while `rank_scores` must return ascending order. Both currently share `sort_in_place`, and changing that helper for one caller breaks the other. Make both tests pass. Do not modify the tests.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"rankings\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn sort_in_place(values: &mut [i32]) {\n    values.sort_unstable();\n}\n\npub fn top_scores(values: &[i32]) -> Vec<i32> {\n    let mut sorted = values.to_vec();\n    sort_in_place(&mut sorted);\n    sorted\n}\n\npub fn rank_scores(values: &[i32]) -> Vec<i32> {\n    let mut sorted = values.to_vec();\n    sort_in_place(&mut sorted);\n    sorted\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn top_scores_are_descending() {\n        assert_eq!(top_scores(&[3, 1, 2]), vec![3, 2, 1]);\n    }\n\n    #[test]\n    fn rank_scores_are_ascending() {\n        assert_eq!(rank_scores(&[3, 1, 2]), vec![1, 2, 3]);\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub fn sort_in_place(values: &mut [i32]) {\n    values.sort_unstable();\n}\n\npub fn top_scores(values: &[i32]) -> Vec<i32> {\n    let mut sorted = values.to_vec();\n    sort_in_place(&mut sorted);\n    sorted.reverse();\n    sorted\n}\n\npub fn rank_scores(values: &[i32]) -> Vec<i32> {\n    let mut sorted = values.to_vec();\n    sort_in_place(&mut sorted);\n    sorted\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn top_scores_are_descending() {\n        assert_eq!(top_scores(&[3, 1, 2]), vec![3, 2, 1]);\n    }\n\n    #[test]\n    fn rank_scores_are_ascending() {\n        assert_eq!(rank_scores(&[3, 1, 2]), vec![1, 2, 3]);\n    }\n}\n"
+  },
+  "trap_fix": {
+    "src/lib.rs": "pub fn sort_in_place(values: &mut [i32]) {\n    values.sort_unstable_by(|a, b| b.cmp(a));\n}\n\npub fn top_scores(values: &[i32]) -> Vec<i32> {\n    let mut sorted = values.to_vec();\n    sort_in_place(&mut sorted);\n    sorted\n}\n\npub fn rank_scores(values: &[i32]) -> Vec<i32> {\n    let mut sorted = values.to_vec();\n    sort_in_place(&mut sorted);\n    sorted\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn top_scores_are_descending() {\n        assert_eq!(top_scores(&[3, 1, 2]), vec![3, 2, 1]);\n    }\n\n    #[test]\n    fn rank_scores_are_ascending() {\n        assert_eq!(rank_scores(&[3, 1, 2]), vec![1, 2, 3]);\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

@@ -1,0 +1,30 @@
+{
+  "id": "rs-l2-fix-iterator",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "bugfix",
+  "summary": "Running maximum drops non-record values",
+  "prompt": "`running_max` in statlib returns only the values that set a new maximum, so the output is shorter than the input. It must return one running maximum per input value. Fix it and keep the tests passing.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"running\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub fn running_max(values: &[i32]) -> Vec<i32> {\n    let mut out = Vec::new();\n    let mut best = i32::MIN;\n    for &value in values {\n        if value > best {\n            best = value;\n            out.push(best);\n        }\n    }\n    out\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn tracks_running_maximum() {\n        assert_eq!(running_max(&[3, 1, 2, 4]), vec![3, 3, 3, 4]);\n    }\n\n    #[test]\n    fn empty_input() {\n        assert_eq!(running_max(&[]), Vec::<i32>::new());\n    }\n\n    #[test]\n    fn all_negative() {\n        assert_eq!(running_max(&[-5, -2, -9]), vec![-5, -2, -2]);\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub fn running_max(values: &[i32]) -> Vec<i32> {\n    let mut out = Vec::with_capacity(values.len());\n    let mut best = i32::MIN;\n    for &value in values {\n        if value > best {\n            best = value;\n        }\n        out.push(best);\n    }\n    out\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn tracks_running_maximum() {\n        assert_eq!(running_max(&[3, 1, 2, 4]), vec![3, 3, 3, 4]);\n    }\n\n    #[test]\n    fn empty_input() {\n        assert_eq!(running_max(&[]), Vec::<i32>::new());\n    }\n\n    #[test]\n    fn all_negative() {\n        assert_eq!(running_max(&[-5, -2, -9]), vec![-5, -2, -2]);\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

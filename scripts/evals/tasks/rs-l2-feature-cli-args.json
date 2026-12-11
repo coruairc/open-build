@@ -1,0 +1,30 @@
+{
+  "id": "rs-l2-feature-cli-args",
+  "tier": "L2",
+  "split": "tune",
+  "kind": "feature",
+  "summary": "Implement dependency-free CLI argument parsing",
+  "prompt": "argmini::parse_args is a stub. Implement it: `--count N` and `--count=N` set count (default 1, invalid values are errors), `--verbose` sets verbose, and any other argument returns an error containing `unknown`. Do not modify the tests.",
+  "files": {
+    "Cargo.toml": "[package]\nname = \"argmini\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "#[derive(Debug, Default, PartialEq, Eq)]\npub struct Options {\n    pub count: u32,\n    pub verbose: bool,\n}\n\npub fn parse_args(args: &[&str]) -> Result<Options, String> {\n    todo!(\"implement argument parsing\")\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn defaults() {\n        assert_eq!(parse_args(&[]).unwrap(), Options { count: 1, verbose: false });\n    }\n\n    #[test]\n    fn parses_separate_count() {\n        let opts = parse_args(&[\"--count\", \"3\"]).unwrap();\n        assert_eq!(opts.count, 3);\n    }\n\n    #[test]\n    fn parses_joined_count() {\n        let opts = parse_args(&[\"--count=4\", \"--verbose\"]).unwrap();\n        assert_eq!(opts, Options { count: 4, verbose: true });\n    }\n\n    #[test]\n    fn rejects_unknown_flags() {\n        let err = parse_args(&[\"--bogus\"]).unwrap_err();\n        assert!(err.contains(\"unknown\"), \"{err}\");\n    }\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "#[derive(Debug, Default, PartialEq, Eq)]\npub struct Options {\n    pub count: u32,\n    pub verbose: bool,\n}\n\npub fn parse_args(args: &[&str]) -> Result<Options, String> {\n    let mut options = Options { count: 1, verbose: false };\n    let mut index = 0;\n    while index < args.len() {\n        let arg = args[index];\n        if arg == \"--verbose\" {\n            options.verbose = true;\n            index += 1;\n        } else if let Some(value) = arg.strip_prefix(\"--count=\") {\n            options.count = value\n                .parse()\n                .map_err(|_| format!(\"invalid count: {value}\"))?;\n            index += 1;\n        } else if arg == \"--count\" {\n            let value = args\n                .get(index + 1)\n                .ok_or_else(|| \"missing value for --count\".to_string())?;\n            options.count = value\n                .parse()\n                .map_err(|_| format!(\"invalid count: {value}\"))?;\n            index += 2;\n        } else {\n            return Err(format!(\"unknown argument: {arg}\"));\n        }\n    }\n    Ok(options)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn defaults() {\n        assert_eq!(parse_args(&[]).unwrap(), Options { count: 1, verbose: false });\n    }\n\n    #[test]\n    fn parses_separate_count() {\n        let opts = parse_args(&[\"--count\", \"3\"]).unwrap();\n        assert_eq!(opts.count, 3);\n    }\n\n    #[test]\n    fn parses_joined_count() {\n        let opts = parse_args(&[\"--count=4\", \"--verbose\"]).unwrap();\n        assert_eq!(opts, Options { count: 4, verbose: true });\n    }\n\n    #[test]\n    fn rejects_unknown_flags() {\n        let err = parse_args(&[\"--bogus\"]).unwrap_err();\n        assert!(err.contains(\"unknown\"), \"{err}\");\n    }\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    }
+  ],
+  "init_git": true,
+  "fails_before": true,
+  "timeout_s": 600,
+  "max_turns": 15
+}

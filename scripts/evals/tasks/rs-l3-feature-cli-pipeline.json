@@ -1,0 +1,44 @@
+{
+  "id": "rs-l3-feature-cli-pipeline",
+  "tier": "L3",
+  "split": "tune",
+  "kind": "feature",
+  "plan_expected": true,
+  "summary": "Implement a parse/filter/stats/render pipeline with a binary",
+  "prompt": "pipeline has stubbed parse, filter, stats, and run functions plus a small binary. Implement whitespace/comma-separated integer parsing, an even-value filter, a (count, min, max) summary with (0,0,0) for empty input, and the run string. Run the full test suite and fix failures before finishing. Do not modify the tests.",
+  "max_turns": 40,
+  "timeout_s": 900,
+  "files": {
+    "Cargo.toml": "[package]\nname = \"pipeline\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    "src/lib.rs": "pub mod filter;\npub mod parse;\npub mod stats;\n\npub fn run(input: &str) -> Result<String, String> {\n    let _ = input;\n    todo!(\"parse, keep evens, and render 'count=N min=X max=Y'\")\n}\n",
+    "src/parse.rs": "pub fn parse_numbers(input: &str) -> Result<Vec<i64>, String> {\n    let _ = input;\n    todo!(\"split on whitespace and commas, reject non-numbers\")\n}\n",
+    "src/filter.rs": "pub fn keep_even(values: &[i64]) -> Vec<i64> {\n    let _ = values;\n    todo!(\"keep values divisible by two\")\n}\n",
+    "src/stats.rs": "pub fn summary(values: &[i64]) -> (usize, i64, i64) {\n    let _ = values;\n    todo!(\"return (count, min, max), or (0, 0, 0) when empty\")\n}\n",
+    "src/main.rs": "fn main() {\n    let input = std::env::args().nth(1).unwrap_or_default();\n    match pipeline::run(&input) {\n        Ok(text) => println!(\"{text}\"),\n        Err(err) => {\n            eprintln!(\"error: {err}\");\n            std::process::exit(1);\n        }\n    }\n}\n",
+    "tests/pipeline.rs": "use pipeline::filter::keep_even;\nuse pipeline::parse::parse_numbers;\nuse pipeline::run;\nuse pipeline::stats::summary;\n\n#[test]\nfn parses_whitespace_and_commas() {\n    assert_eq!(parse_numbers(\"1 2, 3\\n4\").unwrap(), vec![1, 2, 3, 4]);\n}\n\n#[test]\nfn rejects_non_numbers() {\n    assert!(parse_numbers(\"1 x 3\").is_err());\n}\n\n#[test]\nfn filters_even_values() {\n    assert_eq!(keep_even(&[1, 2, 3, 4]), vec![2, 4]);\n}\n\n#[test]\nfn summarizes() {\n    assert_eq!(summary(&[3, 1, 8]), (3, 1, 8));\n    assert_eq!(summary(&[]), (0, 0, 0));\n}\n\n#[test]\nfn runs_the_pipeline() {\n    assert_eq!(run(\"1 2 3 4 5 6\").unwrap(), \"count=3 min=2 max=6\");\n}\n"
+  },
+  "reference": {
+    "src/lib.rs": "pub mod filter;\npub mod parse;\npub mod stats;\n\npub fn run(input: &str) -> Result<String, String> {\n    let values = parse::parse_numbers(input)?;\n    let evens = filter::keep_even(&values);\n    let (count, min, max) = stats::summary(&evens);\n    Ok(format!(\"count={count} min={min} max={max}\"))\n}\n",
+    "src/parse.rs": "pub fn parse_numbers(input: &str) -> Result<Vec<i64>, String> {\n    let mut values = Vec::new();\n    for token in input.split(|ch: char| ch.is_whitespace() || ch == ',') {\n        if token.is_empty() {\n            continue;\n        }\n        let value: i64 = token\n            .parse()\n            .map_err(|_| format!(\"invalid number: {token}\"))?;\n        values.push(value);\n    }\n    Ok(values)\n}\n",
+    "src/filter.rs": "pub fn keep_even(values: &[i64]) -> Vec<i64> {\n    values\n        .iter()\n        .copied()\n        .filter(|value| value % 2 == 0)\n        .collect()\n}\n",
+    "src/stats.rs": "pub fn summary(values: &[i64]) -> (usize, i64, i64) {\n    if values.is_empty() {\n        return (0, 0, 0);\n    }\n    let min = values.iter().copied().min().unwrap_or(0);\n    let max = values.iter().copied().max().unwrap_or(0);\n    (values.len(), min, max)\n}\n"
+  },
+  "checks": [
+    {
+      "type": "command",
+      "cmd": [
+        "cargo",
+        "test",
+        "--offline",
+        "--quiet"
+      ]
+    },
+    {
+      "type": "file_contains",
+      "path": "src/main.rs",
+      "text": "pipeline::run"
+    }
+  ],
+  "init_git": true,
+  "fails_before": true
+}
