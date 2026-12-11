@@ -303,6 +303,11 @@ fn revoked_sampling_info() -> xai_grok_sampler::SamplingErrorInfo {
     }
 }
 
+/// Messages-backed models never see `use_tool`'s file forms: the Anthropic Messages API rejects
+/// the schema's root-level union (`oneOf`) with HTTP 400, which fails every turn.
+fn mcp_file_forms_hidden_for(api_backend: &xai_grok_sampling_types::ApiBackend) -> bool {
+    matches!(api_backend, xai_grok_sampling_types::ApiBackend::Messages)
+}
 impl SessionActor {
     pub(super) async fn prepare_tool_definitions_timed(&self) -> (Vec<ToolDefinition>, u64) {
         let prep_span = region::Region::from_span(tracing::info_span!(
@@ -444,9 +449,10 @@ impl SessionActor {
     /// root-level union (`oneOf`) with HTTP 400, which fails every turn. Checked per request because a model switch
     /// mid-session keeps the finalized toolset.
     pub(crate) async fn mcp_file_forms_hidden(&self) -> bool {
-        // MCP file forms were hidden only on the Messages backend, which has been removed.
-        let _ = self.chat_state_handle.get_sampling_config().await;
-        false
+        self.chat_state_handle
+            .get_sampling_config()
+            .await
+            .is_some_and(|config| mcp_file_forms_hidden_for(&config.api_backend))
     }
 
     pub(super) fn model_auth_facts(&self, model_id: &str) -> crate::agent::config::ModelAuthFacts {
@@ -2349,5 +2355,20 @@ mod stream_drain_tests {
             "sampling result revoked by turn cancellation or rewind"
         );
         assert!(!result.is_retryable);
+    }
+}
+
+#[cfg(test)]
+mod mcp_file_forms_hidden_tests {
+    use super::mcp_file_forms_hidden_for;
+    use xai_grok_sampling_types::ApiBackend;
+
+    /// The Messages schema rejects `use_tool`'s file forms; every other backend keeps them.
+    #[test]
+    fn messages_model_hides_mcp_file_forms() {
+        assert!(mcp_file_forms_hidden_for(&ApiBackend::Messages));
+        for backend in [ApiBackend::ChatCompletions, ApiBackend::Responses] {
+            assert!(!mcp_file_forms_hidden_for(&backend));
+        }
     }
 }

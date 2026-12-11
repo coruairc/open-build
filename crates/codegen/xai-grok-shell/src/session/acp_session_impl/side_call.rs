@@ -89,11 +89,15 @@ pub(crate) struct SideCallSetup {
 }
 
 pub(super) fn should_strip_side_call_reasoning(
-    _backend: crate::sampling::ApiBackend,
-    _reasoning_effort: Option<xai_grok_sampling_types::ReasoningEffort>,
+    backend: crate::sampling::ApiBackend,
+    reasoning_effort: Option<xai_grok_sampling_types::ReasoningEffort>,
 ) -> bool {
-    // The Messages backend has been removed; Chat Completions keeps side-call reasoning.
-    false
+    // Messages replays reasoning as thinking blocks; without an effort that maps to a
+    // top-level thinking configuration the API rejects the modified history.
+    matches!(backend, crate::sampling::ApiBackend::Messages)
+        && reasoning_effort
+            .and_then(|effort| effort.to_messages_api())
+            .is_none()
 }
 
 impl SessionActor {
@@ -168,8 +172,38 @@ impl SessionActor {
 
 #[cfg(test)]
 mod tests {
-    use super::PromptCacheUsage;
-    use xai_grok_sampling_types::TokenUsage;
+    use super::{PromptCacheUsage, should_strip_side_call_reasoning};
+    use crate::sampling::ApiBackend;
+    use xai_grok_sampling_types::{ReasoningEffort, TokenUsage};
+
+    /// Messages strips replayed reasoning only when no effort maps to a top-level
+    /// thinking configuration; every other backend keeps the history byte-identical.
+    #[test]
+    fn messages_side_call_strips_reasoning_without_effort() {
+        assert!(should_strip_side_call_reasoning(ApiBackend::Messages, None));
+        assert!(should_strip_side_call_reasoning(
+            ApiBackend::Messages,
+            Some(ReasoningEffort::None)
+        ));
+        assert!(should_strip_side_call_reasoning(
+            ApiBackend::Messages,
+            Some(ReasoningEffort::Minimal)
+        ));
+        assert!(!should_strip_side_call_reasoning(
+            ApiBackend::Messages,
+            Some(ReasoningEffort::Xhigh)
+        ));
+        for backend in [ApiBackend::ChatCompletions, ApiBackend::Responses] {
+            assert!(
+                !should_strip_side_call_reasoning(backend.clone(), None),
+                "{backend:?} keeps side-call reasoning",
+            );
+            assert!(
+                !should_strip_side_call_reasoning(backend.clone(), Some(ReasoningEffort::Xhigh)),
+                "{backend:?} keeps side-call reasoning",
+            );
+        }
+    }
 
     #[test]
     fn prompt_cache_usage_projects_provider_buckets_and_rates() {

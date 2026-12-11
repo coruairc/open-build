@@ -127,6 +127,12 @@ mod two_pass_prefire_helper_tests;
 #[cfg(test)]
 #[path = "compaction_verbatim_input_tests.rs"]
 mod verbatim_input_tests;
+/// Both compaction strip flags share this rule: replaying reasoning as-is is safe on Chat
+/// Completions and Responses, but the Messages API rejects a modified thinking block, so a
+/// Messages session strips reasoning from the two-pass prefix and from the summary.
+fn compaction_strips_reasoning(api_backend: Option<&ApiBackend>) -> bool {
+    api_backend.is_some_and(|backend| matches!(backend, ApiBackend::Messages))
+}
 impl SessionActor {
     /// Two-pass is active for this session when the flag resolved on at build and the agent is not one that keeps its single short self-summary.
     pub(crate) fn two_pass_active(&self) -> bool {
@@ -252,8 +258,7 @@ impl SessionActor {
             return PrefireOutcome::EmptySplit.into();
         }
         let sampling_cfg = self.chat_state_handle.get_sampling_config().await;
-        // Chat Completions is the only backend and it never strips reasoning.
-        let strips = false;
+        let strips = compaction_strips_reasoning(sampling_cfg.as_ref().map(|c| &c.api_backend));
         let model_slug = sampling_cfg
             .as_ref()
             .map(|c| c.model.to_string())
@@ -951,8 +956,9 @@ impl SessionActor {
             );
             span.record("compaction_trigger", trigger_str);
         }
-        // Chat Completions is the only backend and it never strips reasoning.
-        let summary_strips_reasoning = false;
+        // Chat Completions and Responses never strip reasoning; Messages does (see the helper).
+        let summary_strips_reasoning =
+            compaction_strips_reasoning(sampling_config.as_ref().map(|c| &c.api_backend));
         let model_id = sampling_config.map(|c| c.model).unwrap_or_default();
         let compaction = xai_grok_telemetry::events::CompactionScope::begin(
             xai_grok_telemetry::events::CompactionBeginParams {
@@ -2495,3 +2501,19 @@ impl SessionActor {
 #[cfg(test)]
 #[path = "compaction_inline_auto_compact_flow_tests.rs"]
 mod inline_auto_compact_flow_tests;
+
+#[cfg(test)]
+mod compaction_strip_reasoning_tests {
+    use super::compaction_strips_reasoning;
+    use xai_grok_sampling_types::ApiBackend;
+
+    /// Both flags (the two-pass prefix and the summary) strip only for a Messages session.
+    #[test]
+    fn messages_compaction_flags_strip_reasoning() {
+        assert!(compaction_strips_reasoning(Some(&ApiBackend::Messages)));
+        for backend in [ApiBackend::ChatCompletions, ApiBackend::Responses] {
+            assert!(!compaction_strips_reasoning(Some(&backend)));
+        }
+        assert!(!compaction_strips_reasoning(None));
+    }
+}
