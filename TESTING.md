@@ -9,19 +9,18 @@ or observable state.
 - **Live checks (§3) and installer/container/release (§5):** another ~25–40
   minutes; §3 needs a real key, §5 does not.
 
-> Status (2026-11-26): the last **recorded** full gate run was green on
-> 2026-11-23 — exit 0, step 1 (workspace) PASS, step 2 (`config-docs`) PASS,
-> leak scan PASS; `results=308`, `binaries=219`, `doctests=89`. Test binaries
-> landed after that refresh (`xai-grok-pager-bin`'s `headless_loop_items` and
-> `version_paths`, among others), so **the checked-in
-> `scripts/test-gate.expected` (308 results / 219 binaries) is stale**. Run
-> `scripts/test-gate.sh --refresh-expected` to a green finish and commit the new
-> counts before quoting a number. Evidence for the 2026-11-23 run is under
-> `docs/evidence/01-truth-baseline/test-gate/`. The live DeepSeek smoke test and
-> the runtime egress audit were last green on the author's machine (2026-10-07).
-> `scripts/check-egress.sh --strict` is red on this tree for three pre-existing
-> source strings (see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)). Some surfaces
-> remain unexercised: see [Not exercised yet](#not-exercised-yet).
+> Status (2026-11-27): the checked-in `scripts/test-gate.expected` carries the
+> counts from the last full green gate — exit 0, step 1 (workspace) PASS, step 2
+> (`config-docs`) PASS, leak scan PASS; `results=310`, `binaries=221`,
+> `doctests=89` (refreshed from a green run at `e79aef5b`, `be923015`). The final
+> tree is re-gated as part of the freeze (06-05 Task 2); §6 records that run.
+> The earlier 2026-11-23 run (308/219/89) stays under
+> `docs/evidence/01-truth-baseline/test-gate/` as the record of that tree. The
+> live DeepSeek smoke test and the runtime egress audit were last green on the
+> author's machine (2026-10-07). `scripts/check-egress.sh --strict` exits 0; the
+> three test-only strings are covered by the line-scoped, reasoned
+> `egress-allow:` marker (see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)). Some
+> surfaces remain unexercised: see [Not exercised yet](#not-exercised-yet).
 
 ## Disk budget
 
@@ -79,7 +78,7 @@ or observable state.
 | 8 | `scripts/smoke-test.sh` | 8 checks, `8 passed, 0 failed`, exit 0. Covers: `/models` lists `deepseek-v4-pro` + `deepseek-flash`; plain + streamed chat; a 3-turn thinking tool chain (`num_turns >= 3`); usage carries `reasoning_tokens` + cache fields; `deepseek-flash` and the hidden `deepseek-v4-flash` alias accepted; `cached_tokens == prompt_cache_hit_tokens` on a cache hit. Without a key: `FAIL  API key present — set DEEPSEEK_API_KEY or DEEPSEEK_BUILD_API_KEY`, then `0 passed, 1 failed`, exit 1. The key is never printed. |
 | 9 | `scripts/egress-check.sh` (5–10 min) | `EGRESS-CHECK PASS`, `EGRESS_VIOLATIONS=0`, exit 0. Runs a real model-driven session (shell, edit, `web_fetch`, local MCP, forced compaction, resume) under an LD_PRELOAD connect/send logger; the destination table shows only `api.deepseek.com:443`, the `web_fetch` host, loopback, and AF_UNIX. Without a key it exits 2 with `FAIL API key missing`. LD_PRELOAD limits apply — see `KNOWN-ISSUES.md`; `strace -f -e trace=connect,sendto,sendmsg` is the kernel-level alternative where available. |
 | 10 | `scripts/key-leak-check.sh` (no real key) | `PASS fake key absent from N saved file(s) and captured output`, exit 0. Runs the binary with a fake key in an isolated `HOME` and scans logs/sessions/stdout/stderr. |
-| 11 | `scripts/check-egress.sh --strict` (no key) | **Known red baseline on this tree:** exit 1, `HARD EGRESS VIOLATION: forbidden destination/host strings found:` with `(3 hard hits total; …)` — three pre-existing source/test strings (`api.x.ai`, `grok.com`, `gs://bucket`; see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)). The script exits at the HARD stage, before the SOFT branding scan runs. Phase 5 / FREEZE-03 owns the fixture fix; until then exit 1 here is the expected baseline, not a broken tree (matches the status banner above). |
+| 11 | `scripts/check-egress.sh --strict` (no key) | exit 0: `HARD egress gate: OK`, and the SOFT branding scan reports zero. The three test-only strings (`api.x.ai`, `grok.com`, `gs://bucket`) are suppressed line-by-line by the reasoned `egress-allow:` marker (see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)). |
 | 12 | `scripts/sandbox-run.sh --version` (no key) | prints the version; needs no network. |
 | 13 | `scripts/sandbox-run.sh -p "print hello"` (key) | the session completes; any destination other than the provider + loopback is refused and printed as `sandbox-run: BLOCKED connect ...` with the destination address (IPv4 or IPv6). To see the `web_fetch` host refused, ask it in the same session to fetch `https://example.com/` (`web_fetch` must be enabled) |
 
@@ -133,18 +132,19 @@ Launch the binary and approve tool calls as prompted.
   arithmetic (`results == binaries + doctests == expected`), never the tail of
   the log; `results` counts one top-level `test result:` line per cargo target
   block. Both cargo steps run with `DEEPSEEK_API_KEY`,
-  `DEEPSEEK_BUILD_API_KEY` and `XAI_API_KEY` unset. The last recorded full run
-  was 2026-11-23 (exit 0; `results=308`, `binaries=219`, `doctests=89`; step 1
-  31,913 passed / 0 failed / 386 ignored; `config-docs` 6,201 passed / 0 failed /
-  4 ignored). Raw `test result:` lines were 309 because `xai_tty_utils`'s
+  `DEEPSEEK_BUILD_API_KEY` and `XAI_API_KEY` unset. The checked-in
+  `scripts/test-gate.expected` was seeded by the 2026-11-26 refresh: exit 0;
+  `results=310`, `binaries=221`, `doctests=89`; both cargo steps and the leak
+  scan PASS (clean tree at `e79aef5b`, commit `be923015`). The earlier
+  2026-11-23 run is the historical record of that tree: `results=308`,
+  `binaries=219`, `doctests=89`; step 1 31,913 passed / 0 failed / 386 ignored;
+  `config-docs` 6,201 passed / 0 failed / 4 ignored; raw `test result:` lines
+  were 309 because `xai_tty_utils`'s
   `stderr_redirect_roundtrip_subprocess` re-runs its own test binary with
-  inherited stdout. Evidence:
+  inherited stdout. Evidence for that run:
   [`docs/evidence/01-truth-baseline/test-gate/`](docs/evidence/01-truth-baseline/test-gate/).
-  **Those counts are stale for the current tree:** test binaries added after the
-  refresh (`xai-grok-pager-bin`'s `headless_loop_items` and `version_paths`,
-  among others) change the target count, so re-run
-  `scripts/test-gate.sh --refresh-expected` green and commit the new
-  `scripts/test-gate.expected` before quoting a suite size.
+  The freeze's final-tree gate (06-05 Task 2) re-runs `scripts/test-gate.sh` in
+  full mode; that run is the record for the frozen commit.
 - **The expected count is checked in** at `scripts/test-gate.expected`, with its
   provenance header (refresh command, commit, UTC date, the three numbers). Only
   a fully green `scripts/test-gate.sh --refresh-expected` rewrites it; edit it by

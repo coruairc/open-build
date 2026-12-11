@@ -3,8 +3,9 @@
 Honest list of what is incomplete or broken at this revision. Nothing here is
 hidden behind a "temporary" flag; where code remains it is called out. Claims are
 against `main` at the Phase 5.1 close (2026-11-26, `0d276f85`). The test state is
-last recorded 2026-11-23 (and its expected count is now stale, see below); the
-distribution, container and Windows notes were refreshed 2026-11-26.
+last recorded 2026-11-26, with the checked-in expected counts refreshed that day
+(see below); the distribution, container and Windows notes were refreshed
+2026-11-26.
 
 ## Build & tests
 
@@ -26,15 +27,17 @@ distribution, container and Windows notes were refreshed 2026-11-26.
   inside `scripts/test-gate.sh`. Separately, three config tests fail when
   `DEEPSEEK_API_KEY` is exported; the gate unsets it (see the entry above).
 
-- **The full workspace run is green under the gate (seeded 2026-11-21,
-  confirmed 2026-11-23).** `scripts/test-gate.sh` exits 0: step 1
+- **The full workspace run is green under the gate (historical runs seeded
+  2026-11-21, confirmed 2026-11-23; expected counts refreshed 2026-11-26).**
+  `scripts/test-gate.sh` exits 0: step 1
   `cargo test --workspace --no-fail-fast -- --test-threads=4` PASS, step 2
   `cargo test -p xai-grok-shell --lib --features config-docs -j 1` PASS, leak
-  scan PASS; `results=308`, `binaries=219`, `doctests=89`, `expected=308`
-  (checked in at `scripts/test-gate.expected`). Completeness is asserted
-  arithmetically — `results` counts one top-level `test result:` line per cargo
-  target block — and never inferred from the log tail. Raw `test result:`
-  lines are 309 because `xai_tty_utils`'s
+  scan PASS. The 2026-11-23 run's counts — `results=308`, `binaries=219`,
+  `doctests=89`, `expected=308` — are the historical record of that tree; the
+  checked-in file now reads 310/221/89 (see the end of this entry). Completeness
+  is asserted arithmetically — `results` counts one top-level `test result:`
+  line per cargo target block — and never inferred from the log tail. For that
+  2026-11-23 run, raw `test result:` lines were 309 because `xai_tty_utils`'s
   `stderr_redirect_roundtrip_subprocess` re-runs its own test binary with
   inherited stdout. Evidence: `docs/evidence/01-truth-baseline/test-gate/`.
   **The 2026-10-09 figure "31,939 passed / 2 failed / 388 ignored across 307
@@ -138,14 +141,15 @@ distribution, container and Windows notes were refreshed 2026-11-26.
 
 ## Network / egress
 
-- **`scripts/check-egress.sh --strict` is red on this tree (baseline,
-  re-checked 2026-11-26).** It exits 1 with 3 HARD hits, all pre-existing
-  source/test strings:
+- **`scripts/check-egress.sh --strict` exits 0 (fixed 2026-11-27).** The gate
+  supports a line-scoped, reasoned `egress-allow:` marker (verified
+  non-vacuous), and the three pre-existing test-only strings use it:
   `crates/codegen/xai-grok-shell-base/src/util/mod.rs:422-423` (`api.x.ai`,
-  `grok.com`) and `crates/codegen/xai-grok-shell/src/agent/config_tests.rs:2768`
-  (`gs://bucket`). Phase 1 does not fix the gate (out of scope); the red
-  baseline is recorded so the test gate's green cannot be mistaken for a green
-  egress gate. `scripts/egress-check.sh` (runtime audit) is unchanged.
+  `grok.com`, a negative security assertion) and
+  `crates/codegen/xai-grok-shell/src/agent/config_tests.rs:2768` (`gs://bucket`,
+  a config fixture). History: before the marker the gate exited 1 on those three
+  lines (baseline re-checked 2026-11-26); the red wording that stood here is
+  superseded. `scripts/egress-check.sh` (runtime audit) is unchanged.
 - **Extended runtime egress verified (2026-10-07)** with
   `scripts/egress-check.sh` — an LD_PRELOAD logger that allows-and-logs
   `connect`/`sendto`/`sendmsg`/`sendmmsg`/`getaddrinfo` from the binary and its
