@@ -54,6 +54,24 @@ const AGENT_PRODUCT: &str = xai_grok_brand::NAME;
 /// value wins because it is applied after this default.
 const DEFAULT_ANTHROPIC_VERSION: &str = "2023-06-01";
 
+/// First `anthropic-version` (inclusive) that rejects `temperature`, `top_p`, and
+/// `top_k` on every model. The effective header may be the default or an
+/// `extra_headers` override.
+const SAMPLING_PARAMS_REMOVED_ANTHROPIC_VERSION: (u32, u32, u32) = (2026, 10, 21);
+
+/// Parse an `anthropic-version` date (`YYYY-MM-DD`). Anything else is not comparable
+/// and leaves the default behavior in place.
+fn parse_anthropic_version(value: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = value.trim().split('-');
+    let year = parts.next()?.parse().ok()?;
+    let month = parts.next()?.parse().ok()?;
+    let day = parts.next()?.parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((year, month, day))
+}
+
 /// Conservative fallback `max_tokens` for the Messages API when neither the request nor
 /// the client defaults supply one. The provider requires a positive value.
 const ANTHROPIC_DEFAULT_MAX_TOKENS: u32 = 8192;
@@ -1753,12 +1771,29 @@ impl SamplingClient {
                 .unwrap_or(ANTHROPIC_DEFAULT_MAX_TOKENS);
         }
 
-        if request.inner.temperature.is_none() {
-            request.inner.temperature = self.defaults.temperature;
-        }
+        // `anthropic-version` 2026-10-21 and later reject the sampling parameters on
+        // every model, even when the converter supplied them. The effective header is
+        // the compiled default unless `extra_headers` overrode it (HeaderMap lookups are
+        // case-insensitive).
+        let sampling_params_rejected = self
+            .default_headers
+            .get("anthropic-version")
+            .and_then(|value| value.to_str().ok())
+            .and_then(parse_anthropic_version)
+            .is_some_and(|version| version >= SAMPLING_PARAMS_REMOVED_ANTHROPIC_VERSION);
 
-        if request.inner.top_p.is_none() {
-            request.inner.top_p = self.defaults.top_p;
+        if sampling_params_rejected {
+            request.inner.temperature = None;
+            request.inner.top_p = None;
+            request.inner.top_k = None;
+        } else {
+            if request.inner.temperature.is_none() {
+                request.inner.temperature = self.defaults.temperature;
+            }
+
+            if request.inner.top_p.is_none() {
+                request.inner.top_p = self.defaults.top_p;
+            }
         }
 
         // Enforce the provider's request invariants before send: a positive max_tokens
@@ -2568,14 +2603,16 @@ mod tests {
             .apply_message_defaults(&mut request)
             .expect("defaults apply");
         let body = serde_json::to_value(&request.inner).expect("body serializes");
-        assert_eq!(
-            body.get("temperature").and_then(serde_json::Value::as_f64),
-            Some(0.7)
-        );
-        assert_eq!(
-            body.get("top_p").and_then(serde_json::Value::as_f64),
-            Some(0.9)
-        );
+        let temperature = body
+            .get("temperature")
+            .and_then(serde_json::Value::as_f64)
+            .expect("temperature present");
+        assert!((temperature - 0.7).abs() < 0.001, "temperature: {body}");
+        let top_p = body
+            .get("top_p")
+            .and_then(serde_json::Value::as_f64)
+            .expect("top_p present");
+        assert!((top_p - 0.9).abs() < 0.001, "top_p: {body}");
     }
 
     /// The serialized StreamingChatRequest flattens all ChatCompletionRequest fields at top level.

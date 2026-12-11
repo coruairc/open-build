@@ -305,17 +305,24 @@ pub fn build_messages_request(req: &ConversationRequest) -> crate::messages::Mes
         )
     };
 
-    let tool_choice: Option<ToolChoiceParam> = req.tool_choice.as_ref().map(|tc| match tc {
-        ConversationToolChoice::Auto => ToolChoiceParam::Auto,
-        ConversationToolChoice::Required => ToolChoiceParam::Any,
-        ConversationToolChoice::Function(name) => ToolChoiceParam::Tool { name: name.clone() },
-        ConversationToolChoice::None => ToolChoiceParam::None,
-    });
-
+    // The Messages converter only sends `thinking` when an effort maps to the API,
+    // so that mapping decides whether forced tool choices must downgrade.
     let effort = req
         .reasoning_effort
         .and_then(|e| e.to_messages_api())
         .map(|s| s.to_string());
+    let thinking_enabled = effort.is_some();
+
+    // The API rejects forced (`any`/named) tool choices while thinking is active;
+    // mirror the Chat converter and downgrade them to `auto`.
+    let tool_choice: Option<ToolChoiceParam> = req.tool_choice.as_ref().map(|tc| match tc {
+        ConversationToolChoice::Auto => ToolChoiceParam::Auto,
+        ConversationToolChoice::None => ToolChoiceParam::None,
+        ConversationToolChoice::Required if thinking_enabled => ToolChoiceParam::Auto,
+        ConversationToolChoice::Required => ToolChoiceParam::Any,
+        ConversationToolChoice::Function(_) if thinking_enabled => ToolChoiceParam::Auto,
+        ConversationToolChoice::Function(name) => ToolChoiceParam::Tool { name: name.clone() },
+    });
 
     // A wire schema here suppresses tool calls, so the agent routes structured output through the StructuredOutput tool instead
     let format = req

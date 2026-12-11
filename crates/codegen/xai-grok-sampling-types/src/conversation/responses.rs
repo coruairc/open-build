@@ -91,6 +91,7 @@ pub fn response_to_conversation_items(response: rs::Response) -> Vec<Conversatio
 
 impl From<&ConversationRequest> for rs::CreateResponse {
     fn from(req: &ConversationRequest) -> Self {
+        let (_, instructions) = leading_system_run(req);
         let input = build_responses_input(req);
         let tools = build_responses_tools(req);
 
@@ -125,7 +126,7 @@ impl From<&ConversationRequest> for rs::CreateResponse {
             conversation: None,
             include: None,
             input,
-            instructions: None,
+            instructions,
             max_output_tokens: req.max_output_tokens,
             max_tool_calls: None,
             metadata: None,
@@ -158,11 +159,40 @@ impl From<&ConversationRequest> for rs::CreateResponse {
     }
 }
 
+/// The leading consecutive `System` run becomes the Responses `instructions` string,
+/// joined with a blank line. Later `System` items remain input messages in order, so
+/// moving them out would change the cache prefix.
+///
+/// Returns the number of folded items and the joined instructions (if any).
+fn leading_system_run(req: &ConversationRequest) -> (usize, Option<String>) {
+    let count = req
+        .items
+        .iter()
+        .take_while(|item| matches!(item, ConversationItem::System(_)))
+        .count();
+    if count == 0 {
+        return (0, None);
+    }
+    let instructions = req
+        .items
+        .iter()
+        .take(count)
+        .filter_map(|item| match item {
+            ConversationItem::System(system) => Some(system.content.as_ref()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    (count, Some(instructions))
+}
+
 /// Reasoning items stay top-level siblings rather than folding into the assistant, so the input replays the model's original order.
 pub(super) fn build_responses_input(req: &ConversationRequest) -> rs::InputParam {
+    let (leading_system_items, _) = leading_system_run(req);
     let items: Vec<rs::InputItem> = req
         .items
         .iter()
+        .skip(leading_system_items)
         .flat_map(conversation_item_to_input_items)
         .collect();
     rs::InputParam::Items(items)
@@ -173,8 +203,9 @@ pub(super) fn build_responses_input(req: &ConversationRequest) -> rs::InputParam
 /// by the Responses backend is inserted verbatim at its original position, and an opaque item
 /// from any other backend is skipped so a retained payload never crosses providers.
 pub fn build_responses_input_json(req: &ConversationRequest) -> Vec<serde_json::Value> {
+    let (leading_system_items, _) = leading_system_run(req);
     let mut input = Vec::with_capacity(req.items.len());
-    for item in &req.items {
+    for item in req.items.iter().skip(leading_system_items) {
         if let ConversationItem::OpaqueOutputItem { backend, item } = item {
             if *backend == ApiBackend::Responses {
                 input.push(item.clone());

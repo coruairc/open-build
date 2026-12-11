@@ -431,9 +431,15 @@ fn forced_tool_choice_downgrades_when_thinking_active() {
     }
 
     // Auto and None are untouched.
-    let messages = request(ConversationToolChoice::Auto, Some(crate::ReasoningEffort::High));
+    let messages = request(
+        ConversationToolChoice::Auto,
+        Some(crate::ReasoningEffort::High),
+    );
     assert!(matches!(messages.tool_choice, Some(ToolChoiceParam::Auto)));
-    let messages = request(ConversationToolChoice::None, Some(crate::ReasoningEffort::High));
+    let messages = request(
+        ConversationToolChoice::None,
+        Some(crate::ReasoningEffort::High),
+    );
     assert!(matches!(messages.tool_choice, Some(ToolChoiceParam::None)));
 
     // Without thinking (unset or effort=None) the forced choices survive.
