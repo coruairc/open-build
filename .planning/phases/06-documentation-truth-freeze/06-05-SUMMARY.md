@@ -183,7 +183,7 @@ Each task was committed atomically:
 **3. [Author decision] Freeze re-cut after the security audit**
 - **Found during:** phase verification — the security auditor's non-security observations
 - **Issue:** the first frozen tree (`479e0248`) contained four stale current-state statements: `DECISIONS.md` O6 (Windows "0/5", no zip) and O8 (ACC-01 "Open and blocking"), `KNOWN-ISSUES.md`'s Windows-tier section (no tagged zip, WIN-01…06 pending), and this phase's `06-SUMMARY.md` (06-05 pending). Each contradicted the tree the freeze exists to describe.
-- **Fix:** the author chose a re-cut. The statements were corrected on `main`; `deepseek-build`, the annotated marker tag and `open-build` were moved to the corrected commit (force-with-lease branches, recreated tag). The product tree is byte-identical — every correction is documentation or planning data — so the pre-freeze checklist remains valid.
+- **Fix:** the author chose a re-cut. The statements were corrected on `main` (`573805d4`); `deepseek-build`, the annotated marker tag and `open-build` were moved to that commit (force-with-lease branches; recreated tag object `c335d50c`). The product tree is byte-identical — every correction is documentation or planning data — so the pre-freeze checklist remains valid. GitHub's canonical repository name is now `coruairc/open-build`; the old `coruairc/deepseek-build` URL redirects to it.
 - **Files modified:** `DECISIONS.md`, `KNOWN-ISSUES.md`, `06-SUMMARY.md`, `06-VALIDATION.md`, `06-FREEZE.md`, this SUMMARY
 - **Verification:** the post-re-cut assertions are recorded in `06-FREEZE.md`.
 

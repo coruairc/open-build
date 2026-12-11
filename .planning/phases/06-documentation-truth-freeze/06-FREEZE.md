@@ -1,6 +1,6 @@
 # Phase 6 Freeze Record
 
-**Frozen commit:** the re-cut commit of 2026-12-11 (see § Re-cut; it supersedes the first cut at `479e0248`, which is **not** the frozen tree)
+**Frozen commit:** `573805d4f54d4d587047230225d0038209153ca6` (the re-cut; supersedes the first cut at `479e0248`, which is **not** the frozen tree)
 **Marker tag:** `deepseek-build-freeze-2026-11-27` (annotated, message "DeepSeek entity freeze")
 **Cut and pushed:** 2026-12-11, plan 06-05 (the tag name carries the author's 2026-11-27 decision date)
 
@@ -25,16 +25,59 @@ The author chose a re-cut over fixing forward: the corrections were committed on
 `deepseek-build`, `deepseek-build-freeze-2026-11-27` and `open-build` were all moved to the
 corrected commit (branches force-pushed with lease; the annotated tag recreated). The product
 tree is byte-identical across the re-cut — every correction is documentation or planning data —
-so the pre-freeze checklist below remains valid for the frozen product tree. The exact commit
-and the post-re-cut assertions are recorded by the commit that follows the moved refs.
+so the pre-freeze checklist below remains valid for the frozen product tree. The new frozen
+commit is `573805d4f54d4d587047230225d0038209153ca6`; the refs were pushed `479e0248..573805d4`
+for the two branches (`--force-with-lease`) and the tag was recreated (old object `accdaaa5` →
+`c335d50c`) with the old object pinned in the push lease.
+
+## Assertions — re-cut (2026-12-11)
+
+```
+$ git rev-parse deepseek-build-freeze-2026-11-27^{}
+573805d4f54d4d587047230225d0038209153ca6
+$ git rev-parse deepseek-build
+573805d4f54d4d587047230225d0038209153ca6
+$ git rev-parse open-build
+573805d4f54d4d587047230225d0038209153ca6
+
+$ git ls-remote origin refs/heads/deepseek-build refs/heads/open-build 'refs/tags/deepseek-build-freeze-2026-11-27*'
+573805d4f54d4d587047230225d0038209153ca6  refs/heads/deepseek-build
+573805d4f54d4d587047230225d0038209153ca6  refs/heads/open-build
+c335d50c0f8b997e21d8d0b02c908899b2d8cc57  refs/tags/deepseek-build-freeze-2026-11-27
+573805d4f54d4d587047230225d0038209153ca6  refs/tags/deepseek-build-freeze-2026-11-27^{}
+
+$ git tag -l 'v*'                     # the marker is not among them
+v0.0.1-rc2 v0.0.1-rc3 v0.0.1-rc4 v0.0.1-rc5 v0.1.0-proof1 v0.1.0-proof2
+
+$ gh run list --workflow=release.yml --limit 3   # unchanged; no run from the re-cut pushes
+completed  success    release  release  v0.1.0-proof2  push  45846745156  56m30s  2026-11-27T08:11:25Z
+completed  success    release  release  v0.1.0-proof1  push  45724842211  1h2m6s  2026-11-25T23:54:21Z
+completed  cancelled  rc5: ...  release  v0.0.1-rc5    push  40148719903  1h32m36s  2026-10-25T00:57:37Z
+
+$ gh release view v0.1.0
+release not found            (exit 1)
+$ git ls-remote --tags origin refs/tags/v0.1.0
+                             (empty: absent)
+
+$ git ls-remote origin refs/heads/deepseek 'refs/tags/deepseek-v0.1-snapshot*'
+4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b  refs/heads/deepseek
+68d8590f3c7b0551284786b8166db536e91eb358  refs/tags/deepseek-v0.1-snapshot
+4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b  refs/tags/deepseek-v0.1-snapshot^{}
+```
+
+**Repository identity note.** GitHub's canonical name for `origin` is now
+`coruairc/open-build` (public); `github.com/coruairc/deepseek-build` redirects to it. The refs
+above live in that repository, so the DeepSeek entity is the `deepseek-build` branch and its
+marker tag inside the renamed repository. Older URLs still resolve through GitHub's rename
+redirect; the rename itself was an external change, not performed by this plan.
 
 ## Refs
 
 | Ref | Object | Peeled commit |
 |---|---|---|
-| branch `deepseek-build` | — | the re-cut commit of 2026-12-11 (first cut `479e0248` superseded) |
-| tag `deepseek-build-freeze-2026-11-27` (annotated) | recreated at the re-cut | the re-cut commit of 2026-12-11 (first-cut object `accdaaa5` superseded) |
-| branch `open-build` | — | the re-cut commit of 2026-12-11 (first cut `479e0248` superseded) |
+| branch `deepseek-build` | — | `573805d4f54d4d587047230225d0038209153ca6` |
+| tag `deepseek-build-freeze-2026-11-27` (annotated) | `c335d50c0f8b997e21d8d0b02c908899b2d8cc57` (first-cut object `accdaaa5` superseded) | `573805d4f54d4d587047230225d0038209153ca6` |
+| branch `open-build` | — | `573805d4f54d4d587047230225d0038209153ca6` |
 | branch `deepseek` (untouched) | — | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 | tag `deepseek-v0.1-snapshot` (untouched) | `68d8590f3c7b0551284786b8166db536e91eb358` | `4b305bd0c1ab2fbb55468df14ab6a7e94d7c8d0b` |
 
