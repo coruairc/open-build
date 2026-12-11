@@ -173,9 +173,24 @@ pub(super) fn build_responses_input(req: &ConversationRequest) -> rs::InputParam
 /// by the Responses backend is inserted verbatim at its original position, and an opaque item
 /// from any other backend is skipped so a retained payload never crosses providers.
 pub fn build_responses_input_json(req: &ConversationRequest) -> Vec<serde_json::Value> {
-    // RED stub: replay is implemented in the GREEN phase.
-    let _ = req;
-    Vec::new()
+    let mut input = Vec::with_capacity(req.items.len());
+    for item in &req.items {
+        if let ConversationItem::OpaqueOutputItem { backend, item } = item {
+            if *backend == ApiBackend::Responses {
+                input.push(item.clone());
+            }
+            continue;
+        }
+        for input_item in conversation_item_to_input_items(item) {
+            match serde_json::to_value(input_item) {
+                Ok(value) => input.push(value),
+                Err(error) => {
+                    tracing::warn!(%error, "dropping unserializable Responses input item");
+                }
+            }
+        }
+    }
+    input
 }
 
 /// Inject the `type: "reasoning_text"` discriminator the API requires.
