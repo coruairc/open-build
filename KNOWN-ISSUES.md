@@ -2,10 +2,11 @@
 
 Honest list of what is incomplete or broken at this revision. Nothing here is
 hidden behind a "temporary" flag; where code remains it is called out. Claims are
-against `main` at the Phase 5.1 close (2026-11-26, `0d276f85`). The test state is
-last recorded 2026-11-26, with the checked-in expected counts refreshed that day
-(see below); the distribution, container and Windows notes were refreshed
-2026-11-26.
+against `main` at the Phase 6 freeze (2026-12-11; see
+`.planning/phases/06-documentation-truth-freeze/06-FREEZE.md`). The test state is
+last recorded 2026-12-11, with the frozen-tree gate green (310 == 221 + 89 under
+`SHELL=/bin/bash`; the checked-in expected counts were refreshed 2026-11-26);
+the distribution, container and Windows notes were refreshed 2026-12-11.
 
 ## Build & tests
 
@@ -135,12 +136,12 @@ last recorded 2026-11-26, with the checked-in expected counts refreshed that day
   hooks 279, agent 576 — all 0 failures **in those runs**. These do not cover
   `xai-grok-login`, `xai-grok-pager` (last 9876) or `xai-fast-worktree`. Because
   workspace feature unification compiles feature-gated tests that per-crate
-  runs miss (the `xai-fast-worktree` case below), a per-crate pass is necessary
-  but not sufficient evidence for the workspace run.
+  runs miss (the `xai-fast-worktree` crate is the recorded example), a per-crate
+  pass is necessary but not sufficient evidence for the workspace run.
 - **Non-test build is green:** `cargo check -p xai-grok-pager-bin` and
   `cargo build --release -p xai-grok-pager-bin` succeed; the binary runs
-  (`target/release/deepseek-build`, 147 MiB at the last measured build
-  `46aef0920857`, `deepseek-build 1.0.45 (<commit>)`).
+  (`target/release/deepseek-build`, 147 MiB at the last measured build; it
+  reports `deepseek-build 0.1.0 (<commit>)`).
 - **Step 6 mutation check:** breaking the sandbox truncation cap (`5_000`→
   `6_000`) made `sandbox_host_caps_task_output_polls_at_5k` fail, confirming the
   sandbox tests still detect the behavior; the change was reverted.
@@ -209,9 +210,12 @@ last recorded 2026-11-26, with the checked-in expected counts refreshed that day
 
 ## API key handling
 
-- **Env-only auth:** `DEEPSEEK_API_KEY` (primary) or `DEEPSEEK_BUILD_API_KEY`
-  (fallback). No interactive key flow. Missing key prints one line:
+- **API-key auth, three sources:** `DEEPSEEK_API_KEY` (primary),
+  `DEEPSEEK_BUILD_API_KEY` (fallback), or the key saved by the TUI's masked
+  **DeepSeek API key** prompt at `~/.deepseek-build/credentials.json` (0600);
+  the environment wins over a saved key. Headless with no key prints one line:
   `Not signed in: set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) to authenticate.`
+  Only the TUI has the interactive prompt.
 - **Never logged:** `SamplerConfig`'s `Debug` redacts `api_key`; the sampler's
   header-conversion errors and the new-session debug line no longer echo it.
   `scripts/key-leak-check.sh` runs the binary with a fake key and scans debug logs
@@ -323,15 +327,15 @@ last recorded 2026-11-26, with the checked-in expected counts refreshed that day
 - **Live scripts on any machine but the author's: never.** `scripts/smoke-test.sh`
   (8/8) and `scripts/egress-check.sh` (`EGRESS_VIOLATIONS=0`) passed there on
   2026-10-07 and have not been reproduced elsewhere.
-- **`scripts/test-install.sh`: green locally** (39/39 assertions) against a
+- **`scripts/test-install.sh`: green locally** (58/58 assertions) against a
   loopback fake release; it never touches the real release pipeline.
 
 ## Release CI capacity (2026-11-26)
 
 - **macOS arm64 runners are not always acquirable.** Run 2 (`v0.1.0-proof2`) lost its
   `build-macos (aarch64-apple-darwin)` job three times to
-  `The job was not acquired by Runner of type hosted` (capacity). `publish` waits for all four
-  builds, so no release was created; the image still published, because `container` depends on
+  `The job was not acquired by Runner of type hosted` (capacity). `publish` waits for all three
+  build jobs (Linux, macOS, Windows — five target builds), so no release was created; the image still published, because `container` depends on
   `build-linux` only. A retry acquired a runner, and `v0.1.0-proof2` is now published with all five artifacts
   (four tarballs + the Windows zip) plus `SHA256SUMS` and both installers; the zip verifies
   against `SHA256SUMS`.
@@ -451,11 +455,11 @@ the fix. Issues are enabled again; this one is tracked as
     rehydrating), and `.grok-plugin/` stays (marketplace index convention).
   - **Open-build:** flip `PROJECT_DIR_NAME` to `.ob`; the fallback list then
     reads `.ob` → `.deepseek` → `.grok`.
-- **Some user-guide project paths still say `.grok/`.** The canonical pages
-  `05-configuration.md`, `12-project-rules.md` and `26-config-reference.md`
-  document `.deepseek/` with the fallback, but a few pages (`08-skills.md`,
-  `09-plugins.md`, `10-hooks.md`) still show `.grok/` in project-scope paths.
-  This is a documentation gap, not a code gap.
+- **`.grok/` fallback and `.grok-plugin/` residual.** The guide leads with
+  `.deepseek/` and documents `.grok/` only as a read fallback (`08-skills.md`,
+  `09-plugins.md`, `10-hooks.md`); the plugin marketplace index directory remains
+  `.grok-plugin/` (with the `.claude-plugin/` equivalent) — an intentional
+  retained residual, not a project-scope config path.
 - **Version string (0.1.0).** `[workspace.package] version = "0.1.0"`, inherited
   by the remaining crates. Release builds take the version from the tag via
   `GROK_VERSION`; the `v0.1.0-proof1` image prints
@@ -463,12 +467,14 @@ the fix. Issues are enabled again; this one is tracked as
   stamp prints `deepseek-build 0.1.0 (<commit>)`.
 - **Leftover sign-in surface.** `login` / `logout` subcommands and the `/login`
   slash command are still registered, and `login --help` still describes
-  OAuth via `api.deepseek.com`, although the OAuth/OIDC stack was deleted and
-  auth is env-only (D13). Use `DEEPSEEK_API_KEY`; do not rely on `login`.
+  OAuth via `api.deepseek.com`, although the OAuth/OIDC stack was deleted;
+  authentication is the API key (env or the TUI's saved credential, D13). Use
+  the key; do not rely on `login`.
 - **Grove/clone config keys documented but inert.** The `clone` subcommand and
   `worktree redirect` commands do not exist (their guide pages were removed or
-  replaced 2026-10-21), but `26-config-reference.md` still lists `[cli] grove`
-  / `[clone]` keys and `DEEPSEEK_BUILD_CLONE` / `DEEPSEEK_BUILD_GROVE`.
+  replaced 2026-10-21), but `26-config-reference.md` still lists the `[cli]`
+  `grove` / `grove_worktree` / `nfs_worktree` rows and the `DEEPSEEK_BUILD_CLONE` /
+  `DEEPSEEK_BUILD_GROVE` env names (there is no `[clone]` section).
 - **Building from source needs `make`.** `tikv-jemalloc-sys` compiles jemalloc
   and its build script fails without `make` (observed 2026-10-21 on a host that
   had `cc` but no `make`).
@@ -478,8 +484,9 @@ the fix. Issues are enabled again; this one is tracked as
 - **Esc leaves picker text in the prompt.** Closing a `/model` or `/effort`
   picker with Esc keeps the typed command, so the next slash command is
   appended to it (`/model /effort`). Clear the prompt by hand.
-- **No separate first-run notice.** A first launch shows only the welcome card
-  ("Thanks for trying deepseek-build"); there is no one-time setup notice.
+- **No separate first-run notice.** A first launch with no key shows the masked
+  API-key prompt over the welcome card; with a key present (env or saved) only
+  the welcome card. There is no separate setup wizard.
 
 ## Binary size (Step 3d, 2026-10-23)
 
@@ -520,12 +527,13 @@ our changes:
   Repro with system protoc:
   `PROTOC=/usr/bin/protoc cargo test -p xai-proto-build --lib -j 1`
 
-### Ticket: SSRF guard does not block 198.18.0.0/15
+### Ticket (closed): SSRF guard and 198.18.0.0/15
 
-`is_blocked_ip` in `xai-grok-hooks` does not treat `198.18.0.0/15` (RFC 2544
-benchmarking range, used by fake-IP DNS resolvers) as blocked. A hook URL whose
-host resolves there is allowed. Not an rc2 blocker; add the range to the
-blocklist with a regression test in a follow-up.
+`is_blocked_ip` in `xai-grok-hooks` blocks `198.18.0.0/15` (RFC 2544
+benchmarking range, used by fake-IP DNS resolvers), and
+`is_blocked_ip_classifies_ranges` asserts `198.18.0.1` and `198.19.255.255` are
+blocked. Historical: the original ticket reported the range missing; it was
+added with the regression test.
 
 ## Licensing
 

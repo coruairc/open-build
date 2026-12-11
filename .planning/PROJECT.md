@@ -37,7 +37,7 @@ Shipped and confirmed valuable (from the codebase map, `.planning/codebase/`):
   theme, brand constants in `xai-grok-brand`; legacy `GROK_*` fallbacks removed
 - ✓ Deletion of exfil/telemetry/auto-update/voice/upload/computer-hub code — real deletions, no
   disabled stubs
-- ✓ Release pipeline — 4-target native build workflow, `SHA256SUMS`, `install.sh` with 39/39
+- ✓ Release pipeline — 5-target native build workflow (Linux x86_64/aarch64, macOS arm64/x86_64, Windows x86_64), `SHA256SUMS`, `install.sh`/`install.ps1` with 58/58
   harness assertions, `cargo-deny` clean
 - ✓ TUI reasoning folding, `/model`, `/effort`, `/theme`, configurable status line with `cost`
 - ✓ Headless single turn with `plain`/`json`/streaming emitters and

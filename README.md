@@ -27,7 +27,7 @@ brew trust coruairc/deepseek-build
 brew install deepseek-build
 ```
 
-**Windows** — packaging is authored in the release workflow, but no Windows artifact is published or executed yet.
+**Windows** — the `.zip` is published on the [`v0.1.0-proof2`](https://github.com/coruairc/deepseek-build/releases/tag/v0.1.0-proof2) pre-release; the sandbox accepts only `off` on Windows, and the Windows host checks (ConPTY, the installer executed, the acceptance record) are still open.
 
 Details: [docs/install.md](docs/install.md).
 
@@ -35,7 +35,7 @@ Details: [docs/install.md](docs/install.md).
 
 - **Linux:** `curl -fsSL https://github.com/coruairc/deepseek-build/releases/download/v0.1.0-proof1/install.sh | sh -s -- --uninstall` (add the same `INSTALL_DIR` if you used one).
 - **macOS:** `brew uninstall deepseek-build`, then optionally `brew untap coruairc/deepseek-build`.
-- **Windows:** not applicable yet.
+- **Windows:** run `install.ps1 -Uninstall` (the installer has not been executed on Windows yet).
 
 This does not delete `~/.deepseek-build` (config and saved key). Remove it with `rm -rf ~/.deepseek-build`. Details: [docs/install.md](docs/install.md).
 

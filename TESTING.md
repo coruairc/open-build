@@ -9,11 +9,15 @@ or observable state.
 - **Live checks (§3) and installer/container/release (§5):** another ~25–40
   minutes; §3 needs a real key, §5 does not.
 
-> Status (2026-11-27): the checked-in `scripts/test-gate.expected` carries the
+> Status (2026-12-11): the checked-in `scripts/test-gate.expected` carries the
 > counts from the last full green gate — exit 0, step 1 (workspace) PASS, step 2
 > (`config-docs`) PASS, leak scan PASS; `results=310`, `binaries=221`,
 > `doctests=89` (refreshed from a green run at `e79aef5b`, `be923015`). The final
-> tree is re-gated as part of the freeze (06-05 Task 2); §6 records that run.
+> tree was re-gated for the freeze (06-05 Task 2) under `SHELL=/bin/bash`:
+> **GATE PASS**, `results=310 == binaries=221 + doctests=89`, both steps and the
+> leak scan PASS (step 1 32,019 passed / 0 failed / 389 ignored; step 2 6,214 /
+> 0 / 4). The same gate under the ambient `zsh` fails exactly two shell-dependent
+> tests — use bash for the gate (see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)).
 > The earlier 2026-11-23 run (308/219/89) stays under
 > `docs/evidence/01-truth-baseline/test-gate/` as the record of that tree. The
 > live DeepSeek smoke test and the runtime egress audit were last green on the
@@ -28,9 +32,7 @@ or observable state.
   `CARGO_TARGET_DIR` at the main checkout's `target/` (for example
   `export CARGO_TARGET_DIR="$HOME/Projects/deepseek-build/target"`) and remove a
   worktree's own `target/` if one exists. Builds are not shared otherwise.
-- **Disk guard.** Before any workspace build run `scripts/disk-guard.sh` (exits
-  non-zero below its threshold; pass a lower one as the first argument, e.g.
-  `scripts/disk-guard.sh 60`, on a smaller disk). If it fails, stop and clean up first.
+- **Disk guard.** Before any workspace build run `scripts/disk-guard.sh [minimum_gb]` (default 60 GB; `scripts/test-gate.sh` refuses to start below its hard 150 GB floor). If it fails, stop and clean up first.
 - **Lean dev/test profile.** `.cargo/config.toml` sets `[build] incremental =
   false`; `[profile.dev]` and `[profile.test]` use `debug = "line-tables-only"`,
   with `debug = false` for third-party crates. Measured 2026-10-12: a fresh
@@ -69,7 +71,7 @@ or observable state.
 |---|-----|--------|
 | 5 | `[ -n "${DEEPSEEK_API_KEY:-}" ] && echo key-present` (or check `DEEPSEEK_BUILD_API_KEY`) | `key-present`; if nothing prints, export the key before continuing |
 | 6 | Missing-key path, no key involved: `T=$(mktemp -d); env -u DEEPSEEK_API_KEY -u DEEPSEEK_BUILD_API_KEY HOME="$T/home" DEEPSEEK_BUILD_HOME="$T/dbh" ./target/release/deepseek-build -p hi; echo "exit=$?"; rm -rf "$T"` | stderr `Not signed in: set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) to authenticate.`; `exit=1`; fail-closed before any model request (verified 2026-10-09 against a release binary built at `46aef092`) |
-| 7 | Fresh first run: `BIN="$PWD/target/release/deepseek-build"; T=$(mktemp -d); (cd /tmp && HOME="$T/home" "$BIN"); rm -rf "$T"` | `$T/home/.deepseek-build/` (or `$DEEPSEEK_BUILD_HOME/`) is created with `sessions/`, `docs/user-guide/` (25 pages, from `USER_GUIDE`; the source directory also carries a README), `config.toml`, `logs/`; the TUI starts with the DeepSeek whale welcome logo. With the key exported: "Logged in with API key" and the prompt accepts input. Without a key: stays on the welcome screen, whose retry row reads `Retry sign-in (set DEEPSEEK_API_KEY)`; auth is env-only (no OIDC/OAuth path). There is **no interactive key entry** — quit and export the key instead. `q` quits cleanly. |
+| 7 | Fresh first run: `BIN="$PWD/target/release/deepseek-build"; T=$(mktemp -d); (cd /tmp && HOME="$T/home" "$BIN"); rm -rf "$T"` | `$T/home/.deepseek-build/` (or `$DEEPSEEK_BUILD_HOME/`) is created with `sessions/`, `docs/user-guide/` (25 pages, from `USER_GUIDE`; the source directory also carries a README), `config.toml`, `logs/`; the TUI starts with the DeepSeek whale welcome logo. With the key exported: "Logged in with API key" and the prompt accepts input. Without a key: the TUI opens a masked **DeepSeek API key** modal, saves the key to `$T/home/.deepseek-build/credentials.json` (0600), and proceeds; the environment wins over a saved key (auth is API-key only — no OIDC/OAuth path). `q` quits cleanly. |
 
 ## 3. Live scripts (8–12 min; a real key needed for steps 8, 9 and 13)
 
@@ -93,7 +95,7 @@ Launch the binary and approve tool calls as prompted.
 | 15 | Multi-file refactor: "rename `mul` to `multiply` everywhere in this repo" | every affected file edited; `grep -rn 'mul(' .` finds nothing; any tests still pass |
 | 16 | Plan mode: `Shift+Tab` until Plan (or `/plan`) | the mode indicator changes; the agent investigates read-only and asks before acting; launching with `--no-plan` disables it. Known gap: headless `--permission-mode plan` is read-only but does not emit a plan for a bare edit request |
 | 17 | Permission modes: `Shift+Tab` cycling, `/auto`, and `--allow`/`--deny`/`--permission-mode` flags | modes change behavior; a dangerous `rm -rf`-class command still prompts with a warning even in auto modes |
-| 18 | Reasoning: `/think` | toggles every reasoning block in the transcript (same toggle as `Ctrl+E`). Fold keys: `e` folds/unfolds the selected entry, `E` every entry, `Ctrl+E` all thinking blocks |
+| 18 | Reasoning: `/think` | shows/hides reasoning blocks transcript-wide (`/think on\|off`; persisted as `[ui].show_thinking_blocks`). Fold keys: `e` folds/unfolds the selected entry, `E` every entry, `Ctrl+E` toggles the selected thinking block (expands all thinking blocks when none is selected) |
 | 19 | `/model` (alias `/m`) | menu lists `deepseek-v4-pro` + `deepseek-flash`; the hidden `deepseek-v4-flash` alias is not shown but is accepted by `-m deepseek-v4-flash`; the switch changes the model shown |
 | 20 | `/effort <level>` | offers `none`/`low`/`high`/`max`; the next turn honors it (`none` stops reasoning) |
 | 21 | `/usage` (alias `/cost`) | opens the usage modal (tabs Context usage / Usage limit / Session info); the session block shows `Input tokens: N (M cached)`, `Output tokens: N (R reasoning)`, `Total tokens`, `Model calls`, and `Cost:` (currently `not available (not reported)` — the provider reports no cost). In minimal mode the same block prints to the scrollback |
@@ -109,17 +111,17 @@ Launch the binary and approve tool calls as prompted.
 
 | # | Run | Expect |
 |---|-----|--------|
-| 29 | `sh scripts/test-install.sh` | `ALL PASS (39 assertions)`, exit 0. Builds a fake release tree and serves it on 127.0.0.1; covers success, latest-resolution, checksum mismatch (installs nothing), unsupported OS, tarball 404, uninstall (incl. the `dsb` shortcut), rerun-update, unwritable dir, and a pre-existing `dsb` file or foreign `dsb` symlink. No network beyond loopback. |
+| 29 | `sh scripts/test-install.sh` | `ALL PASS (58 assertions)`, exit 0. Builds a fake release tree and serves it on 127.0.0.1; covers success, latest-resolution, checksum mismatch (installs nothing), unsupported OS, tarball 404, uninstall (incl. the `dsb` shortcut), rerun-update, unwritable dir, and a pre-existing `dsb` file or foreign `dsb` symlink. No network beyond loopback. |
 | 30 | Container — published image: the CI-built `ghcr.io/coruairc/deepseek-build` image from `v0.1.0-proof1` was pulled by index digest `sha256:8f5c484e…` and run on 2026-11-26 (registry facts and the in-image turn are in `docs/evidence/04-distribution-proof/`). It is `debian:bookworm-slim`, runs as uid 1000, and `ENTRYPOINT`s `deepseek-build` with licenses in `/usr/share/doc/deepseek-build/`; it ships **no `bubblewrap`**. To rebuild locally: `docker buildx build --platform linux/amd64 -f docker/Dockerfile -t deepseek-build:test <ctx>`, where `<ctx>` is staged from the release tarballs | `docker run --rm ghcr.io/…@sha256:8f5c484e… --version` prints `deepseek-build 0.1.0-proof1 (b14d28eb2bc7)`; a headless turn with `--permission-mode auto` runs a shell command and returns `estimated_cost_usd` |
 | 31 | Container — local smoke (`docker/Dockerfile.localtest`): stage a directory with your built binary copied as `deepseek-build`, plus `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` and a `README.txt`, then `docker build -f docker/Dockerfile.localtest -t deepseek-build:localtest .` — **NOT YET EXERCISED** | `docker run --rm deepseek-build:localtest --version` works; `docker run -it --rm -e DEEPSEEK_API_KEY -v "$PWD":/work deepseek-build:localtest` starts the TUI |
-| 32 | Release proof — **EXERCISED** on `v0.1.0-proof1` (run 45724842211, 7/7 jobs, 2026-11-26) | all four native builds succeeded; each tarball has `deepseek-build` + `LICENSE` + `NOTICE` + `THIRD-PARTY-NOTICES` + `README.txt` at top level; `SHA256SUMS` lists all four; the pre-release has six assets (four tarballs + `SHA256SUMS` + `install.sh`); the pinned installer prints `0.1.0-proof1 (b14d28eb2bc7)`. Evidence: `docs/evidence/04-distribution-proof/`. `v0.0.1-rc1` … `rc5` are published prereleases in the same workflow |
+| 32 | Release proof — **EXERCISED** on `v0.1.0-proof1` (run 45724842211, 7/7 jobs, 2026-11-26) | all four native builds succeeded; each tarball has `deepseek-build` + `LICENSE` + `NOTICE` + `THIRD-PARTY-NOTICES` + `README.txt` at top level; `SHA256SUMS` lists all four; the pre-release has six assets (four tarballs + `SHA256SUMS` + `install.sh`); the pinned installer prints `0.1.0-proof1 (b14d28eb2bc7)`. Evidence: `docs/evidence/04-distribution-proof/`. `v0.0.1-rc4` and `rc5` are published prereleases from the same workflow (`v0.0.1-rc2`/`rc3` exist as tags without releases; `rc1` was the deleted dry-run tag) |
 
 ## Not exercised yet
 
 > - **Interactive TUI by a human.** It has been driven under a pty (scripted keystrokes, 2026-10-07), never used by a person.
 > - **Live scripts on any machine but the author's.** `smoke-test.sh` (8/8) and `egress-check.sh` (`EGRESS_VIOLATIONS=0`) passed there on 2026-10-07 and have not been reproduced elsewhere.
 >
-> The release workflow (run 45724842211) and the published container image (pulled by digest) were exercised on 2026-11-26; the remaining unproven surfaces are Windows (no artifact), a local `docker/Dockerfile.localtest` build, and a `brew install` on macOS.
+> The release workflow (run 45724842211) and the published container image (pulled by digest) were exercised on 2026-11-26; the remaining unproven surfaces are the Windows host checks (the `.zip` is published on `v0.1.0-proof2`; WIN-03 ConPTY, WIN-05 the installer executed, and WIN-06 the acceptance record have not run), a local `docker/Dockerfile.localtest` build, and a `brew install` on macOS.
 
 ## 6. Test suite status
 
@@ -143,8 +145,12 @@ Launch the binary and approve tool calls as prompted.
   `stderr_redirect_roundtrip_subprocess` re-runs its own test binary with
   inherited stdout. Evidence for that run:
   [`docs/evidence/01-truth-baseline/test-gate/`](docs/evidence/01-truth-baseline/test-gate/).
-  The freeze's final-tree gate (06-05 Task 2) re-runs `scripts/test-gate.sh` in
-  full mode; that run is the record for the frozen commit.
+  The freeze's final-tree gate (06-05 Task 2) ran in full mode under
+  `SHELL=/bin/bash`: **GATE PASS**, `results=310 == binaries=221 + doctests=89`,
+  step 2 and the leak scan PASS (step 1 32,019 passed / 0 failed / 389 ignored;
+  step 2 6,214 / 0 / 4). Under the ambient `zsh` the same gate fails exactly two
+  shell-dependent tests, so set `SHELL=/bin/bash`; see `06-FREEZE.md` and
+  `KNOWN-ISSUES.md`.
 - **The expected count is checked in** at `scripts/test-gate.expected`, with its
   provenance header (refresh command, commit, UTC date, the three numbers). Only
   a fully green `scripts/test-gate.sh --refresh-expected` rewrites it; edit it by
