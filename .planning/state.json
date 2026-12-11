@@ -1,53 +1,12 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v0.1.0",
-  "phases": [
-    {
-      "number": "1",
-      "name": "Truth Baseline",
-      "status": "complete"
-    },
-    {
-      "number": "2",
-      "name": "Loop-Item Verification",
-      "status": "complete"
-    },
-    {
-      "number": "3",
-      "name": "Pipeline Decoupling & Version",
-      "status": "complete"
-    },
-    {
-      "number": "4",
-      "name": "Distribution Proof",
-      "status": "pending"
-    },
-    {
-      "number": "5",
-      "name": "Windows Support",
-      "status": "pending"
-    },
-    {
-      "number": "5.1",
-      "name": "Project Directory Rebrand (INSERTED)",
-      "status": "complete"
-    },
-    {
-      "number": "5.2",
-      "name": "API Key Entry (INSERTED)",
-      "status": "complete"
-    },
-    {
-      "number": "6",
-      "name": "Documentation Truth & Freeze",
-      "status": "complete"
-    }
-  ],
+  "milestone": "v0.2.0",
+  "phases": [],
   "next": {
-    "command": "/gsd-progress",
-    "label": "Show progress",
-    "reason": "Unsure of state — showing progress"
+    "command": "/gsd-discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
   },
-  "updated_at": "2026-12-11T19:35:27.834Z"
+  "updated_at": "2026-12-11T19:39:52.519Z"
 }

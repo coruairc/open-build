@@ -17,8 +17,21 @@ commit. Publishing `v0.1.0` is the author's next action.
 
 ## Core Value
 
-One DeepSeek key in, a trustworthy daily coding agent out: the right model on every turn, zero
+One key in, a trustworthy daily coding agent out: the right model on every turn, zero
 traffic to any host you did not configure, and a release you can install with confidence.
+
+## Current Milestone: v0.2.0 Open Build
+
+**Goal:** Make the agent provider-agnostic and open — bring-your-own provider and key, native
+Anthropic and Responses backends, key-to-host binding, automatic model routing — and rename the
+product to `open-build`.
+
+**Target features:**
+- A provider registry with user-defined providers (name, base URL, credential source, model catalog) and per-provider keys
+- Native Anthropic Messages and OpenAI Responses backends behind the adapter seam (reverses D5 for this milestone)
+- Key-to-host binding: a credential is only ever presented to the host it belongs to
+- Automatic model routing with `/route`, session pins, the `Route` status-line item, and per-model cost accounting
+- Product rename to `open-build`: binary, config home, env prefix, ACP namespace, project-local `.ob`, and the internal `GROK_*` environment names
 
 ## Requirements
 
@@ -73,12 +86,21 @@ Shipped and confirmed valuable (from the codebase map, `.planning/codebase/`):
 
 ### Active
 
-Remaining after the freeze:
+Carried from v0.1.0:
 
 - [ ] The author publishes `v0.1.0` (the tag/release is the author's action; the tree and pipeline are proven)
 - [ ] A Windows tester runs WIN-03 (ConPTY TUI), WIN-05 (installer executed) and WIN-06 (acceptance record)
 - [ ] REL-05's in-image sandbox clause — either proven with a bwrap-equipped image or accepted as the
   recorded partial (the image ships no `bwrap`)
+
+Milestone v0.2.0 — Open Build:
+
+- [ ] A provider registry accepts user-defined providers and per-provider keys
+- [ ] Native Anthropic Messages and OpenAI Responses backends work through the adapter
+- [ ] A credential is bound to its provider host and never presented to another host
+- [ ] Automatic model routing is configurable, visible and reversible (`/route`, pins, `Route`, per-model cost)
+- [ ] The product is renamed to `open-build` across binary, config home, env prefix, ACP namespace and project directory
+- [ ] The internal `GROK_*` environment names are renamed (435 names, 1,529 occurrences, 284 files)
 
 ### Out of Scope
 
@@ -201,4 +223,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-11 after v0.1.0 milestone*
+*Last updated: 2026-12-11 after starting v0.2.0 Open Build*
