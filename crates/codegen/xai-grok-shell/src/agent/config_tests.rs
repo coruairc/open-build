@@ -1966,7 +1966,11 @@ fn messages_backend_auto_enables_reasoning_effort() {
         let raw_config: toml::Value = toml::from_str(toml_src).unwrap();
         let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
         let resolved = resolve_model_list(&cfg, None);
-        resolved.get(key).expect("model should exist").info.supports_reasoning_effort
+        resolved
+            .get(key)
+            .expect("model should exist")
+            .info
+            .supports_reasoning_effort
     };
     assert!(
         parse(

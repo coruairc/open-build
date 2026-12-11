@@ -4410,7 +4410,10 @@ mod stop_classification_tests {
     #[test]
     fn refusal_class_stops_are_reported_as_refusals() {
         for reason in [StopReason::Refusal, StopReason::ContentFilter] {
-            assert!(stop_is_refusal(Some(reason)), "{reason:?} must be a refusal");
+            assert!(
+                stop_is_refusal(Some(reason)),
+                "{reason:?} must be a refusal"
+            );
             match completed_stop(Some(reason), false, "blocked by policy".to_string()) {
                 CompletedStop::Refusal(explanation) => {
                     assert_eq!(explanation, "blocked by policy");
