@@ -536,9 +536,17 @@ fn protected_edit_reason(path: &Path) -> Option<ProtectedEditReason> {
     None
 }
 
-/// deepseek-build config files that alter permissions or sandbox restrictions; a silent edit would let the agent loosen its own guardrails.
-/// Matched directly inside any `.grok` dir (user-global default and workspace overlays) and directly under a custom `$DEEPSEEK_BUILD_HOME`.
-/// A custom home has no `.grok` component, so the component match alone cannot see it.
+/// Config files that alter permissions or sandbox restrictions; a silent edit would let the agent loosen its own guardrails.
+/// Matched directly inside any agent config directory (current and legacy, user-global and workspace overlay)
+/// and directly under a custom home (which has no standard directory component).
+fn is_agent_config_dir(component: &str) -> bool {
+    component == xai_grok_brand::CONFIG_DIR_NAME
+        || component == xai_grok_brand::LEGACY_CONFIG_DIR_NAME
+        || xai_grok_brand::project_dir_names()
+            .iter()
+            .any(|name| *name == component)
+}
+
 fn protected_grok_config_file(path: &Path, components: &[&str]) -> Option<ProtectedEditReason> {
     protected_grok_config_file_with_home(
         path,
@@ -559,13 +567,16 @@ fn protected_grok_config_file_with_home(
         && components.get(components.len() - 3) == Some(&"sessions")
     {
         let n = components.len();
-        let in_dot_grok = n >= 4 && components.get(n - 4) == Some(&".grok");
+        let in_config_dir = n >= 4
+            && components
+                .get(n - 4)
+                .is_some_and(|dir| is_agent_config_dir(dir));
         let in_grok_home = grok_home_matches(user_grok_home, |home| {
             path.parent()
                 .and_then(Path::parent)
                 .is_some_and(|sessions| sessions == home.join("sessions"))
         });
-        return (in_dot_grok || in_grok_home).then_some(ProtectedEditReason::GrokConfig);
+        return (in_config_dir || in_grok_home).then_some(ProtectedEditReason::GrokConfig);
     }
     let reason = match file {
         xai_grok_config::USER_CONFIG_FILENAME
@@ -576,10 +587,12 @@ fn protected_grok_config_file_with_home(
         xai_grok_config::SANDBOX_CONFIG_FILENAME => ProtectedEditReason::GrokSandbox,
         _ => return None,
     };
-    let in_dot_grok =
-        components.len() >= 2 && components.get(components.len() - 2) == Some(&".grok");
+    let in_config_dir = components.len() >= 2
+        && components
+            .get(components.len() - 2)
+            .is_some_and(|dir| is_agent_config_dir(dir));
     let in_grok_home = || grok_home_matches(user_grok_home, |home| path.parent() == Some(home));
-    (in_dot_grok || in_grok_home()).then_some(reason)
+    (in_config_dir || in_grok_home()).then_some(reason)
 }
 
 /// True when `pred` holds for the user grok home in either its lexical or physically-resolved form.
@@ -598,8 +611,13 @@ fn path_is_under_user_grok_hook_root(path: &Path, grok_home: &Path) -> bool {
 }
 
 fn protected_grok_hook_root(path: &Path, components: &[&str]) -> bool {
-    components.windows(2).any(|pair| pair == [".grok", "hooks"])
-        || components.ends_with(&[".grok", "hooks-paths"])
+    components.windows(2).any(|pair| {
+        pair.first().is_some_and(|dir| is_agent_config_dir(dir)) && pair.get(1) == Some(&"hooks")
+    }) || (components.len() >= 2
+        && components
+            .get(components.len() - 2)
+            .is_some_and(|dir| is_agent_config_dir(dir))
+        && components.last() == Some(&"hooks-paths"))
         || grok_home_matches(xai_grok_config::user_grok_home().as_deref(), |home| {
             path_is_under_user_grok_hook_root(path, home)
         })
@@ -1445,6 +1463,10 @@ mod tests {
             "/work/subdir/../.git/hooks/pre-commit",
             "/home/user/.grok/sandbox.toml",
             "/work/project/.grok/sandbox.toml",
+            "/work/project/.ob/sandbox.toml",
+            "/work/project/.deepseek/sandbox.toml", // egress-allow: legacy-branding legacy project dir protection
+            "/home/user/.open-build/sandbox.toml",
+            "/home/user/.deepseek-build/sandbox.toml", // egress-allow: legacy-branding legacy config dir protection
         ] {
             assert!(
                 edit_target_protection(Path::new(path)).is_some(),
@@ -1516,6 +1538,22 @@ mod tests {
             (
                 "/work/project/.grok/sandbox.toml",
                 ProtectedEditReason::GrokSandbox,
+            ),
+            (
+                "/work/project/.ob/sandbox.toml",
+                ProtectedEditReason::GrokSandbox,
+            ),
+            (
+                "/work/project/.deepseek/sandbox.toml", // egress-allow: legacy-branding legacy project dir protection
+                ProtectedEditReason::GrokSandbox,
+            ),
+            (
+                "/work/project/.ob/config.toml",
+                ProtectedEditReason::GrokConfig,
+            ),
+            (
+                "/home/user/.open-build/config.toml",
+                ProtectedEditReason::GrokConfig,
             ),
             (
                 "/home/user/.grok/managed_config.toml",
@@ -1590,6 +1628,12 @@ mod tests {
             "/home/user/.cursor/hooks.json",
             "/work/project/.grok/hooks/local.json",
             "/work/project/.grok/hooks-paths",
+            "/work/project/.ob/hooks/local.json",
+            "/work/project/.ob/hooks-paths",
+            "/work/project/.deepseek/hooks/local.json", // egress-allow: legacy-branding legacy project dir protection
+            "/work/project/.deepseek/hooks-paths", // egress-allow: legacy-branding legacy project dir protection
+            "/home/user/.open-build/hooks/evil.json",
+            "/home/user/.deepseek-build/hooks/evil.json", // egress-allow: legacy-branding legacy config dir protection
         ] {
             assert!(
                 edit_target_protection(Path::new(path)).is_some(),

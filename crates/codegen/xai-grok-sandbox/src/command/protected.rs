@@ -163,6 +163,7 @@ pub fn is_ungrantable(root: &Path, floor: &[Protected]) -> bool {
 /// layout by [`git_config::git_entries_in`].
 pub const WORKSPACE_PROTECTED_SUBPATHS: &[&str] = &[
     xai_grok_brand::PROJECT_DIR_NAME,
+    ".deepseek", // egress-allow: legacy-branding read-only legacy project config tree
     ".grok",
     ".cursor",
     ".claude",

@@ -592,6 +592,8 @@ fn protected_subpaths_are_carved_out_of_the_workspace_root() {
     assert!(carve_outs.contains(&&path(f.ws.join(".git/hooks"))));
     assert!(carve_outs.contains(&&path(f.ws.join(".git/config"))));
     assert!(carve_outs.contains(&&path(f.ws.join(".git/info"))));
+    assert!(carve_outs.contains(&&path(f.ws.join(".ob"))));
+    assert!(carve_outs.contains(&&path(f.ws.join(".deepseek")))); // egress-allow: legacy-branding legacy project tree carve-out
     assert!(carve_outs.contains(&&path(f.ws.join(".grok"))));
     assert!(
         carve_outs.contains(&&Protected::Glob {
@@ -609,6 +611,8 @@ fn protected_subpaths_are_carved_out_of_the_workspace_root() {
         ".git/modules/lib/hooks/post-checkout",
         ".git/modules/lib/config",
         ".grok/settings.toml",
+        ".deepseek/config.toml", // egress-allow: legacy-branding legacy project tree write denial
+        ".deepseek/hooks/pre-commit", // egress-allow: legacy-branding legacy project tree write denial
         "src/../.git/hooks/pre-commit",
     ] {
         assert!(
