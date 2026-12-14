@@ -54,7 +54,10 @@ pub fn find_latest_compaction_checkpoint(
             continue;
         };
 
-        if env.method != Some("_deepseek-build/session/update") {
+        if !env
+            .method
+            .is_some_and(xai_grok_brand::is_xai_session_update_method)
+        {
             continue;
         }
 

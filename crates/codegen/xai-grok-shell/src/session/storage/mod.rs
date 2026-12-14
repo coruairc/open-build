@@ -669,7 +669,9 @@ impl Iterator for UpdatesIterator {
 
 const ACP_SESSION_UPDATE_METHOD: &str = "session/update";
 
-pub(crate) const XAI_SESSION_UPDATE_METHOD: &str = "_deepseek-build/session/update";
+pub(crate) const XAI_SESSION_UPDATE_METHOD: &str = "_open-build/session/update";
+/// Read-only compatibility spelling for lines persisted by older builds.
+pub(crate) const LEGACY_XAI_SESSION_UPDATE_METHOD: &str = "_deepseek-build/session/update"; // egress-allow: legacy-branding persisted-session dual-read
 
 /// One type for both notification kinds, so all session updates can be stored in chronological order.
 /// The `Serialize` implementation produces a format without timestamp (for GCS uploads, etc.).
@@ -723,7 +725,8 @@ pub(crate) struct SessionUpdateEnvelope {
     /// Useful for debugging timing issues in the updates.jsonl file.
     #[serde(default)]
     pub timestamp: u64,
-    /// Either "session/update" for ACP or "_deepseek-build/session/update" for xAI extensions.
+    /// Either "session/update" for ACP or "_open-build/session/update" for xAI extensions.
+    /// Older "_deepseek-build/session/update" lines are still classified as xAI on read. // egress-allow: legacy-branding persisted-session dual-read
     pub method: String,
     pub params: serde_json::Value,
 }
@@ -751,7 +754,7 @@ impl SessionUpdateEnvelope {
     }
 
     pub(crate) fn into_update(self) -> Result<SessionUpdate, serde_json::Error> {
-        if self.method == XAI_SESSION_UPDATE_METHOD {
+        if xai_grok_brand::is_xai_session_update_method(&self.method) {
             let notification: SessionNotification = serde_json::from_value(self.params)?;
             Ok(SessionUpdate::Xai(Box::new(notification)))
         } else {
@@ -785,7 +788,10 @@ impl SessionUpdateEnvelope {
 
         if let Ok(envelope) = serde_json::from_str::<BorrowedEnvelope<'_>>(line) {
             let raw_params = envelope.params.get();
-            return if envelope.method == Some(XAI_SESSION_UPDATE_METHOD) {
+            return if envelope
+                .method
+                .is_some_and(xai_grok_brand::is_xai_session_update_method)
+            {
                 let notification: SessionNotification = serde_json::from_str(raw_params)?;
                 Ok(SessionUpdate::Xai(Box::new(notification)))
             } else {
@@ -1600,7 +1606,11 @@ fn filter_rewind_by<T>(items: Vec<T>, classify: impl Fn(&T) -> RewindStep) -> Ve
 fn rewind_step_for_line(line: &str) -> RewindStep {
     let (raw_params, is_xai) = if let Ok(env) = serde_json::from_str::<RawLinePeek<'_>>(line) {
         let raw = env.params.map(|p| p.get()).unwrap_or(line);
-        (raw, env.method == Some(XAI_SESSION_UPDATE_METHOD))
+        (
+            raw,
+            env.method
+                .is_some_and(xai_grok_brand::is_xai_session_update_method),
+        )
     } else {
         (line, false)
     };
@@ -2111,7 +2121,9 @@ pub(crate) fn parse_prompt_extract_event(line: &str) -> PromptExtractEvent {
     // Step 1: try to extract the envelope (method and raw params)
     let (raw_params, is_xai) = if let Ok(env) = serde_json::from_str::<RawLinePeek<'_>>(line) {
         let raw = env.params.map(|p| p.get()).unwrap_or(line);
-        let xai = env.method == Some(XAI_SESSION_UPDATE_METHOD);
+        let xai = env
+            .method
+            .is_some_and(xai_grok_brand::is_xai_session_update_method);
         (raw, xai)
     } else {
         // Not a valid envelope, so try legacy format: the line IS the params
@@ -2673,10 +2685,10 @@ mod tests {
         )
     }
 
-    /// Wrap a xAI notification as the envelope stored in updates.jsonl.
+    /// Wrap a xAI notification as the envelope stored in updates.jsonl by an older build.
     fn xai_envelope(session_update_json: &str) -> String {
         format!(
-            r#"{{"timestamp":1,"method":"_deepseek-build/session/update","params":{{"sessionId":"s","update":{session_update_json}}}}}"#
+            r#"{{"timestamp":1,"method":"_deepseek-build/session/update","params":{{"sessionId":"s","update":{session_update_json}}}}}"# // egress-allow: legacy-branding persisted-session dual-read
         )
     }
 

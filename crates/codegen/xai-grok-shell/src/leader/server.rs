@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -141,7 +142,7 @@ struct ClientState {
     tx: mpsc::UnboundedSender<ClientOutbound>,
     mode: ClientMode,
     capabilities: ClientCapabilities,
-    /// The client type string from IPC registration (e.g., "deepseek-build-tui", "deepseek-build-extension").
+    /// The client type string from IPC registration (e.g., "open-build-tui", "open-build-extension").
     /// Injected into `initialize` requests as `clientIdentifier` so the agent knows the real client type when several clients share one leader.
     client_type: String,
     /// Set to `true` once the client's `initialize` request has been seen and had `clientIdentifier` injected.
@@ -306,19 +307,19 @@ fn is_session_attach_request(json: &serde_json::Value) -> bool {
         .and_then(|m| m.as_str())
         .is_some_and(|m| m == "session/load" || m == "session/resume")
 }
-/// Extract the leader unicast target `ClientId` from a notification's `params._meta["deepseek-build/leaderClientId"]`.
+/// Extract the leader unicast target `ClientId` from a notification's `params._meta["open-build/leaderClientId"]`.
 /// The agent stamps this onto every `session/load` replay notification, echoing the id the leader injected into the load request.
 /// The replay then routes back to ONLY the loading client instead of broadcasting to all subscribers. Live (non-replay) turn deltas are never tagged, so they keep broadcasting.
 fn extract_target_client_id(json: &serde_json::Value) -> Option<ClientId> {
     let params = json.get("params")?;
     params
         .get("_meta")
-        .and_then(|m| m.get("deepseek-build/leaderClientId"))
+        .and_then(|m| m.get("open-build/leaderClientId"))
         .or_else(|| {
             params
                 .get("params")
                 .and_then(|inner| inner.get("_meta"))
-                .and_then(|m| m.get("deepseek-build/leaderClientId"))
+                .and_then(|m| m.get("open-build/leaderClientId"))
         })
         .and_then(|v| v.as_u64())
         .map(ClientId)
@@ -341,32 +342,42 @@ fn event_seq_of(json: &serde_json::Value) -> Option<u64> {
     event_id.rsplit_once('-')?.1.parse::<u64>().ok()
 }
 /// Whether a payload is a machine-wide notification (no `sessionId`) that must be **broadcast to every client**.
-/// These never fall through to the last-active-client fallback: `deepseek-build/sessions/changed`: the session roster changed; every open dashboard must stay in sync.
-/// Every connected client's model picker must refresh, not just the most recently active one. `deepseek-build/mcp/servers_updated`: the MCP catalog resolved or changed (managed connectors fetched in the background after `initialize`). The push fires seconds after `initialize` returns. Broadcast is safe: the pager handler only debounce-refetches `mcp/list` for agents with an open extensions modal.
+/// These never fall through to the last-active-client fallback: `open-build/sessions/changed`: the session roster changed; every open dashboard must stay in sync.
+/// Every connected client's model picker must refresh, not just the most recently active one. `open-build/mcp/servers_updated`: the MCP catalog resolved or changed (managed connectors fetched in the background after `initialize`). The push fires seconds after `initialize` returns. Broadcast is safe: the pager handler only debounce-refetches `mcp/list` for agents with an open extensions modal.
 fn is_machine_wide_broadcast_notification(json: &serde_json::Value) -> bool {
     matches!(
-        method_of(json),
+        method_of(json).as_deref(),
         Some(
-            "deepseek-build/sessions/changed"
-                | "deepseek-build/models/update"
-                | "deepseek-build/mcp/servers_updated"
+            "open-build/sessions/changed"
+                | "open-build/models/update"
+                | "open-build/mcp/servers_updated"
         )
     )
 }
-/// The namespaced method a leader payload carries, normalizing the two ext wire forms the gateway produces: direct: `{"method":"deepseek-build/foo", ...}` -> `deepseek-build/foo` wrapped: `{"method":"_deepseek-build/foo","params":{"method":"deepseek-build/foo",...}}` -> `deepseek-build/foo`
+/// The namespaced method a leader payload carries, normalizing the two ext wire forms the gateway produces: direct: `{"method":"open-build/foo", ...}` -> `open-build/foo` wrapped: `{"method":"_open-build/foo","params":{"method":"open-build/foo",...}}` -> `open-build/foo`
 /// Gateway-forwarded ext methods/notifications (`ext_method` / `ext_notification`) arrive WRAPPED. Examples: `ask_user_question`, `exit_plan_mode`, `session_notification`.
 /// A wrapped payload has a top-level `_`-prefixed method with the real method and params nested one level under `params`. Anything that classifies a payload by method name MUST use this: matching the raw top-level `method` misses the wrapped form.
-pub(super) fn method_of(json: &serde_json::Value) -> Option<&str> {
+/// A legacy `deepseek-build/` (or `_deepseek-build/`) prefix is rewritten to the current namespace for classification only; the payload itself is never mutated. // egress-allow: legacy-branding inbound namespace normalization
+pub(super) fn method_of(json: &serde_json::Value) -> Option<Cow<'_, str>> {
     let top = json.get("method")?.as_str()?;
-    if let Some(stripped) = top.strip_prefix('_') {
-        return Some(
-            json.get("params")
-                .and_then(|p| p.get("method"))
-                .and_then(|m| m.as_str())
-                .unwrap_or(stripped),
-        );
-    }
-    Some(top)
+    let resolved = if let Some(stripped) = top.strip_prefix('_') {
+        json.get("params")
+            .and_then(|p| p.get("method"))
+            .and_then(|m| m.as_str())
+            .unwrap_or(stripped)
+    } else {
+        top
+    };
+    let resolved = resolved.strip_prefix('_').unwrap_or(resolved);
+    Some(
+        match resolved.strip_prefix(xai_grok_brand::LEGACY_ACP_NAMESPACE) {
+            // egress-allow: legacy-branding inbound namespace normalization
+            Some(suffix) if suffix.starts_with('/') => {
+                Cow::Owned(format!("{}{suffix}", xai_grok_brand::ACP_NAMESPACE))
+            }
+            _ => Cow::Borrowed(resolved),
+        },
+    )
 }
 /// The real params object for a payload, unwrapping the gateway ext wrapper.
 /// For a wrapped ext (its `params` carries its own `method` and nested `params`) the real params live at `params.params`.
@@ -385,12 +396,12 @@ fn interaction_inner_params(json: &serde_json::Value) -> Option<&serde_json::Val
 /// They broadcast to every subscriber so any client can render and answer the modal, first-answer-wins. See `SHARED_INTERACTIVE_MODALS.md`.
 fn is_interaction_request(json: &serde_json::Value) -> bool {
     matches!(
-        method_of(json),
+        method_of(json).as_deref(),
         Some(
             "session/request_permission"
-                | "deepseek-build/ask_user_question"
-                | "deepseek-build/exit_plan_mode"
-                | "deepseek-build/mcp/elicit",
+                | "open-build/ask_user_question"
+                | "open-build/exit_plan_mode"
+                | "open-build/mcp/elicit",
         )
     )
 }
@@ -413,10 +424,10 @@ fn extract_interaction_tool_call_id(json: &serde_json::Value) -> Option<String> 
         .and_then(|v| v.as_str())
         .map(String::from)
 }
-/// If a payload is the `InteractionResolved` broadcast, return its `tool_call_id`. That broadcast is an `deepseek-build/session_notification` whose `update.sessionUpdate == "interaction_resolved"`.
+/// If a payload is the `InteractionResolved` broadcast, return its `tool_call_id`. That broadcast is an `open-build/session_notification` whose `update.sessionUpdate == "interaction_resolved"`.
 /// The leader evicts the cached interaction request with it (first-answer-wins). Tolerant of the gateway wrapper and camel/snake spelling for the inner field.
 fn extract_interaction_resolved_tool_call_id(json: &serde_json::Value) -> Option<String> {
-    if method_of(json) != Some("deepseek-build/session_notification") {
+    if method_of(json).as_deref() != Some("open-build/session_notification") {
         return None;
     }
     let update = interaction_inner_params(json)?.get("update")?;
@@ -432,7 +443,7 @@ fn extract_interaction_resolved_tool_call_id(json: &serde_json::Value) -> Option
 /// Extract session_id from a prompt-complete notification.
 fn extract_session_id_from_prompt_complete(json: &serde_json::Value) -> Option<String> {
     let method = json.get("method")?.as_str()?;
-    if method != "deepseek-build/session/prompt_complete" {
+    if method != "open-build/session/prompt_complete" {
         return None;
     }
     json.get("params")?
@@ -598,9 +609,9 @@ fn inject_session_request_context(
                     serde_json::json!(client_type),
                 );
             }
-            if !meta_obj.contains_key("deepseek-build/leaderClientId") {
+            if !meta_obj.contains_key("open-build/leaderClientId") {
                 meta_obj.insert(
-                    "deepseek-build/leaderClientId".to_string(),
+                    "open-build/leaderClientId".to_string(),
                     serde_json::json!(client_id.0),
                 );
             }
@@ -676,20 +687,20 @@ fn inject_client_identity_into_initialize(
     }
     (mutated, true)
 }
-/// Extract yolo_mode change from deepseek-build/yolo_mode_changed notification.
+/// Extract yolo_mode change from open-build/yolo_mode_changed notification.
 fn extract_yolo_mode_change(json: &serde_json::Value) -> Option<bool> {
     let method = json.get("method")?.as_str()?;
-    if method != "deepseek-build/yolo_mode_changed" {
+    if method != "open-build/yolo_mode_changed" {
         return None;
     }
     let params = json.get("params")?;
     params.get("yolo_mode").and_then(|v| v.as_bool())
 }
-/// Extract the auto-mode intent from an `deepseek-build/yolo_mode_changed` notification. The leader keeps `ClientCapabilities.auto_mode` fresh the same way it tracks `yolo_mode`.
+/// Extract the auto-mode intent from an `open-build/yolo_mode_changed` notification. The leader keeps `ClientCapabilities.auto_mode` fresh the same way it tracks `yolo_mode`.
 /// Without this, a stale connect-time `auto_mode` capability would be injected into later `session/new` requests. That would re-enable Auto after the user opted out.
 fn extract_auto_mode_change(json: &serde_json::Value) -> Option<bool> {
     let method = json.get("method")?.as_str()?;
-    if method != "deepseek-build/yolo_mode_changed" {
+    if method != "open-build/yolo_mode_changed" {
         return None;
     }
     let params = json.get("params")?;
@@ -715,7 +726,7 @@ fn inject_client_identity_into_yolo_notification(
     let is_yolo = json
         .get("method")
         .and_then(|m| m.as_str())
-        .is_some_and(|m| m == "deepseek-build/yolo_mode_changed");
+        .is_some_and(|m| m == "open-build/yolo_mode_changed");
     if !is_yolo {
         return false;
     }
@@ -1295,7 +1306,7 @@ fn make_version_mismatch_notification(
     Some(
         serde_json::json!({
             "jsonrpc": "2.0",
-            "method": "deepseek-build/leader/version_mismatch",
+            "method": "open-build/leader/version_mismatch",
             "params": {
                 "clientVersion": client_version,
                 "leaderVersion": leader_version,

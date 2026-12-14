@@ -117,7 +117,7 @@ fn command_needs_pre_sandbox_policy_heal(command: Option<&Command>) -> bool {
 use std::env;
 #[cfg(all(feature = "test-seams", debug_assertions))]
 mod test_seam {
-    const TEST_TRUSTED_PUBKEY_FILE_ENV: &str = "GROK_TEST_TRUSTED_PUBKEY_FILE";
+    const TEST_TRUSTED_PUBKEY_FILE_ENV: &str = "OPEN_BUILD_TEST_TRUSTED_PUBKEY_FILE";
     pub(super) fn install() {
         let Ok(path) = std::env::var(TEST_TRUSTED_PUBKEY_FILE_ENV) else {
             return;
@@ -125,12 +125,12 @@ mod test_seam {
         let bytes = match std::fs::read(&path) {
             Ok(bytes) => bytes,
             Err(e) => {
-                eprintln!("deepseek-build test-seams: cannot read {path}: {e}");
+                eprintln!("open-build test-seams: cannot read {path}: {e}");
                 return;
             }
         };
         let Some(separator) = bytes.iter().position(|byte| *byte == b'\n') else {
-            eprintln!("deepseek-build test-seams: pubkey file lacks a key_id separator");
+            eprintln!("open-build test-seams: pubkey file lacks a key_id separator");
             return;
         };
         let (key_id, rest) = bytes.split_at(separator);
@@ -138,13 +138,13 @@ mod test_seam {
             return;
         };
         let Ok(key_id) = std::str::from_utf8(key_id) else {
-            eprintln!("deepseek-build test-seams: key_id is not utf8");
+            eprintln!("open-build test-seams: key_id is not utf8");
             return;
         };
         let key_id = key_id.trim();
         if public_key.len() != 32 {
             eprintln!(
-                "deepseek-build test-seams: pubkey must be 32 bytes, found {}",
+                "open-build test-seams: pubkey must be 32 bytes, found {}",
                 public_key.len()
             );
             return;
@@ -212,7 +212,7 @@ fn init_tracing_simple(app_entrypoint: &'static str) {
         .with(xai_grok_telemetry::hooks_log::layer());
     xai_grok_telemetry::debug_log::install_firehose(registry, app_entrypoint);
 }
-/// Managed configuration was removed from deepseek-build.
+/// Managed configuration was removed from open-build.
 #[tracing::instrument(level = "debug", skip_all)]
 async fn run_setup_command(_json: bool) {
     eprintln!("Managed configuration is no longer supported.");
@@ -280,7 +280,7 @@ async fn kill_leaders() -> Result<()> {
         };
         if !xai_grok_shell::util::is_grok_process(pid) {
             if let Some(ref lock) = d.lock_path {
-                eprintln!("  PID {pid} is not a deepseek-build process, removing stale lock");
+                eprintln!("  PID {pid} is not a open-build process, removing stale lock");
                 let _ = std::fs::remove_file(lock);
                 cleaned += 1;
             }
@@ -324,7 +324,7 @@ async fn connect_to_leader(
         .ok_or_else(|| anyhow::anyhow!("resolved leader target did not include a socket path"))?;
     let client = xai_grok_shell::leader::LeaderClient::connect(
         socket_path.to_path_buf(),
-        "deepseek-build-pager-leader-cli",
+        "open-build-pager-leader-cli",
         ClientMode::Stdio,
         ClientCapabilities::default(),
     )
@@ -377,12 +377,12 @@ fn ensure_control_caps(reg: &LeaderRegistration) -> Result<&LeaderCapabilities> 
         .as_ref()
         .ok_or_else(|| anyhow::anyhow!("Leader does not advertise capabilities (legacy version)"))
 }
-/// Env override for the `deepseek-build workspace` gate: any truthy value enables the command locally, a falsy one disables it.
+/// Env override for the `open-build workspace` gate: any truthy value enables the command locally, a falsy one disables it.
 /// Either way it bypasses the remote settings flag.
-const WORKSPACE_COMMAND_ENV: &str = "GROK_WORKSPACE_COMMAND";
+const WORKSPACE_COMMAND_ENV: &str = "OPEN_BUILD_WORKSPACE_COMMAND";
 /// One leader door's CLI identity, shared by `connect_leader_control` and `spawn_and_connect_leader`.
 struct LeaderDoorCli {
-    /// The command name as the user types it (`deepseek-build workspace`); `<name> start` is its start command.
+    /// The command name as the user types it (`open-build workspace`); `<name> start` is its start command.
     name: &'static str,
     /// IPC client type the leader records for connections from this command.
     client_type: &'static str,
@@ -390,11 +390,11 @@ struct LeaderDoorCli {
     leader_mode_reason: &'static str,
 }
 const WORKSPACE_DOOR: LeaderDoorCli = LeaderDoorCli {
-    name: "deepseek-build workspace",
+    name: "open-build workspace",
     client_type: "grok-workspace-cli",
     leader_mode_reason: "the workspace is shared via the leader",
 };
-/// Resolution of the `deepseek-build workspace` gate.
+/// Resolution of the `open-build workspace` gate.
 /// `Unknown` is kept separate from `Disabled` so we don't tell the user the flag is off when the settings were never read.
 /// Both fail closed, but `Unknown` earns an honest message.
 #[derive(Debug, PartialEq, Eq)]
@@ -403,7 +403,7 @@ enum WorkspaceGate {
     Disabled,
     Unknown,
 }
-/// The `GROK_WORKSPACE_COMMAND` override, if set (`Some(true)`/`Some(false)`); `None` defers to the remote settings flag.
+/// The `OPEN_BUILD_WORKSPACE_COMMAND` override, if set (`Some(true)`/`Some(false)`); `None` defers to the remote settings flag.
 fn workspace_command_env_override() -> Option<bool> {
     std::env::var(WORKSPACE_COMMAND_ENV)
         .ok()
@@ -462,7 +462,7 @@ async fn run_workspace_mgmt(args: WorkspaceMgmtArgs) -> Result<()> {
     ) && let Some(profile) = xai_grok_sandbox::requested_confinement_profile()
     {
         anyhow::bail!(
-            "`deepseek-build workspace` start/restart/resume is unavailable under sandbox profile '{profile}': \
+            "`open-build workspace` start/restart/resume is unavailable under sandbox profile '{profile}': \
              those commands (re)activate shared-leader workspace exposure that this session cannot \
              prove is confined by that profile. Disable the profile at the source that selected it \
              (CLI, env, config, or a managed requirement)."
@@ -479,14 +479,14 @@ async fn run_workspace_mgmt(args: WorkspaceMgmtArgs) -> Result<()> {
         WorkspaceGate::Enabled => {}
         WorkspaceGate::Disabled => {
             anyhow::bail!(
-                "`deepseek-build workspace` is not enabled for this account \
+                "`open-build workspace` is not enabled for this account \
              (gated by a server-side feature flag that is currently off)."
             )
         }
         WorkspaceGate::Unknown => {
             anyhow::bail!(
-                "Could not load your settings for `deepseek-build workspace`. Check your \
-             network connection (run `deepseek-build login` if you are signed out), then \
+                "Could not load your settings for `open-build workspace`. Check your \
+             network connection (run `open-build login` if you are signed out), then \
              try again."
             )
         }
@@ -554,7 +554,7 @@ async fn connect_leader_control(
     .map_err(|e| {
         anyhow::anyhow!(
             "no running leader for this environment ({e}). \
-             Start a deepseek-build session, or run `{} start`.",
+             Start a open-build session, or run `{} start`.",
             door.name
         )
     })
@@ -585,7 +585,7 @@ async fn spawn_and_connect_leader(
     if !use_leader {
         anyhow::bail!(
             "`{}` requires leader mode ({}).\n\
-             Enable it with `[cli] use_leader = true` in ~/.deepseek-build/config.toml, or pass --leader.",
+             Enable it with `[cli] use_leader = true` in ~/.open-build/config.toml, or pass --leader.",
             door.name,
             door.leader_mode_reason
         );
@@ -595,7 +595,7 @@ async fn spawn_and_connect_leader(
         agent_config.login_device_flow,
         agent_config.endpoints.proxy_url(),
         false,
-        Some("No cached credentials found. Run `deepseek-build login` first."),
+        Some("No cached credentials found. Run `open-build login` first."),
     )
     .await?;
     let env_urls = LeaderEnvUrls::from(&agent_config.grok_com_config);
@@ -728,7 +728,7 @@ struct StdioReplayState {
     /// Folded into `sessions` when the response carrying the assigned session id arrives.
     /// Never replayed while unconfirmed (the id is unknown; the client's own request died with the old leader and is its to retry).
     pending_new: Option<CachedSession>,
-    /// Most recently created/loaded session id, reported in `deepseek-build/leader_reconnected` as the primary restored session.
+    /// Most recently created/loaded session id, reported in `open-build/leader_reconnected` as the primary restored session.
     last_session_id: Option<String>,
 }
 impl StdioReplayState {
@@ -785,8 +785,10 @@ const CACHED_METHODS: &[&str] = &[
     "\"session/load\"",
     "\"session/resume\"",
     "\"session/close\"",
-    "\"deepseek-build/session/close\"",
-    "\"_deepseek-build/session/close\"",
+    "\"open-build/session/close\"",
+    "\"_open-build/session/close\"",
+    "\"deepseek-build/session/close\"", // egress-allow: legacy-branding close-alias dual-read
+    "\"_deepseek-build/session/close\"", // egress-allow: legacy-branding close-alias dual-read
 ];
 fn cache_outgoing_acp_state(msg: &str, state: &std::sync::Mutex<StdioReplayState>) {
     if !CACHED_METHODS.iter().any(|m| msg.contains(m)) {
@@ -840,7 +842,11 @@ fn cache_outgoing_acp_state(msg: &str, state: &std::sync::Mutex<StdioReplayState
                     .and_then(|m| serde_json::to_string(m).ok()),
             });
         }
-        "session/close" | "deepseek-build/session/close" | "_deepseek-build/session/close" => {
+        "session/close"
+        | "open-build/session/close"
+        | "_open-build/session/close"
+        | "deepseek-build/session/close" // egress-allow: legacy-branding close-alias dual-read
+        | "_deepseek-build/session/close" => { // egress-allow: legacy-branding close-alias dual-read
             if let Some(sid) = json
                 .get("params")
                 .and_then(|p| p.get("sessionId").or_else(|| p.get("session_id")))
@@ -871,7 +877,7 @@ fn cache_incoming_session_id(msg: &str, state: &std::sync::Mutex<StdioReplayStat
 }
 /// Synthetic JSON-RPC id for the `session/load` the bridge constructs itself (when the external client only ever sent `session/new`).
 /// A string id can never collide with a numeric id the external client may have in flight.
-const REPLAY_LOAD_REQUEST_ID: &str = "deepseek-build/leader-replay/session-load";
+const REPLAY_LOAD_REQUEST_ID: &str = "open-build/leader-replay/session-load";
 /// Max silence between two messages from the leader during a replayed request.
 /// A `session/load` streams replay notifications continuously once it starts.
 /// The phase before the replay (MCP resolution, session file reads) can be quiet for a while on large sessions.
@@ -1140,7 +1146,7 @@ async fn run_agent_command(
     let is_leader = matches!(agent_args.mode, Some(AgentCmd::Leader(_)));
     if !is_stdio && !is_leader {
         eprintln!(
-            "deepseek-build (pager) - v{}",
+            "open-build (pager) - v{}",
             xai_grok_version::display_version_with_commit(
                 env!("VERSION_WITH_COMMIT"),
                 xai_grok_version::channel_label(),
@@ -1356,7 +1362,7 @@ async fn run_agent_command(
                                             None => "{}".to_string(),
                                         };
                                         let notification = format!(
-                                            r#"{{"jsonrpc":"2.0","method":"deepseek-build/leader_reconnected","params":{params}}}"#
+                                            r#"{{"jsonrpc":"2.0","method":"open-build/leader_reconnected","params":{params}}}"#
                                         );
                                         let _ = stdout.write_all(notification.as_bytes()).await;
                                         let _ = stdout.write_all(b"\n").await;
@@ -1467,7 +1473,7 @@ fn raise_fd_limit() {
 #[cfg(not(unix))]
 fn raise_fd_limit() {}
 /// Clears `args.command` so the regular subcommand match doesn't try to handle it. The only gate is the feature
-/// flag: a disabled dashboard (`[dashboard].enabled = false` / `DEEPSEEK_BUILD_AGENT_DASHBOARD=0`) is a CLI error. It fires
+/// flag: a disabled dashboard (`[dashboard].enabled = false` / `OPEN_BUILD_AGENT_DASHBOARD=0`) is a CLI error. It fires
 /// here, before the TUI starts, because the welcome view silently drops the equivalent runtime toast.
 fn flag_dashboard_at_startup_if_requested(args: &mut PagerArgs) -> Result<()> {
     if !matches!(args.command, Some(Command::Dashboard)) {
@@ -1476,12 +1482,12 @@ fn flag_dashboard_at_startup_if_requested(args: &mut PagerArgs) -> Result<()> {
     if !xai_grok_pager::views::dashboard::dashboard_enabled() {
         anyhow::bail!(
             "the Agent Dashboard is disabled. Enable it by removing \
-             `[dashboard] enabled = false` from ~/.deepseek-build/config.toml and \
-             unsetting DEEPSEEK_BUILD_AGENT_DASHBOARD=0."
+             `[dashboard] enabled = false` from ~/.open-build/config.toml and \
+             unsetting OPEN_BUILD_AGENT_DASHBOARD=0."
         );
     }
     args.command = None;
-    unsafe { std::env::set_var("GROK_OPEN_DASHBOARD_AT_STARTUP", "1") };
+    unsafe { std::env::set_var("OPEN_BUILD_OPEN_DASHBOARD_AT_STARTUP", "1") };
     Ok(())
 }
 /// Kick off background work that overlaps startup. Add new prewarms here.
@@ -1493,10 +1499,10 @@ fn configure_process_env(mut args: PagerArgs) -> Result<PagerArgs> {
     let args = args.apply_cwd()?;
     unsafe {
         if let Some(mode) = args.compaction_mode.as_deref() {
-            std::env::set_var("DEEPSEEK_BUILD_COMPACTION_MODE", mode);
+            std::env::set_var("OPEN_BUILD_COMPACTION_MODE", mode);
         }
         if let Some(detail) = args.compaction_detail.as_deref() {
-            std::env::set_var("DEEPSEEK_BUILD_COMPACTION_DETAIL", detail);
+            std::env::set_var("OPEN_BUILD_COMPACTION_DETAIL", detail);
         }
         if args.chat() {
             // chat mode (`--chat`) was removed; no env lane to set.
@@ -1505,30 +1511,30 @@ fn configure_process_env(mut args: PagerArgs) -> Result<PagerArgs> {
             std::env::set_var(xai_grok_shell::leader::LEADER_SOCKET_ENV, socket);
         }
         if args.log_sampling {
-            std::env::set_var("GROK_LOG_SAMPLING", "1");
+            std::env::set_var("OPEN_BUILD_LOG_SAMPLING", "1");
         }
         if let Some(path) = args.debug_file.as_deref() {
-            std::env::set_var("GROK_DEBUG_LOG", path);
-            std::env::remove_var("DEEPSEEK_BUILD_LOG_FILE");
+            std::env::set_var("OPEN_BUILD_DEBUG_LOG", path);
+            std::env::remove_var("OPEN_BUILD_LOG_FILE");
         }
         if args.debug || args.debug_file.is_some() {
-            if std::env::var_os("GROK_DEBUG_LOG").is_none() {
-                std::env::set_var("GROK_DEBUG_LOG", "1");
+            if std::env::var_os("OPEN_BUILD_DEBUG_LOG").is_none() {
+                std::env::set_var("OPEN_BUILD_DEBUG_LOG", "1");
             }
-            if std::env::var_os("GROK_HOOKS_LOG").is_none() {
-                std::env::set_var("GROK_HOOKS_LOG", "1");
+            if std::env::var_os("OPEN_BUILD_HOOKS_LOG").is_none() {
+                std::env::set_var("OPEN_BUILD_HOOKS_LOG", "1");
             }
         }
     }
     Ok(args)
 }
 const RUNTIME_SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
-const GROK_WORKER_THREADS_ENV: &str = "DEEPSEEK_BUILD_WORKER_THREADS";
+const OPEN_BUILD_WORKER_THREADS_ENV: &str = "OPEN_BUILD_WORKER_THREADS";
 /// tokio defaults to one worker per logical CPU.
 /// On a host with hundreds of CPUs that can exhaust a cgroup thread budget at startup and abort under `panic = "abort"`.
 /// A terminal UI is I/O-bound, so cap at 8.
 const DEFAULT_MAX_WORKER_THREADS: NonZeroUsize = NonZeroUsize::new(8).unwrap();
-/// How `DEEPSEEK_BUILD_WORKER_THREADS` resolved.
+/// How `OPEN_BUILD_WORKER_THREADS` resolved.
 #[derive(Debug, PartialEq, Eq)]
 enum WorkerCount {
     Accepted(NonZeroUsize),
@@ -1556,11 +1562,11 @@ impl WorkerCount {
                 used,
                 cores,
             } => Some(format!(
-                "{}: clamped {GROK_WORKER_THREADS_ENV}={requested} to {used} (valid range is 1..={cores})",
+                "{}: clamped {OPEN_BUILD_WORKER_THREADS_ENV}={requested} to {used} (valid range is 1..={cores})",
                 xai_grok_brand::NAME
             )),
             Self::Ignored { value, .. } => Some(format!(
-                "{}: ignoring {GROK_WORKER_THREADS_ENV}={value:?} (not a valid integer)",
+                "{}: ignoring {OPEN_BUILD_WORKER_THREADS_ENV}={value:?} (not a valid integer)",
                 xai_grok_brand::NAME
             )),
         }
@@ -1568,7 +1574,7 @@ impl WorkerCount {
 }
 fn cli_worker_threads() -> NonZeroUsize {
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
-    let resolved = match std::env::var(GROK_WORKER_THREADS_ENV) {
+    let resolved = match std::env::var(OPEN_BUILD_WORKER_THREADS_ENV) {
         Ok(value) => worker_threads_from(Some(&value), cores),
         Err(std::env::VarError::NotPresent) => worker_threads_from(None, cores),
         Err(std::env::VarError::NotUnicode(value)) => WorkerCount::Ignored {
@@ -1787,10 +1793,10 @@ fn main() {
     xai_grok_pager::memory_trace::start(xai_grok_pager::memory_trace::default_dir());
     raise_fd_limit();
     if let Err(e) = xai_grok_config::validate_requirements() {
-        eprintln!("Couldn't start deepseek-build: {e}");
+        eprintln!("Couldn't start open-build: {e}");
         eprintln!();
         eprintln!(
-            "Update deepseek-build to a version the policy allows, or ask your administrator \
+            "Update open-build to a version the policy allows, or ask your administrator \
              to fix the managed requirements."
         );
         std::process::exit(2);
@@ -1800,7 +1806,7 @@ fn main() {
     if xai_grok_shell::util::config::load_crash_handler_enabled_sync() {
         let crash_dir = crash_dir_for(&args);
         if let Some(report) = xai_crash_handler::check_previous_crash(&crash_dir) {
-            eprintln!("deepseek-build crashed during your last session.");
+            eprintln!("open-build crashed during your last session.");
             eprintln!("  Signal:  {}", report.signal_name);
             eprintln!("  Version: {}", report.app_version);
             eprintln!("  Report:  {}", report.report_path.display());
@@ -1924,7 +1930,7 @@ async fn async_main(mut args: PagerArgs) -> Result<()> {
                     };
                     anyhow::bail!(
                         "top-level {flag} applies to the pager TUI, not the agent subcommand. \
-                         Use `deepseek-build agent {flag}` instead."
+                         Use `open-build agent {flag}` instead."
                     );
                 }
                 return run_agent_command(
@@ -2233,7 +2239,7 @@ mod tests {
         assert_eq!(
             resolve_worker_override("100000", cores).notice().unwrap(),
             format!(
-                "{}: clamped DEEPSEEK_BUILD_WORKER_THREADS=100000 to 360 (valid range is 1..=360)",
+                "{}: clamped OPEN_BUILD_WORKER_THREADS=100000 to 360 (valid range is 1..=360)",
                 xai_grok_brand::NAME
             )
         );
@@ -2249,7 +2255,7 @@ mod tests {
         assert_eq!(
             resolve_worker_override("abc", cores).notice().unwrap(),
             format!(
-                "{}: ignoring DEEPSEEK_BUILD_WORKER_THREADS=\"abc\" (not a valid integer)",
+                "{}: ignoring OPEN_BUILD_WORKER_THREADS=\"abc\" (not a valid integer)",
                 xai_grok_brand::NAME
             )
         );
@@ -2265,7 +2271,7 @@ mod tests {
             let mut output = Vec::new();
             write_version(&mut output, label).unwrap();
             let output = String::from_utf8(output).unwrap();
-            assert!(output.starts_with("deepseek-build "));
+            assert!(output.starts_with("open-build "));
             assert!(output.contains(env!("VERSION_WITH_COMMIT")));
             assert!(output.ends_with(expected_suffix), "{output:?}");
         }
@@ -2388,7 +2394,7 @@ mod tests {
     use clap::Parser as _;
     /// `grok dashboard` flags the startup hook without forcing leader mode.
     /// The dashboard is independent of leader mode, so the launch keeps whatever leader setting the user (or config) chose.
-    #[serial_test::serial(DEEPSEEK_BUILD_AGENT_DASHBOARD)]
+    #[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
     #[test]
     fn dashboard_subcommand_flags_startup_without_forcing_leader() {
         let mut args = PagerArgs::try_parse_from(["grok", "dashboard"]).unwrap();
@@ -2400,15 +2406,15 @@ mod tests {
             "soft subcommand must be consumed so the interactive path runs",
         );
         assert_eq!(
-            std::env::var("GROK_OPEN_DASHBOARD_AT_STARTUP").as_deref(),
+            std::env::var("OPEN_BUILD_OPEN_DASHBOARD_AT_STARTUP").as_deref(),
             Ok("1"),
             "startup hook flag must be set",
         );
-        unsafe { std::env::remove_var("GROK_OPEN_DASHBOARD_AT_STARTUP") };
+        unsafe { std::env::remove_var("OPEN_BUILD_OPEN_DASHBOARD_AT_STARTUP") };
     }
     /// `grok dashboard --no-leader` is allowed.
     /// The dashboard does not require a leader, so the combination launches into the dashboard in non-leader mode.
-    #[serial_test::serial(DEEPSEEK_BUILD_AGENT_DASHBOARD)]
+    #[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
     #[test]
     fn dashboard_subcommand_allows_no_leader() {
         let mut args = PagerArgs::try_parse_from(["grok", "--no-leader", "dashboard"]).unwrap();
@@ -2421,24 +2427,24 @@ mod tests {
             "soft subcommand must be consumed so the interactive path runs",
         );
         assert_eq!(
-            std::env::var("GROK_OPEN_DASHBOARD_AT_STARTUP").as_deref(),
+            std::env::var("OPEN_BUILD_OPEN_DASHBOARD_AT_STARTUP").as_deref(),
             Ok("1"),
             "startup hook flag must be set",
         );
-        unsafe { std::env::remove_var("GROK_OPEN_DASHBOARD_AT_STARTUP") };
+        unsafe { std::env::remove_var("OPEN_BUILD_OPEN_DASHBOARD_AT_STARTUP") };
     }
-    /// `DEEPSEEK_BUILD_AGENT_DASHBOARD=0` disables the feature; the subcommand must error visibly before the TUI starts.
-    #[serial_test::serial(DEEPSEEK_BUILD_AGENT_DASHBOARD)]
+    /// `OPEN_BUILD_AGENT_DASHBOARD=0` disables the feature; the subcommand must error visibly before the TUI starts.
+    #[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
     #[test]
     fn dashboard_subcommand_errors_when_disabled() {
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT_DASHBOARD", "0") };
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT_DASHBOARD", "0") };
         let mut args = PagerArgs::try_parse_from(["grok", "dashboard"]).unwrap();
         let result = flag_dashboard_at_startup_if_requested(&mut args);
-        unsafe { std::env::remove_var("DEEPSEEK_BUILD_AGENT_DASHBOARD") };
+        unsafe { std::env::remove_var("OPEN_BUILD_AGENT_DASHBOARD") };
         let err = result.expect_err("disabled dashboard must error");
         assert!(err.to_string().contains("disabled"), "got: {err}");
         assert!(
-            std::env::var("GROK_OPEN_DASHBOARD_AT_STARTUP").is_err(),
+            std::env::var("OPEN_BUILD_OPEN_DASHBOARD_AT_STARTUP").is_err(),
             "failure path must not flag the startup hook",
         );
     }
@@ -2476,16 +2482,16 @@ mod tests {
             WorkspaceGate::Disabled
         );
     }
-    #[serial_test::serial(GROK_WORKSPACE_COMMAND)]
+    #[serial_test::serial(OPEN_BUILD_WORKSPACE_COMMAND)]
     #[test]
     fn workspace_command_env_override_parsing() {
-        unsafe { std::env::remove_var("GROK_WORKSPACE_COMMAND") };
+        unsafe { std::env::remove_var("OPEN_BUILD_WORKSPACE_COMMAND") };
         assert_eq!(workspace_command_env_override(), None);
-        unsafe { std::env::set_var("GROK_WORKSPACE_COMMAND", "1") };
+        unsafe { std::env::set_var("OPEN_BUILD_WORKSPACE_COMMAND", "1") };
         assert_eq!(workspace_command_env_override(), Some(true));
-        unsafe { std::env::set_var("GROK_WORKSPACE_COMMAND", "off") };
+        unsafe { std::env::set_var("OPEN_BUILD_WORKSPACE_COMMAND", "off") };
         assert_eq!(workspace_command_env_override(), Some(false));
-        unsafe { std::env::remove_var("GROK_WORKSPACE_COMMAND") };
+        unsafe { std::env::remove_var("OPEN_BUILD_WORKSPACE_COMMAND") };
     }
     fn make_state() -> std::sync::Mutex<StdioReplayState> {
         std::sync::Mutex::new(StdioReplayState::default())
@@ -2559,7 +2565,7 @@ mod tests {
         assert!(s.sessions.is_empty(), "closed session must not be replayed");
         assert!(s.last_session_id.is_none());
     }
-    /// The standard close spelling must stop the replay exactly like the `deepseek-build/` extension spelling.
+    /// The standard close spelling must stop the replay exactly like the `open-build/` extension spelling.
     /// Adopting `session/close` without teaching the cache would resurrect closed sessions on every leader reconnect.
     #[test]
     fn cache_standard_session_close_stops_replaying_it() {
@@ -2575,6 +2581,32 @@ mod tests {
         let s = state.lock().unwrap();
         assert!(s.sessions.is_empty(), "closed session must not be replayed");
         assert!(s.last_session_id.is_none());
+    }
+    /// All four close spellings (new/legacy, with/without the underscore) must evict the cached session.
+    #[test]
+    fn close_aliases_accept_new_and_legacy_spellings() {
+        for method in [
+            "session/close",
+            "open-build/session/close",
+            "_open-build/session/close",
+            "deepseek-build/session/close", // egress-allow: legacy-branding close-alias dual-read
+            "_deepseek-build/session/close", // egress-allow: legacy-branding close-alias dual-read
+        ] {
+            let state = make_state();
+            cache_outgoing_acp_state(
+                r#"{"jsonrpc":"2.0","id":2,"method":"session/load","params":{"sessionId":"s1","cwd":"/tmp"}}"#,
+                &state,
+            );
+            let close_json = format!(
+                r#"{{"jsonrpc":"2.0","id":3,"method":"{method}","params":{{"sessionId":"s1"}}}}"#
+            );
+            cache_outgoing_acp_state(&close_json, &state);
+            let s = state.lock().unwrap();
+            assert!(
+                s.sessions.is_empty(),
+                "close spelling {method} must evict the cached session"
+            );
+        }
     }
     /// A session only ever resumed must survive a leader restart: the cache synthesizes a load entry, since a new leader has no turn to reattach to.
     #[test]
@@ -2876,7 +2908,7 @@ mod tests {
             let _init = leader_rx.recv().await.unwrap();
             response_tx
                 .send(
-                    r#"{"jsonrpc":"2.0","method":"deepseek-build/leader/version_mismatch","params":{}}"#
+                    r#"{"jsonrpc":"2.0","method":"open-build/leader/version_mismatch","params":{}}"#
                         .to_string(),
                 )
                 .unwrap();
@@ -2924,7 +2956,7 @@ mod tests {
         responder.await.unwrap();
     }
     /// A `session/load` rejected by the new leader (error response) must surface as a failed replay (`None`).
-    /// The bridge then emits `deepseek-build/leader_reconnected` with empty params and the external client knows to re-establish state itself.
+    /// The bridge then emits `open-build/leader_reconnected` with empty params and the external client knows to re-establish state itself.
     #[tokio::test]
     async fn replay_returns_none_when_load_is_rejected() {
         let (leader_tx, mut leader_rx) = tokio::sync::mpsc::unbounded_channel();

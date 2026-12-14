@@ -710,7 +710,7 @@ async fn test_subagent_notifications_round_trip() {
         panic!("expected two JSONL lines: {lines:?}");
     };
     let spawned_json: serde_json::Value = serde_json::from_str(spawned_line).unwrap();
-    assert_eq!(spawned_json.get("method").and_then(|v| v.as_str()), Some("_deepseek-build/session/update"));
+    assert_eq!(spawned_json.get("method").and_then(|v| v.as_str()), Some("_open-build/session/update"));
     let spawned_update = spawned_json.get("params").and_then(|p| p.get("update"));
     assert_eq!(
             spawned_update
@@ -725,7 +725,7 @@ async fn test_subagent_notifications_round_trip() {
             Some("child-001")
         );
     let finished_json: serde_json::Value = serde_json::from_str(finished_line).unwrap();
-    assert_eq!(finished_json.get("method").and_then(|v| v.as_str()), Some("_deepseek-build/session/update"));
+    assert_eq!(finished_json.get("method").and_then(|v| v.as_str()), Some("_open-build/session/update"));
     let finished_update = finished_json.get("params").and_then(|p| p.get("update"));
     assert_eq!(
             finished_update
@@ -2702,4 +2702,38 @@ async fn corrupt_usage_json_does_not_read_as_missing() {
     let err = adapter.read_usage(&info).await.unwrap_err();
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "{not-json");
+}
+
+/// New persisted writes must use the open-build method; the legacy underscore form is read-only.
+#[test]
+fn new_session_updates_are_written_with_the_open_build_method() {
+    let notification = crate::extensions::notification::SessionNotification {
+        session_id: acp::SessionId::new("s"),
+        update: crate::extensions::notification::SessionUpdate::MemoryFlushStarted,
+        meta: None,
+    };
+    let envelope = SessionUpdateEnvelope::from_update(&SessionUpdate::Xai(Box::new(notification)))
+        .expect("serialize xai update");
+    assert_eq!(envelope.method, "_open-build/session/update");
+}
+
+/// A persisted xAI line in either spelling replays to the same typed notification.
+#[test]
+fn replay_accepts_new_and_legacy_update_methods() {
+    let payload = r#"{"sessionUpdate":"memory_flush_started"}"#;
+    let new_line = format!(
+        r#"{{"timestamp":1,"method":"_open-build/session/update","params":{{"sessionId":"s","update":{payload}}}}}"#
+    );
+    let legacy_line = format!(
+        r#"{{"timestamp":1,"method":"_deepseek-build/session/update","params":{{"sessionId":"s","update":{payload}}}}}"# // egress-allow: legacy-branding persisted-session dual-read
+    );
+    let from_new = SessionUpdateEnvelope::from_str(&new_line).expect("replay new-form line");
+    let from_legacy = SessionUpdateEnvelope::from_str(&legacy_line).expect("replay legacy-form line");
+    assert!(matches!(from_new, SessionUpdate::Xai(_)), "new form must classify as xAI");
+    assert!(matches!(from_legacy, SessionUpdate::Xai(_)), "legacy form must classify as xAI");
+    assert_eq!(
+        serde_json::to_value(&from_new).unwrap(),
+        serde_json::to_value(&from_legacy).unwrap(),
+        "both spellings must produce the same replayed notification"
+    );
 }

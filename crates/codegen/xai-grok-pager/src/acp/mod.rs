@@ -16,10 +16,19 @@ pub(crate) use version_mismatch::{is_version_mismatch_banner, version_mismatch_b
 /// Ext methods that carry a session-scoped update and may stamp `isReplay`.
 /// TUI dispatch, headless dispatch, and the session-load ACP barrier all share this list.
 /// A new method thus cannot be handled in one path and classified `Unrelated` in another.
+/// Inbound carriers are dual-read for one release: current and legacy namespaces, with or without
+/// the single underscore used by the persisted-session wire form.
 pub(crate) fn is_session_update_ext_method(method: &str) -> bool {
+    fn namespaced_suffix<'a>(method: &'a str, namespace: &str) -> Option<&'a str> {
+        method
+            .strip_prefix(namespace)
+            .and_then(|rest| rest.strip_prefix('/'))
+    }
+    let method = method.strip_prefix('_').unwrap_or(method);
     matches!(
-        method,
-        "deepseek-build/session_notification" | "deepseek-build/session/update"
+        namespaced_suffix(method, xai_grok_brand::ACP_NAMESPACE)
+            .or_else(|| namespaced_suffix(method, xai_grok_brand::LEGACY_ACP_NAMESPACE)), // egress-allow: legacy-branding inbound ACP dual-read
+        Some("session_notification" | "session/update")
     )
 }
 use crate::client_identity::{HEADLESS_CLIENT_TYPE, PAGER_CLIENT_TYPE, PAGER_CLIENT_VERSION};
@@ -92,7 +101,7 @@ pub struct AcpConnection {
     pub rx: AcpClientRx,
     /// Available models and current selection.
     pub models: ModelState,
-    /// Whether the agent is a deepseek-build instance.
+    /// Whether the agent is a open-build instance.
     pub is_grok_shell: bool,
     /// Auth methods advertised by the agent.
     pub auth_methods: Vec<acp::AuthMethod>,
@@ -119,7 +128,7 @@ pub struct AcpConnection {
     /// Whether cancel-rewind is enabled (resolved by shell from config layers).
     pub cancel_rewind_enabled: bool,
     /// Whether the session-recap feature is rolled out for this connection. The client gates its automatic away-recap
-    /// poll and the manual `/recap` on this so a disabled feature produces zero `deepseek-build/recap` traffic.
+    /// poll and the manual `/recap` on this so a disabled feature produces zero `open-build/recap` traffic.
     pub session_recap_available: bool,
     /// Shell-side feedback trace-offer eligibility (see `feedbackTraceOffer`).
     pub feedback_trace_offer: bool,
@@ -145,7 +154,7 @@ pub struct ConnectFlags {
     pub laziness_debug_log: Option<std::path::PathBuf>,
     /// Storage mode override.
     pub storage_mode: Option<String>,
-    /// Whether this client will draw a status row, advertised as `deepseek-build/statusLine` so the agent can skip an unpainted payload.
+    /// Whether this client will draw a status row, advertised as `open-build/statusLine` so the agent can skip an unpainted payload.
     pub status_line: bool,
     /// Client identifier for ACP Initialize metadata.
     pub client_identifier: Option<String>,
@@ -449,10 +458,10 @@ fn client_capabilities_meta(flags: &ConnectFlags) -> serde_json::Value {
     let hunk_mode =
         crate::settings::canonical_hunk_tracker_mode(flags.hunk_tracker_mode.as_deref());
     let mut meta = serde_json::json!({
-        "deepseek-build/incrementalBashOutput": true,
-        "deepseek-build/hunkTracker": { "mode": hunk_mode },
-        "deepseek-build/bashOutputNoColor": true,
-        "deepseek-build/gitHeadChanged": true,
+        "open-build/incrementalBashOutput": true,
+        "open-build/hunkTracker": { "mode": hunk_mode },
+        "open-build/bashOutputNoColor": true,
+        "open-build/gitHeadChanged": true,
     });
     if let Some(obj) = meta.as_object_mut() {
         obj.insert(
@@ -758,16 +767,22 @@ pub fn select_eager_auth_method(
 mod tests {
     use super::*;
     #[test]
-    fn is_session_update_ext_method_covers_both_carriers() {
+    fn is_session_update_ext_method_covers_new_and_legacy_carriers() {
+        assert!(is_session_update_ext_method(
+            "open-build/session_notification"
+        ));
+        assert!(is_session_update_ext_method("open-build/session/update"));
+        assert!(is_session_update_ext_method(
+            "_open-build/session_notification"
+        ));
+        assert!(is_session_update_ext_method("_open-build/session/update"));
         assert!(is_session_update_ext_method(
             "deepseek-build/session_notification"
-        ));
+        )); // egress-allow: legacy-branding inbound ACP dual-read
         assert!(is_session_update_ext_method(
             "deepseek-build/session/update"
-        ));
-        assert!(!is_session_update_ext_method(
-            "deepseek-build/task_completed"
-        ));
+        )); // egress-allow: legacy-branding inbound ACP dual-read
+        assert!(!is_session_update_ext_method("open-build/task_completed"));
         assert!(!is_session_update_ext_method("session/update"));
     }
     #[test]
@@ -852,31 +867,37 @@ mod tests {
     }
     #[test]
     fn startup_auth_grok_com_no_provider_needs_login_pending() {
-        use xai_grok_shell::agent::auth_method::GROK_COM_METHOD_ID;
+        use xai_grok_shell::agent::auth_method::OPEN_BUILD_COM_METHOD_ID;
         let methods = vec![make_auth_method(
-            GROK_COM_METHOD_ID,
+            OPEN_BUILD_COM_METHOD_ID,
             "api.deepseek.com",
             None,
         )];
         let (needs, label, method_id, mode) = startup_auth_metadata(&methods);
         assert!(needs);
         assert_eq!(label.as_deref(), Some("api.deepseek.com"));
-        assert_eq!(method_id.as_ref().unwrap().0.as_ref(), GROK_COM_METHOD_ID);
+        assert_eq!(
+            method_id.as_ref().unwrap().0.as_ref(),
+            OPEN_BUILD_COM_METHOD_ID
+        );
         assert_eq!(mode, AuthStartMode::Pending);
     }
     #[test]
     fn startup_auth_grok_com_with_external_provider_command() {
-        use xai_grok_shell::agent::auth_method::GROK_COM_METHOD_ID;
+        use xai_grok_shell::agent::auth_method::OPEN_BUILD_COM_METHOD_ID;
         let meta = serde_json::json!({ "external_provider": true });
         let methods = vec![make_auth_method(
-            GROK_COM_METHOD_ID,
+            OPEN_BUILD_COM_METHOD_ID,
             "Acme Corp",
             Some(meta),
         )];
         let (needs, label, method_id, mode) = startup_auth_metadata(&methods);
         assert!(needs);
         assert_eq!(label.as_deref(), Some("Acme Corp"));
-        assert_eq!(method_id.as_ref().unwrap().0.as_ref(), GROK_COM_METHOD_ID);
+        assert_eq!(
+            method_id.as_ref().unwrap().0.as_ref(),
+            OPEN_BUILD_COM_METHOD_ID
+        );
         assert_eq!(mode, AuthStartMode::Command);
     }
     #[test]
@@ -920,9 +941,9 @@ mod tests {
     /// on a meaningful new code path.
     #[test]
     fn startup_auth_xai_api_key_not_first_still_requires_login() {
-        use xai_grok_shell::agent::auth_method::{GROK_COM_METHOD_ID, XAI_API_KEY_METHOD_ID};
+        use xai_grok_shell::agent::auth_method::{OPEN_BUILD_COM_METHOD_ID, XAI_API_KEY_METHOD_ID};
         let methods = vec![
-            make_auth_method(GROK_COM_METHOD_ID, "deepseek-build", None),
+            make_auth_method(OPEN_BUILD_COM_METHOD_ID, "open-build", None),
             make_auth_method(XAI_API_KEY_METHOD_ID, "xai.api_key", None),
         ];
         let (needs, _, _, _) = startup_auth_metadata(&methods);
@@ -934,8 +955,8 @@ mod tests {
     }
     #[test]
     fn startup_auth_method_id_is_copied_not_synthesized() {
-        use xai_grok_shell::agent::auth_method::GROK_COM_METHOD_ID;
-        let methods = vec![make_auth_method(GROK_COM_METHOD_ID, "My Login", None)];
+        use xai_grok_shell::agent::auth_method::OPEN_BUILD_COM_METHOD_ID;
+        let methods = vec![make_auth_method(OPEN_BUILD_COM_METHOD_ID, "My Login", None)];
         let (_, _, method_id, _) = startup_auth_metadata(&methods);
         let Some(first) = methods.first() else {
             panic!("expected an auth method");
@@ -1041,7 +1062,7 @@ mod tests {
         let absent = client_capabilities_meta(&ConnectFlags::default());
         assert_eq!(
             absent
-                .get("deepseek-build/hunkTracker")
+                .get("open-build/hunkTracker")
                 .and_then(|v| v.get("mode"))
                 .and_then(|v| v.as_str()),
             Some("off")
@@ -1052,7 +1073,7 @@ mod tests {
         });
         assert_eq!(
             blank
-                .get("deepseek-build/hunkTracker")
+                .get("open-build/hunkTracker")
                 .and_then(|v| v.get("mode"))
                 .and_then(|v| v.as_str()),
             Some("off")
@@ -1091,7 +1112,7 @@ mod tests {
                 ..Default::default()
             });
             assert_eq!(
-                meta.get("deepseek-build/hunkTracker")
+                meta.get("open-build/hunkTracker")
                     .and_then(|v| v.get("mode"))
                     .and_then(|v| v.as_str()),
                 Some("off"),

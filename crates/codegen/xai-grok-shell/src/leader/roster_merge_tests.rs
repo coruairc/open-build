@@ -121,12 +121,12 @@ fn appends_rows_to_bare_response_with_numeric_id() {
 fn records_the_nested_method_of_a_wrapped_ext_request() {
     let merge = merge_with(vec![row("cursor-worker:bc-1")]);
     merge.observe_inbound(
-        r#"{"jsonrpc":"2.0","id":"1|1","method":"_deepseek-build/sessions/list","params":{"method":"deepseek-build/sessions/list","params":{}}}"#,
+        r#"{"jsonrpc":"2.0","id":"1|1","method":"_deepseek-build/sessions/list","params":{"method":"open-build/sessions/list","params":{}}}"#,
     );
     assert_eq!(1, merge.pending_len());
     // The nested method is authoritative: a wrapper naming another method is not a list.
     merge.observe_inbound(
-        r#"{"jsonrpc":"2.0","id":"1|2","method":"_deepseek-build/sessions/list","params":{"method":"deepseek-build/session/info","params":{}}}"#,
+        r#"{"jsonrpc":"2.0","id":"1|2","method":"_deepseek-build/sessions/list","params":{"method":"open-build/session/info","params":{}}}"#,
     );
     assert_eq!(1, merge.pending_len());
 }
@@ -328,7 +328,7 @@ impl Notifier {
             .expect("sink open");
         let json = parsed(&line);
         assert_eq!(
-            Some(&json!("_deepseek-build/sessions/changed")),
+            Some(&json!("_open-build/sessions/changed")),
             json.get("method")
         );
         json.get("params").cloned().unwrap_or(Value::Null)

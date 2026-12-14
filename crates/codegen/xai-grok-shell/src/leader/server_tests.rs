@@ -14,6 +14,38 @@ fn j<'a>(v: &'a serde_json::Value, path: &str) -> &'a serde_json::Value {
     v.pointer(path).unwrap_or(&serde_json::Value::Null)
 }
 
+/// Inbound classification must treat a legacy-namespaced payload exactly like the new one,
+/// including the wrapped gateway form; the payload itself is never mutated.
+#[test]
+fn method_of_normalizes_the_legacy_namespace() {
+    let direct_new = pv(
+        r#"{"method":"open-build/session_notification","params":{"update":{"sessionUpdate":"x"}}}"#,
+    );
+    let wrapped_new = pv(
+        r#"{"method":"_open-build/session_notification","params":{"method":"open-build/session_notification","params":{"update":{"sessionUpdate":"x"}}}}"#,
+    );
+    let wrapped_legacy = pv(
+        r#"{"method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"update":{"sessionUpdate":"x"}}}}"#, // egress-allow: legacy-branding inbound namespace normalization
+    );
+    assert_eq!(
+        method_of(&direct_new).as_deref(),
+        Some("open-build/session_notification")
+    );
+    assert_eq!(
+        method_of(&wrapped_new).as_deref(),
+        Some("open-build/session_notification")
+    );
+    assert_eq!(
+        method_of(&wrapped_legacy).as_deref(),
+        Some("open-build/session_notification")
+    );
+    assert_eq!(
+        wrapped_legacy.get("method").and_then(|m| m.as_str()),
+        Some("_deepseek-build/session_notification"), // egress-allow: legacy-branding inbound namespace normalization
+        "classification must not mutate the payload"
+    );
+}
+
 /// The relaunch drain must wait on the `AgentActivity` signal, because relay-driven turns never set the IPC `agent_busy` flag.
 /// It must also flush registered session actors before cancelling.
 #[tokio::test]
@@ -615,11 +647,11 @@ async fn initialize_gets_client_identifier_injected() {
     let stream = LeaderStream::connect(&sock_path).await.unwrap();
     let (mut reader, mut writer) = tokio::io::split(stream);
 
-    // Register with client_type "deepseek-build-tui"
+    // Register with client_type "open-build-tui"
     write_message(
         &mut writer,
         &ClientMessage::Register {
-            client_type: "deepseek-build-tui".into(),
+            client_type: "open-build-tui".into(),
             mode: ClientMode::Stdio,
             capabilities: ClientCapabilities::default(),
         },
@@ -645,7 +677,7 @@ async fn initialize_gets_client_identifier_injected() {
     let json: serde_json::Value = serde_json::from_str(&received).unwrap();
     assert_eq!(
         j(&json, "/params/_meta/clientIdentifier"),
-        "deepseek-build-tui",
+        "open-build-tui",
         "Leader should inject clientIdentifier from IPC registration"
     );
     // Injection leaves the rest of the message intact (the id is now namespaced)
@@ -662,11 +694,11 @@ async fn initialize_preserves_existing_client_identifier() {
     let stream = LeaderStream::connect(&sock_path).await.unwrap();
     let (mut reader, mut writer) = tokio::io::split(stream);
 
-    // Register with client_type "deepseek-build-tui"
+    // Register with client_type "open-build-tui"
     write_message(
         &mut writer,
         &ClientMessage::Register {
-            client_type: "deepseek-build-tui".into(),
+            client_type: "open-build-tui".into(),
             mode: ClientMode::Stdio,
             capabilities: ClientCapabilities::default(),
         },
@@ -676,7 +708,7 @@ async fn initialize_preserves_existing_client_identifier() {
     let _: ServerMessage = read_message(&mut reader).await.unwrap();
 
     // Send initialize WITH clientIdentifier already set
-    let payload = r#"{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"0.1","_meta":{"clientIdentifier":"deepseek-build-web"}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"0.1","_meta":{"clientIdentifier":"open-build-web"}}}"#;
     write_message(
         &mut writer,
         &ClientMessage::Acp {
@@ -691,7 +723,7 @@ async fn initialize_preserves_existing_client_identifier() {
     let json: serde_json::Value = serde_json::from_str(&received).unwrap();
     assert_eq!(
         j(&json, "/params/_meta/clientIdentifier"),
-        "deepseek-build-web",
+        "open-build-web",
         "Leader should not override existing clientIdentifier"
     );
 
@@ -736,9 +768,9 @@ fn is_session_attach_request_detects_load_and_resume() {
 fn is_interaction_request_detects_only_interaction_methods() {
     for m in [
         "session/request_permission",
-        "deepseek-build/ask_user_question",
-        "deepseek-build/exit_plan_mode",
-        "deepseek-build/mcp/elicit",
+        "open-build/ask_user_question",
+        "open-build/exit_plan_mode",
+        "open-build/mcp/elicit",
     ] {
         let payload = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"{m}","params":{{}}}}"#);
         assert!(
@@ -748,9 +780,9 @@ fn is_interaction_request_detects_only_interaction_methods() {
     }
     // Gateway-wrapped ext methods (the actual wire shape for ask_user_question / exit_plan_mode): `_`-prefixed top-level method, real method nested
     for m in [
-        "deepseek-build/ask_user_question",
-        "deepseek-build/exit_plan_mode",
-        "deepseek-build/mcp/elicit",
+        "open-build/ask_user_question",
+        "open-build/exit_plan_mode",
+        "open-build/mcp/elicit",
     ] {
         let payload = format!(
             r#"{{"jsonrpc":"2.0","id":1,"method":"_{m}","params":{{"method":"{m}","params":{{}}}}}}"#
@@ -766,7 +798,7 @@ fn is_interaction_request_detects_only_interaction_methods() {
     )));
     // `is_interaction_request` keys only on method; the caller gates on `is_reverse_request` (id present) before treating it as a shared modal
     assert!(!is_interaction_request(&pv(
-        r#"{"jsonrpc":"2.0","method":"deepseek-build/sessions/changed","params":{}}"#
+        r#"{"jsonrpc":"2.0","method":"open-build/sessions/changed","params":{}}"#
     )));
 }
 
@@ -775,7 +807,7 @@ fn extract_interaction_tool_call_id_handles_direct_and_nested() {
     // ext-methods carry it directly under params.
     assert_eq!(
         extract_interaction_tool_call_id(&pv(
-            r#"{"id":1,"method":"deepseek-build/ask_user_question","params":{"sessionId":"s","toolCallId":"tc-q"}}"#
+            r#"{"id":1,"method":"open-build/ask_user_question","params":{"sessionId":"s","toolCallId":"tc-q"}}"#
         ))
         .as_deref(),
         Some("tc-q")
@@ -791,7 +823,7 @@ fn extract_interaction_tool_call_id_handles_direct_and_nested() {
     // Gateway-wrapped ask_user_question: real toolCallId lives at params.params.toolCallId
     assert_eq!(
         extract_interaction_tool_call_id(&pv(
-            r#"{"id":1,"method":"_deepseek-build/ask_user_question","params":{"method":"deepseek-build/ask_user_question","params":{"sessionId":"s","toolCallId":"tc-w"}}}"#
+            r#"{"id":1,"method":"_deepseek-build/ask_user_question","params":{"method":"open-build/ask_user_question","params":{"sessionId":"s","toolCallId":"tc-w"}}}"#
         ))
         .as_deref(),
         Some("tc-w")
@@ -806,7 +838,7 @@ fn extract_interaction_tool_call_id_handles_direct_and_nested() {
 fn extract_interaction_resolved_tool_call_id_matches_only_resolved() {
     assert_eq!(
         extract_interaction_resolved_tool_call_id(&pv(
-            r#"{"method":"deepseek-build/session_notification","params":{"sessionId":"s","update":{"sessionUpdate":"interaction_resolved","tool_call_id":"tc-r"}}}"#
+            r#"{"method":"open-build/session_notification","params":{"sessionId":"s","update":{"sessionUpdate":"interaction_resolved","tool_call_id":"tc-r"}}}"#
         ))
         .as_deref(),
         Some("tc-r")
@@ -814,7 +846,7 @@ fn extract_interaction_resolved_tool_call_id_matches_only_resolved() {
     // Gateway-wrapped form (the actual wire shape).
     assert_eq!(
         extract_interaction_resolved_tool_call_id(&pv(
-            r#"{"method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"sessionId":"s","update":{"sessionUpdate":"interaction_resolved","tool_call_id":"tc-rw"}}}}"#
+            r#"{"method":"_deepseek-build/session_notification","params":{"method":"open-build/session_notification","params":{"sessionId":"s","update":{"sessionUpdate":"interaction_resolved","tool_call_id":"tc-rw"}}}}"#
         ))
         .as_deref(),
         Some("tc-rw")
@@ -822,7 +854,7 @@ fn extract_interaction_resolved_tool_call_id_matches_only_resolved() {
     // A different session update is not a resolution.
     assert_eq!(
         extract_interaction_resolved_tool_call_id(&pv(
-            r#"{"method":"deepseek-build/session_notification","params":{"sessionId":"s","update":{"sessionUpdate":"pending_interaction","tool_call_id":"tc-r","kind":"permission"}}}"#
+            r#"{"method":"open-build/session_notification","params":{"sessionId":"s","update":{"sessionUpdate":"pending_interaction","tool_call_id":"tc-r","kind":"permission"}}}"#
         )),
         None
     );
@@ -923,7 +955,7 @@ fn event_seq_of_parses_acp_and_ext_and_handles_missing() {
     assert_eq!(event_seq_of(&acp), Some(42));
     // ExtNotification (xAI): nested under params.params._meta.eventId.
     let ext = pv(
-        r#"{"params":{"method":"deepseek-build/session/update","params":{"sessionId":"019e-aa","_meta":{"eventId":"019e-aa-7"}}}}"#,
+        r#"{"params":{"method":"open-build/session/update","params":{"sessionId":"019e-aa","_meta":{"eventId":"019e-aa-7"}}}}"#,
     );
     assert_eq!(event_seq_of(&ext), Some(7));
     // No eventId (xAI one-shot / older shell) yields None, so dedup cannot drop the event
@@ -1140,7 +1172,7 @@ fn inject_capabilities_adds_auto_mode_to_session_load() {
     assert!(inject_session_request_context(
         &mut json,
         &caps,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientId(1)
     ));
     assert_eq!(j(&json, "/params/_meta/autoMode"), true);
@@ -1161,7 +1193,7 @@ fn inject_capabilities_adds_auto_mode_to_session_resume() {
     assert!(inject_session_request_context(
         &mut json,
         &caps,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientId(1)
     ));
     assert_eq!(j(&json, "/params/_meta/autoMode"), true);
@@ -1209,7 +1241,7 @@ fn inject_capabilities_preserves_explicit_auto_over_stale_yolo() {
     assert!(inject_session_request_context(
         &mut json,
         &caps,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientId(1)
     ));
     assert_eq!(j(&json, "/params/_meta/yoloMode"), false);
@@ -1428,10 +1460,12 @@ fn inject_capabilities_does_not_override_existing_model_id() {
 
 #[test]
 fn extract_yolo_mode_change_returns_value() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"yolo_mode":true}}"#;
+    let payload =
+        r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"yolo_mode":true}}"#;
     assert_eq!(extract_yolo_mode_change(&pv(payload)), Some(true));
 
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"yolo_mode":false}}"#;
+    let payload =
+        r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"yolo_mode":false}}"#;
     assert_eq!(extract_yolo_mode_change(&pv(payload)), Some(false));
 }
 
@@ -1444,26 +1478,28 @@ fn extract_yolo_mode_change_returns_none_for_other_methods() {
 /// Branch 1: an explicit `auto_mode` flag wins, even over `permission_mode`.
 #[test]
 fn extract_auto_mode_change_explicit_flag_wins() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"auto_mode":true}}"#;
+    let payload =
+        r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"auto_mode":true}}"#;
     assert_eq!(extract_auto_mode_change(&pv(payload)), Some(true));
 
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"auto_mode":false}}"#;
+    let payload =
+        r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"auto_mode":false}}"#;
     assert_eq!(extract_auto_mode_change(&pv(payload)), Some(false));
 
     // Explicit flag wins even when permission_mode would say otherwise.
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"auto_mode":false,"permission_mode":"auto"}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"auto_mode":false,"permission_mode":"auto"}}"#;
     assert_eq!(extract_auto_mode_change(&pv(payload)), Some(false));
 }
 
 /// Branch 2: with no explicit flag, derive from `permission_mode`.
 #[test]
 fn extract_auto_mode_change_derives_from_permission_mode() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"permission_mode":"auto"}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"permission_mode":"auto"}}"#;
     assert_eq!(extract_auto_mode_change(&pv(payload)), Some(true));
 
     for mode in ["ask", "always-approve", "default"] {
         let payload = format!(
-            r#"{{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{{"permission_mode":"{mode}"}}}}"#
+            r#"{{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{{"permission_mode":"{mode}"}}}}"#
         );
         assert_eq!(
             extract_auto_mode_change(&pv(&payload)),
@@ -1480,7 +1516,8 @@ fn extract_auto_mode_change_returns_none_when_no_auto_signal() {
     let payload = r#"{"jsonrpc":"2.0","method":"other/method","params":{"auto_mode":true}}"#;
     assert_eq!(extract_auto_mode_change(&pv(payload)), None);
 
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"yolo_mode":true}}"#;
+    let payload =
+        r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"yolo_mode":true}}"#;
     assert_eq!(extract_auto_mode_change(&pv(payload)), None);
 }
 
@@ -1592,11 +1629,11 @@ fn patch_initialize_response_patches_current_model_id() {
 #[test]
 fn patch_initialize_response_preserves_other_fields() {
     let mut json = pv(
-        r#"{"jsonrpc":"2.0","id":1,"result":{"meta":{"deepseek-build":true,"modelState":{"currentModelId":"deepseek-3","availableModels":[{"modelId":"deepseek-3"},{"modelId":"deepseek-3-fast"}]}}}}"#,
+        r#"{"jsonrpc":"2.0","id":1,"result":{"meta":{"open-build":true,"modelState":{"currentModelId":"deepseek-3","availableModels":[{"modelId":"deepseek-3"},{"modelId":"deepseek-3-fast"}]}}}}"#,
     );
     let default_model = Some("deepseek-3-fast".to_string());
     assert!(patch_initialize_response_model(&mut json, &default_model));
-    assert_eq!(j(&json, "/result/meta/deepseek-build"), true);
+    assert_eq!(j(&json, "/result/meta/open-build"), true);
     assert_eq!(
         j(&json, "/result/meta/modelState/currentModelId"),
         "deepseek-3-fast"
@@ -1715,14 +1752,14 @@ fn extract_session_id_from_params_works() {
 #[test]
 fn extract_session_id_from_nested_params_works() {
     // ext/notification: sessionId is nested inside params.params
-    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"sessionId":"sess-nested"}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"open-build/session_notification","params":{"sessionId":"sess-nested"}}}"#;
     assert_eq!(
         extract_session_id(&pv(payload)),
         Some("sess-nested".to_string())
     );
 
     // Also works with snake_case session_id in nested params
-    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/fs_notify","params":{"method":"deepseek-build/fs_notify","params":{"session_id":"sess-nested-2","event":{}}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/fs_notify","params":{"method":"open-build/fs_notify","params":{"session_id":"sess-nested-2","event":{}}}}"#;
     assert_eq!(
         extract_session_id(&pv(payload)),
         Some("sess-nested-2".to_string())
@@ -1738,7 +1775,7 @@ fn extract_session_id_from_nested_params_works() {
 
 #[test]
 fn extract_session_id_from_prompt_complete_works() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/session/prompt_complete","params":{"sessionId":"sess-prompt"}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/session/prompt_complete","params":{"sessionId":"sess-prompt"}}"#;
     assert_eq!(
         extract_session_id_from_prompt_complete(&pv(payload)),
         Some("sess-prompt".to_string())
@@ -1747,13 +1784,13 @@ fn extract_session_id_from_prompt_complete_works() {
 
 #[test]
 fn extract_session_id_from_prompt_complete_ignores_other_methods() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-prompt"}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-prompt"}}"#;
     assert_eq!(extract_session_id_from_prompt_complete(&pv(payload)), None);
 }
 
 #[test]
 fn extract_child_session_event_spawned() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-1"}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-1"}}}"#;
     match extract_child_session_event(&pv(payload)) {
         Some(ChildSessionEvent::Spawned(id)) => assert_eq!(id, "child-1"),
         other => panic!("Expected Spawned, got {:?}", other),
@@ -1762,7 +1799,7 @@ fn extract_child_session_event_spawned() {
 
 #[test]
 fn extract_child_session_event_finished() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-2"}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-2"}}}"#;
     match extract_child_session_event(&pv(payload)) {
         Some(ChildSessionEvent::Finished(id)) => assert_eq!(id, "child-2"),
         other => panic!("Expected Finished, got {:?}", other),
@@ -1771,7 +1808,7 @@ fn extract_child_session_event_finished() {
 
 #[test]
 fn extract_child_session_event_nested_ext_notification() {
-    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-3"}}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"open-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-3"}}}}"#;
     match extract_child_session_event(&pv(payload)) {
         Some(ChildSessionEvent::Spawned(id)) => assert_eq!(id, "child-3"),
         other => panic!("Expected Spawned, got {:?}", other),
@@ -1780,7 +1817,7 @@ fn extract_child_session_event_nested_ext_notification() {
 
 #[test]
 fn extract_child_session_event_nested_ext_notification_finished() {
-    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-4"}}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"open-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-4"}}}}"#;
     match extract_child_session_event(&pv(payload)) {
         Some(ChildSessionEvent::Finished(id)) => assert_eq!(id, "child-4"),
         other => panic!("Expected Finished, got {:?}", other),
@@ -1789,13 +1826,13 @@ fn extract_child_session_event_nested_ext_notification_finished() {
 
 #[test]
 fn extract_child_session_event_none_for_other_updates() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"message_delta","content":"hello"}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"message_delta","content":"hello"}}}"#;
     assert!(extract_child_session_event(&pv(payload)).is_none());
 }
 
 #[test]
 fn extract_child_session_event_none_without_child_id() {
-    let payload = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_spawned"}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"parent","update":{"sessionUpdate":"subagent_spawned"}}}"#;
     assert!(extract_child_session_event(&pv(payload)).is_none());
 }
 
@@ -1883,12 +1920,12 @@ fn inject_capabilities_adds_client_identifier_to_session_new() {
     assert!(inject_session_request_context(
         &mut json,
         &caps,
-        "deepseek-build-extension",
+        "open-build-extension",
         ClientId(1),
     ));
     assert_eq!(
         j(&json, "/params/_meta/clientIdentifier"),
-        "deepseek-build-extension"
+        "open-build-extension"
     );
 }
 
@@ -1901,7 +1938,7 @@ fn inject_capabilities_does_not_override_existing_client_identifier() {
     let caps = ClientCapabilities::default();
 
     let mut json = pv(&payload);
-    inject_session_request_context(&mut json, &caps, "deepseek-build-tui", ClientId(1));
+    inject_session_request_context(&mut json, &caps, "open-build-tui", ClientId(1));
     assert_eq!(j(&json, "/params/_meta/clientIdentifier"), "custom-client");
 }
 
@@ -1917,12 +1954,12 @@ fn inject_capabilities_adds_client_identifier_to_session_load() {
     assert!(inject_session_request_context(
         &mut json,
         &caps,
-        "deepseek-build-extension",
+        "open-build-extension",
         ClientId(1),
     ));
     assert_eq!(
         j(&json, "/params/_meta/clientIdentifier"),
-        "deepseek-build-extension"
+        "open-build-extension"
     );
     // session/load gets neither yoloMode nor modelId injected
     assert!(j(&json, "/params/_meta").get("yoloMode").is_none());
@@ -1932,11 +1969,11 @@ fn inject_capabilities_adds_client_identifier_to_session_load() {
 #[test]
 fn extract_target_client_id_some_when_meta_present() {
     // SessionNotification shape: _meta lives directly under params.
-    let direct = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess-1","_meta":{"deepseek-build/leaderClientId":9}}}"#;
+    let direct = r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess-1","_meta":{"open-build/leaderClientId":9}}}"#;
     assert_eq!(extract_target_client_id(&pv(direct)), Some(ClientId(9)));
 
     // ExtNotification shape: real params (and _meta) nested under params.params.
-    let nested = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session/update","params":{"params":{"sessionId":"sess-1","_meta":{"deepseek-build/leaderClientId":11}}}}"#;
+    let nested = r#"{"jsonrpc":"2.0","method":"_deepseek-build/session/update","params":{"params":{"sessionId":"sess-1","_meta":{"open-build/leaderClientId":11}}}}"#;
     assert_eq!(extract_target_client_id(&pv(nested)), Some(ClientId(11)));
 }
 
@@ -1954,25 +1991,25 @@ fn extract_target_client_id_none_when_absent() {
 #[test]
 fn inject_yolo_notification_adds_client_identifier() {
     let mut json = pv(
-        r#"{"jsonrpc":"2.0","method":"deepseek-build/yolo_mode_changed","params":{"yolo_mode":true}}"#,
+        r#"{"jsonrpc":"2.0","method":"open-build/yolo_mode_changed","params":{"yolo_mode":true}}"#,
     );
 
     assert!(inject_client_identity_into_yolo_notification(
         &mut json,
-        "deepseek-build-tui"
+        "open-build-tui"
     ));
-    assert_eq!(j(&json, "/params/clientIdentifier"), "deepseek-build-tui");
+    assert_eq!(j(&json, "/params/clientIdentifier"), "open-build-tui");
     assert_eq!(j(&json, "/params/yolo_mode"), true);
 }
 
 #[test]
 fn inject_yolo_notification_skips_non_yolo_methods() {
-    let mut json = pv(r#"{"jsonrpc":"2.0","method":"deepseek-build/other","params":{"data":1}}"#);
+    let mut json = pv(r#"{"jsonrpc":"2.0","method":"open-build/other","params":{"data":1}}"#);
     let before = json.clone();
 
     assert!(!inject_client_identity_into_yolo_notification(
         &mut json,
-        "deepseek-build-tui"
+        "open-build-tui"
     ));
     assert_eq!(json, before);
 }
@@ -1983,29 +2020,23 @@ fn inject_client_identity_adds_identifier_to_initialize() {
         pv(r#"{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"0.1"}}"#);
 
     let (mutated, was_initialize) =
-        inject_client_identity_into_initialize(&mut json, "deepseek-build-tui");
+        inject_client_identity_into_initialize(&mut json, "open-build-tui");
     assert!(was_initialize, "should have detected an initialize message");
     assert!(mutated, "should have injected the identifier");
-    assert_eq!(
-        j(&json, "/params/_meta/clientIdentifier"),
-        "deepseek-build-tui"
-    );
+    assert_eq!(j(&json, "/params/_meta/clientIdentifier"), "open-build-tui");
 }
 
 #[test]
 fn inject_client_identity_does_not_override_existing() {
     let mut json = pv(
-        r#"{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"0.1","_meta":{"clientIdentifier":"deepseek-build-web"}}}"#,
+        r#"{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"0.1","_meta":{"clientIdentifier":"open-build-web"}}}"#,
     );
 
     let (mutated, was_initialize) =
-        inject_client_identity_into_initialize(&mut json, "deepseek-build-tui");
+        inject_client_identity_into_initialize(&mut json, "open-build-tui");
     assert!(was_initialize, "should have detected an initialize message");
     assert!(!mutated, "existing identifier means nothing was injected");
-    assert_eq!(
-        j(&json, "/params/_meta/clientIdentifier"),
-        "deepseek-build-web"
-    );
+    assert_eq!(j(&json, "/params/_meta/clientIdentifier"), "open-build-web");
 }
 
 #[test]
@@ -2014,7 +2045,7 @@ fn inject_client_identity_skips_non_initialize() {
     let before = json.clone();
 
     let (mutated, was_initialize) =
-        inject_client_identity_into_initialize(&mut json, "deepseek-build-tui");
+        inject_client_identity_into_initialize(&mut json, "open-build-tui");
     assert!(
         !was_initialize,
         "session/new should not be detected as initialize"
@@ -2045,13 +2076,13 @@ fn inject_client_identity_preserves_existing_meta() {
     );
 
     let (mutated, was_initialize) =
-        inject_client_identity_into_initialize(&mut json, "deepseek-build-extension");
+        inject_client_identity_into_initialize(&mut json, "open-build-extension");
     assert!(was_initialize, "should have detected an initialize message");
     assert!(mutated);
     assert_eq!(j(&json, "/params/_meta/foo"), "bar");
     assert_eq!(
         j(&json, "/params/_meta/clientIdentifier"),
-        "deepseek-build-extension"
+        "open-build-extension"
     );
 }
 
@@ -2062,10 +2093,7 @@ fn version_mismatch_notification_contains_correct_fields() {
     let payload = make_version_mismatch_notification("0.1.157", "0.1.150")
         .expect("should produce notification");
     let json: serde_json::Value = serde_json::from_str(&payload).unwrap();
-    assert_eq!(
-        j(&json, "/method"),
-        "deepseek-build/leader/version_mismatch"
-    );
+    assert_eq!(j(&json, "/method"), "open-build/leader/version_mismatch");
     assert_eq!(j(&json, "/params/clientVersion"), "0.1.157");
     assert_eq!(j(&json, "/params/leaderVersion"), "0.1.150");
     assert!(
@@ -2591,7 +2619,7 @@ async fn ext_notification_with_nested_session_id_routes_correctly() {
 
     // ext/notification with nested sessionId for session A
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"sessionId":"sess-A","update":{"sessionUpdate":"retry_state","attempt":1,"maxRetries":3,"reason":"transient"}}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"open-build/session_notification","params":{"sessionId":"sess-A","update":{"sessionUpdate":"retry_state","attempt":1,"maxRetries":3,"reason":"transient"}}}}"#.into())
         .unwrap();
 
     // Client A receives it
@@ -2997,7 +3025,7 @@ async fn high_throughput_replay_no_drops() {
     let (sock_path, cancel, response_tx, mut acp_rx) =
         setup_persistent_server_with_agent(&temp).await;
 
-    let (mut reader, mut writer) = connect_and_register(&sock_path, "deepseek-build-tui").await;
+    let (mut reader, mut writer) = connect_and_register(&sock_path, "open-build-tui").await;
 
     let load_req =
         r#"{"jsonrpc":"2.0","method":"session/load","id":1,"params":{"session_id":"sess_replay"}}"#;
@@ -3049,7 +3077,7 @@ async fn high_throughput_replay_no_drops() {
     cancel.cancel();
 }
 
-/// When a client disconnects after interacting with a session, the server sends an `deepseek-build/internal/evict_sessions` notification through acp_tx.
+/// When a client disconnects after interacting with a session, the server sends an `open-build/internal/evict_sessions` notification through acp_tx.
 /// The agent uses it to release session memory.
 #[tokio::test]
 async fn evict_sessions_notification_on_disconnect() {
@@ -3375,7 +3403,7 @@ async fn interaction_request_broadcasts_to_all_subscribers() {
 
     // The agent raises an `ask_user_question` reverse-request in the gateway-WRAPPED wire form (`_deepseek-build/...` top-level, nested method and params)
     // This is the shape that previously fell through to driver-only.
-    let req = r#"{"jsonrpc":"2.0","id":501,"method":"_deepseek-build/ask_user_question","params":{"method":"deepseek-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-q","questions":[]}}}"#;
+    let req = r#"{"jsonrpc":"2.0","id":501,"method":"_deepseek-build/ask_user_question","params":{"method":"open-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-q","questions":[]}}}"#;
     response_tx.send(req.to_string()).unwrap();
 
     let got_a = next_acp_payload_matching(&mut reader_a, "ask_user_question").await;
@@ -3407,7 +3435,7 @@ async fn pending_interaction_replayed_to_late_joiner() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     // An interaction raised (wrapped wire form) while only A is attached is cached by the leader
-    let req = r#"{"jsonrpc":"2.0","id":601,"method":"_deepseek-build/ask_user_question","params":{"method":"deepseek-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-late","questions":[]}}}"#;
+    let req = r#"{"jsonrpc":"2.0","id":601,"method":"_deepseek-build/ask_user_question","params":{"method":"open-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-late","questions":[]}}}"#;
     response_tx.send(req.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "ask_user_question").await;
     tokio::time::sleep(Duration::from_millis(30)).await;
@@ -3469,7 +3497,7 @@ async fn reattached_client_backfilled_into_child_routes() {
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
 
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-sub","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-sub"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-sub","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-sub"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     assert!(
         next_acp_payload_matching(&mut reader_a, "subagent_spawned")
@@ -3501,7 +3529,7 @@ async fn reattached_client_backfilled_into_child_routes() {
     );
 
     // Backfill also re-seeded the child driver (the parent driver is A2), so a driver-only child reverse-request routes to A2 instead of dropping
-    let child_reverse = r#"{"jsonrpc":"2.0","id":777,"method":"deepseek-build/child_thing","params":{"sessionId":"child-sub"}}"#;
+    let child_reverse = r#"{"jsonrpc":"2.0","id":777,"method":"open-build/child_thing","params":{"sessionId":"child-sub"}}"#;
     response_tx.send(child_reverse.to_string()).unwrap();
     assert!(
         next_acp_payload_matching(&mut reader_a2, "child_thing")
@@ -3528,7 +3556,7 @@ async fn replayed_spawn_registers_child_route_for_loading_client() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     let spawned_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-fresh","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-fresh"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-fresh","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-fresh"}}}}}}"#,
         a_id.0
     );
     response_tx.send(spawned_replay).unwrap();
@@ -3566,7 +3594,7 @@ async fn late_attacher_backfilled_into_existing_child_routes() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     // A live spawn while only A subscribes makes the child route the snapshot {A}
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-sub2","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-sub2"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-sub2","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-sub2"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
 
@@ -3609,7 +3637,7 @@ async fn replayed_finished_does_not_tear_down_live_child_route() {
     complete_load(&mut acp_rx, &response_tx).await;
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-tear","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-tear"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-tear","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-tear"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
 
@@ -3621,7 +3649,7 @@ async fn replayed_finished_does_not_tear_down_live_child_route() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     let finished_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-tear","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-tear"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-tear","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-tear"}}}}}}"#,
         b_id.0
     );
     response_tx.send(finished_replay).unwrap();
@@ -3660,10 +3688,10 @@ async fn backfill_covers_nested_children() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     // Child under parent, grandchild under child (live broadcasts)
-    let spawned_child = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-nest","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-nest"}}}"#;
+    let spawned_child = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-nest","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-nest"}}}"#;
     response_tx.send(spawned_child.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
-    let spawned_grandchild = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"child-nest","update":{"sessionUpdate":"subagent_spawned","child_session_id":"grandchild-nest"}}}"#;
+    let spawned_grandchild = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"child-nest","update":{"sessionUpdate":"subagent_spawned","child_session_id":"grandchild-nest"}}}"#;
     response_tx.send(spawned_grandchild.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "grandchild-nest").await;
 
@@ -3704,15 +3732,15 @@ async fn intermediate_finish_reparents_live_grandchild_for_root_backfill() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     // Root spawns A, then A spawns B, both live
-    let spawned_a = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-rep","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-a"}}}"#;
+    let spawned_a = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-rep","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-a"}}}"#;
     response_tx.send(spawned_a.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "child-a").await;
-    let spawned_b = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"child-a","update":{"sessionUpdate":"subagent_spawned","child_session_id":"grandchild-b"}}}"#;
+    let spawned_b = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"child-a","update":{"sessionUpdate":"subagent_spawned","child_session_id":"grandchild-b"}}}"#;
     response_tx.send(spawned_b.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "grandchild-b").await;
 
     // Intermediate A finishes LIVE; B keeps running.
-    let finished_a = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-rep","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-a"}}}"#;
+    let finished_a = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-rep","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-a"}}}"#;
     response_tx.send(finished_a.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_finished").await;
 
@@ -3753,10 +3781,10 @@ async fn live_finished_prunes_index_so_reattach_skips_dead_child() {
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
 
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-dead","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-dead"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-dead","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-dead"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
-    let finished_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-dead","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-dead"}}}"#;
+    let finished_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-dead","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-dead"}}}"#;
     response_tx.send(finished_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_finished").await;
 
@@ -3797,7 +3825,7 @@ async fn detached_live_finished_prunes_index_so_reattach_skips_dead_child() {
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
 
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-detach","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-detach"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-detach","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-detach"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
 
@@ -3808,7 +3836,7 @@ async fn detached_live_finished_prunes_index_so_reattach_skips_dead_child() {
     tokio::time::sleep(Duration::from_millis(50)).await;
 
     // A live finish arrives while detached: relay-classified (no subscribers) and dropped, but it must still prune the dead child's edge
-    let finished_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-detach","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-detach"}}}"#;
+    let finished_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-detach","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-detach"}}}"#;
     response_tx.send(finished_live.to_string()).unwrap();
     tokio::time::sleep(Duration::from_millis(30)).await;
 
@@ -3846,7 +3874,7 @@ async fn mid_burst_disconnect_still_prunes_dead_child_route() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     let spawned_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-leak","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-leak"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-leak","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-leak"}}}}}}"#,
         a_id.0
     );
     response_tx.send(spawned_replay).unwrap();
@@ -3858,7 +3886,7 @@ async fn mid_burst_disconnect_still_prunes_dead_child_route() {
     drop(writer_a);
     tokio::time::sleep(Duration::from_millis(50)).await;
     let finished_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-leak","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-leak"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-leak","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-leak"}}}}}}"#,
         a_id.0
     );
     response_tx.send(finished_replay).unwrap();
@@ -3898,7 +3926,7 @@ async fn orphaned_replayed_finished_leaves_held_route_untouched() {
     complete_load(&mut acp_rx, &response_tx).await;
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-hold","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-hold"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-hold","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-hold"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
 
@@ -3908,7 +3936,7 @@ async fn orphaned_replayed_finished_leaves_held_route_untouched() {
     drop(writer_b);
     tokio::time::sleep(Duration::from_millis(50)).await;
     let finished_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-hold","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-hold"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-hold","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-hold"}}}}}}"#,
         b_id.0
     );
     response_tx.send(finished_replay).unwrap();
@@ -3940,7 +3968,7 @@ async fn replayed_spawn_unions_into_existing_live_route() {
     complete_load(&mut acp_rx, &response_tx).await;
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-union","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-union"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-union","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-union"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
 
@@ -3951,7 +3979,7 @@ async fn replayed_spawn_unions_into_existing_live_route() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     let spawned_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-union","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-union"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-union","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-union"}}}}}}"#,
         b_id.0
     );
     response_tx.send(spawned_replay).unwrap();
@@ -3992,13 +4020,13 @@ async fn replayed_finished_last_subscriber_prunes_dead_child() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     let spawned_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-last","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-last"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-last","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_spawned","child_session_id":"child-last"}}}}}}"#,
         a_id.0
     );
     response_tx.send(spawned_replay).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
     let finished_replay = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"sess-last","_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-last"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"sess-last","_meta":{{"isReplay":true,"open-build/leaderClientId":{}}},"update":{{"sessionUpdate":"subagent_finished","child_session_id":"child-last"}}}}}}"#,
         a_id.0
     );
     response_tx.send(finished_replay).unwrap();
@@ -4045,7 +4073,7 @@ async fn mid_load_child_delta_reaches_loader_via_request_side_backfill() {
     complete_load(&mut acp_rx, &response_tx).await;
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
-    let spawned_live = r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-midload","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-midload"}}}"#;
+    let spawned_live = r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-midload","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-midload"}}}"#;
     response_tx.send(spawned_live.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "subagent_spawned").await;
     drop(reader_a);
@@ -4084,7 +4112,7 @@ async fn pending_interaction_survives_disconnect_and_replays_on_reconnect() {
     let _ = next_acp_payload(&mut reader_a).await;
     tokio::time::sleep(Duration::from_millis(30)).await;
 
-    let req = r#"{"jsonrpc":"2.0","id":801,"method":"_deepseek-build/ask_user_question","params":{"method":"deepseek-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-reconnect","questions":[]}}}"#;
+    let req = r#"{"jsonrpc":"2.0","id":801,"method":"_deepseek-build/ask_user_question","params":{"method":"open-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-reconnect","questions":[]}}}"#;
     response_tx.send(req.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "ask_user_question").await;
     tokio::time::sleep(Duration::from_millis(30)).await;
@@ -4118,7 +4146,7 @@ async fn interaction_raised_with_no_subscriber_is_cached_and_replayed_on_first_a
         setup_persistent_server_with_agent(&temp).await;
 
     // Interaction raised BEFORE any client attaches/subscribes.
-    let req = r#"{"jsonrpc":"2.0","id":901,"method":"_deepseek-build/ask_user_question","params":{"method":"deepseek-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-nosub","questions":[]}}}"#;
+    let req = r#"{"jsonrpc":"2.0","id":901,"method":"_deepseek-build/ask_user_question","params":{"method":"open-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-nosub","questions":[]}}}"#;
     response_tx.send(req.to_string()).unwrap();
     tokio::time::sleep(Duration::from_millis(40)).await;
 
@@ -4150,11 +4178,11 @@ async fn resolved_interaction_not_replayed_to_late_joiner() {
     tokio::time::sleep(Duration::from_millis(30)).await;
 
     // Raise then resolve the interaction (wrapped wire form), no other client attached yet
-    let req = r#"{"jsonrpc":"2.0","id":701,"method":"_deepseek-build/ask_user_question","params":{"method":"deepseek-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-ev","questions":[]}}}"#;
+    let req = r#"{"jsonrpc":"2.0","id":701,"method":"_deepseek-build/ask_user_question","params":{"method":"open-build/ask_user_question","params":{"sessionId":"sess-int","toolCallId":"tc-ev","questions":[]}}}"#;
     response_tx.send(req.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "ask_user_question").await;
 
-    let resolved = r#"{"method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"sessionId":"sess-int","update":{"sessionUpdate":"interaction_resolved","tool_call_id":"tc-ev"}}}}"#;
+    let resolved = r#"{"method":"_deepseek-build/session_notification","params":{"method":"open-build/session_notification","params":{"sessionId":"sess-int","update":{"sessionUpdate":"interaction_resolved","tool_call_id":"tc-ev"}}}}"#;
     response_tx.send(resolved.to_string()).unwrap();
     let _ = next_acp_payload_matching(&mut reader_a, "interaction_resolved").await;
     tokio::time::sleep(Duration::from_millis(30)).await;
@@ -4241,7 +4269,7 @@ async fn driver_disconnect_transfers_not_evicts() {
     cancel.cancel();
 }
 
-/// `deepseek-build/sessions/changed` is a machine-wide roster notification with no sessionId.
+/// `open-build/sessions/changed` is a machine-wide roster notification with no sessionId.
 /// It must broadcast to every registered client (not just the last-active one) so all open dashboards stay in sync.
 #[tokio::test]
 async fn roster_changed_broadcasts_to_all_clients() {
@@ -4252,7 +4280,7 @@ async fn roster_changed_broadcasts_to_all_clients() {
     let (mut reader_b, _writer_b) = connect_and_register(&sock_path, "client-b").await;
     tokio::time::sleep(Duration::from_millis(20)).await;
 
-    let changed = r#"{"jsonrpc":"2.0","method":"deepseek-build/sessions/changed","params":{"upserted":[{"sessionId":"sess-roster","cwd":"/repo","isWorktree":false,"yolo":false,"activity":"working","resident":true,"lastChangeUnixMs":1,"origin":{"kind":"local"}}],"removed":[]}}"#;
+    let changed = r#"{"jsonrpc":"2.0","method":"open-build/sessions/changed","params":{"upserted":[{"sessionId":"sess-roster","cwd":"/repo","isWorktree":false,"yolo":false,"activity":"working","resident":true,"lastChangeUnixMs":1,"origin":{"kind":"local"}}],"removed":[]}}"#;
     response_tx.send(changed.to_string()).unwrap();
 
     let got_a = next_acp_payload(&mut reader_a).await;
@@ -4385,7 +4413,7 @@ async fn roster_merge_round_trips_namespaced_ids_and_broadcasts_changes() {
         let got = next_acp_payload(reader).await;
         assert!(
             got.as_deref()
-                .is_some_and(|p| p.contains("_deepseek-build/sessions/changed")
+                .is_some_and(|p| p.contains("_open-build/sessions/changed")
                     && p.contains("cursor-worker:bc-1")),
             "client {name} must receive the synthesized roster broadcast, got {got:?}"
         );
@@ -4394,7 +4422,7 @@ async fn roster_merge_round_trips_namespaced_ids_and_broadcasts_changes() {
     cancel.cancel();
 }
 
-/// `deepseek-build/models/update` is a machine-wide catalog notification with no sessionId. It must broadcast to every registered client, not just the last-active one.
+/// `open-build/models/update` is a machine-wide catalog notification with no sessionId. It must broadcast to every registered client, not just the last-active one.
 /// Every model picker then refreshes after a config.toml / models_cache.json hot-reload. Uses the production wire form: agent ext notifications arrive `_`-prefixed (`_deepseek-build/models/update`).
 #[tokio::test]
 async fn models_update_broadcasts_to_all_clients() {
@@ -4422,7 +4450,7 @@ async fn models_update_broadcasts_to_all_clients() {
     cancel.cancel();
 }
 
-/// `deepseek-build/mcp/servers_updated` is a machine-wide MCP-catalog notification with no sessionId (session-agnostic by design). It must broadcast to every registered client.
+/// `open-build/mcp/servers_updated` is a machine-wide MCP-catalog notification with no sessionId (session-agnostic by design). It must broadcast to every registered client.
 /// Otherwise managed connectors vanish from clients that weren't last-active when the post-initialize background fetch resolved.
 /// Uses the production wire form (`_`-prefixed ext notification with the real method nested in params).
 #[tokio::test]
@@ -4434,7 +4462,7 @@ async fn mcp_servers_updated_broadcasts_to_all_clients() {
     let (mut reader_b, _writer_b) = connect_and_register(&sock_path, "client-b").await;
     tokio::time::sleep(Duration::from_millis(20)).await;
 
-    let update = r#"{"jsonrpc":"2.0","method":"_deepseek-build/mcp/servers_updated","params":{"method":"deepseek-build/mcp/servers_updated","params":{"mcpServers":[{"name":"grok_com_slack","source":"managed"}]}}}"#;
+    let update = r#"{"jsonrpc":"2.0","method":"_deepseek-build/mcp/servers_updated","params":{"method":"open-build/mcp/servers_updated","params":{"mcpServers":[{"name":"grok_com_slack","source":"managed"}]}}}"#;
     response_tx.send(update.to_string()).unwrap();
 
     let got_a = next_acp_payload(&mut reader_a).await;
@@ -4472,7 +4500,7 @@ fn inject_capabilities_sets_code_nav_enabled_true() {
     let payload =
         r#"{"jsonrpc":"2.0","method":"session/new","id":1,"params":{"cwd":"/repo","_meta":{}}}"#;
     let mut json = pv(payload);
-    inject_session_request_context(&mut json, &caps, "deepseek-build-web", ClientId(1));
+    inject_session_request_context(&mut json, &caps, "open-build-web", ClientId(1));
     assert_eq!(
         j(&json, "/params/_meta/codeNavEnabled"),
         &serde_json::json!(true),
@@ -4491,9 +4519,9 @@ fn inject_capabilities_sets_code_nav_enabled_false() {
         code_nav_enabled: false,
         ..Default::default()
     };
-    let payload = r#"{"jsonrpc":"2.0","method":"session/new","id":1,"params":{"cwd":"/repo","_meta":{"clientIdentifier":"deepseek-build-tui"}}}"#;
+    let payload = r#"{"jsonrpc":"2.0","method":"session/new","id":1,"params":{"cwd":"/repo","_meta":{"clientIdentifier":"open-build-tui"}}}"#;
     let mut json = pv(payload);
-    inject_session_request_context(&mut json, &caps, "deepseek-build-tui", ClientId(1));
+    inject_session_request_context(&mut json, &caps, "open-build-tui", ClientId(1));
     assert_eq!(
         j(&json, "/params/_meta/codeNavEnabled"),
         &serde_json::json!(false),
@@ -4513,7 +4541,7 @@ fn inject_capabilities_injects_code_nav_into_session_load() {
     };
     let payload = r#"{"jsonrpc":"2.0","method":"session/load","id":2,"params":{"sessionId":"abc","cwd":"/repo","_meta":{}}}"#;
     let mut json = pv(payload);
-    inject_session_request_context(&mut json, &caps, "deepseek-build-web", ClientId(1));
+    inject_session_request_context(&mut json, &caps, "open-build-web", ClientId(1));
     assert_eq!(
         j(&json, "/params/_meta/codeNavEnabled"),
         &serde_json::json!(true),
@@ -4537,9 +4565,9 @@ fn inject_capabilities_two_clients_stay_isolated() {
         r#"{"jsonrpc":"2.0","method":"session/new","id":1,"params":{"cwd":"/repo","_meta":{}}}"#;
 
     let mut web_json = pv(session_new);
-    inject_session_request_context(&mut web_json, &web_caps, "deepseek-build-web", ClientId(1));
+    inject_session_request_context(&mut web_json, &web_caps, "open-build-web", ClientId(1));
     let mut tui_json = pv(session_new);
-    inject_session_request_context(&mut tui_json, &tui_caps, "deepseek-build-tui", ClientId(2));
+    inject_session_request_context(&mut tui_json, &tui_caps, "open-build-tui", ClientId(2));
 
     assert_eq!(
         j(&web_json, "/params/_meta/codeNavEnabled"),
@@ -4569,9 +4597,9 @@ fn inject_capabilities_terminal_and_fs_per_client() {
         r#"{"jsonrpc":"2.0","method":"session/new","id":1,"params":{"cwd":"/repo","_meta":{}}}"#;
 
     let mut web_json = pv(session_new);
-    inject_session_request_context(&mut web_json, &web_caps, "deepseek-build-web", ClientId(1));
+    inject_session_request_context(&mut web_json, &web_caps, "open-build-web", ClientId(1));
     let mut tui_json = pv(session_new);
-    inject_session_request_context(&mut tui_json, &tui_caps, "deepseek-build-tui", ClientId(2));
+    inject_session_request_context(&mut tui_json, &tui_caps, "open-build-tui", ClientId(2));
 
     assert_eq!(
         j(&web_json, "/params/_meta/clientTerminal"),
@@ -4611,7 +4639,7 @@ fn inject_capabilities_terminal_into_session_load() {
     let session_load = r#"{"jsonrpc":"2.0","method":"session/load","id":2,"params":{"sessionId":"sess-1","_meta":{}}}"#;
 
     let mut json = pv(session_load);
-    inject_session_request_context(&mut json, &caps, "deepseek-build-web", ClientId(1));
+    inject_session_request_context(&mut json, &caps, "open-build-web", ClientId(1));
 
     assert_eq!(
         j(&json, "/params/_meta/clientTerminal"),
@@ -4645,7 +4673,7 @@ async fn subagent_child_session_routed_after_spawned() {
 
     // Agent sends SubagentSpawned on parent session
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-123"}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-123"}}}"#.into())
         .unwrap();
     let _: ServerMessage =
         tokio::time::timeout(Duration::from_millis(200), read_message(&mut reader))
@@ -4655,7 +4683,7 @@ async fn subagent_child_session_routed_after_spawned() {
 
     // A notification on the child session is routed to the parent owner
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"child-123","update":{"sessionUpdate":"message_delta","content":"hello"}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"child-123","update":{"sessionUpdate":"message_delta","content":"hello"}}}"#.into())
         .unwrap();
 
     let msg: ServerMessage =
@@ -4692,7 +4720,7 @@ async fn subagent_child_session_cleaned_up_on_finished() {
 
     // SubagentSpawned registers child
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-456"}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-456"}}}"#.into())
         .unwrap();
     let _: ServerMessage =
         tokio::time::timeout(Duration::from_millis(200), read_message(&mut reader))
@@ -4702,7 +4730,7 @@ async fn subagent_child_session_cleaned_up_on_finished() {
 
     // SubagentFinished deregisters child
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-456"}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_finished","child_session_id":"child-456"}}}"#.into())
         .unwrap();
     let _: ServerMessage =
         tokio::time::timeout(Duration::from_millis(200), read_message(&mut reader))
@@ -4712,7 +4740,7 @@ async fn subagent_child_session_cleaned_up_on_finished() {
 
     // A notification on the finished child session must NOT be routed
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"child-456","update":{"sessionUpdate":"message_delta"}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"child-456","update":{"sessionUpdate":"message_delta"}}}"#.into())
         .unwrap();
     let timeout_result: Result<Result<ServerMessage, _>, _> =
         tokio::time::timeout(Duration::from_millis(100), read_message(&mut reader)).await;
@@ -4743,7 +4771,7 @@ async fn subagent_child_session_not_leaked_to_other_client() {
 
     // SubagentSpawned with ext/notification wrapper format
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-789"}}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"_deepseek-build/session_notification","params":{"method":"open-build/session_notification","params":{"sessionId":"sess-parent","update":{"sessionUpdate":"subagent_spawned","child_session_id":"child-789"}}}}"#.into())
         .unwrap();
     let _: ServerMessage =
         tokio::time::timeout(Duration::from_millis(200), read_message(&mut reader_a))
@@ -4765,7 +4793,7 @@ async fn subagent_child_session_not_leaked_to_other_client() {
 
     // The child session notification goes to Client A, not B
     response_tx
-        .send(r#"{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{"sessionId":"child-789","update":{"sessionUpdate":"message_delta"}}}"#.into())
+        .send(r#"{"jsonrpc":"2.0","method":"open-build/session_notification","params":{"sessionId":"child-789","update":{"sessionUpdate":"message_delta"}}}"#.into())
         .unwrap();
 
     let msg: ServerMessage =
@@ -4787,7 +4815,7 @@ async fn subagent_child_session_not_leaked_to_other_client() {
 
 #[tokio::test]
 async fn leader_client_id_unicasts_to_target_only() {
-    // The agent stamps `_meta["deepseek-build/leaderClientId"]` onto every session/load replay line
+    // The agent stamps `_meta["open-build/leaderClientId"]` onto every session/load replay line
     // A notification carrying it must be routed to ONLY that client, even when another client is attached to the same session
     let temp = TempDir::new().unwrap();
     let (sock_path, cancel, response_tx) = setup_persistent_server(&temp).await;
@@ -4827,7 +4855,7 @@ async fn leader_client_id_unicasts_to_target_only() {
     // Agent emits a replay notification tagged for client A only.
     response_tx
         .send(format!(
-            r#"{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"sess-1","update":{{"sessionUpdate":"agent_message_chunk"}},"_meta":{{"deepseek-build/leaderClientId":{}}}}}}}"#,
+            r#"{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"sess-1","update":{{"sessionUpdate":"agent_message_chunk"}},"_meta":{{"open-build/leaderClientId":{}}}}}}}"#,
             id_a
         ))
         .unwrap();
@@ -4896,13 +4924,13 @@ async fn leader_client_id_dropped_when_target_disconnected() {
     // The direct ACP shape carries `params._meta`; the nested ext/notification shape (the xAI envelope) carries `params.params._meta`
     response_tx
         .send(format!(
-            r#"{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"sess-1","update":{{"sessionUpdate":"agent_message_chunk"}},"_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}}}}}}"#,
+            r#"{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"sess-1","update":{{"sessionUpdate":"agent_message_chunk"}},"_meta":{{"isReplay":true,"open-build/leaderClientId":{}}}}}}}"#,
             id_a
         ))
         .unwrap();
     response_tx
         .send(format!(
-            r#"{{"jsonrpc":"2.0","method":"_deepseek-build/session/update","params":{{"params":{{"sessionId":"sess-1","update":{{"sessionUpdate":"hook_annotation","message":"m"}},"_meta":{{"isReplay":true,"deepseek-build/leaderClientId":{}}}}}}}}}"#,
+            r#"{{"jsonrpc":"2.0","method":"_deepseek-build/session/update","params":{{"params":{{"sessionId":"sess-1","update":{{"sessionUpdate":"hook_annotation","message":"m"}},"_meta":{{"isReplay":true,"open-build/leaderClientId":{}}}}}}}}}"#,
             id_a
         ))
         .unwrap();

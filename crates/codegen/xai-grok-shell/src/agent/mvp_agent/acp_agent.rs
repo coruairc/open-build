@@ -228,7 +228,7 @@ impl acp::Agent for MvpAgent {
             client_type = ?client_type,
             event = "code_nav_capability_parsed",
             "code-nav capability initialized from initialize request; \
-             index will start lazily on first deepseek-build/code/* request if eligible"
+             index will start lazily on first open-build/code/* request if eligible"
         );
         let interactive_trust_client = Self::parse_interactive_trust_capability(
             &arguments,
@@ -570,14 +570,14 @@ impl acp::Agent for MvpAgent {
                         .load_session(true)
                         .meta(
                             serde_json::json!({
-                    "deepseek-build/fs_notify": true,
+                    "open-build/fs_notify": true,
                     // Advertised so SDKs can warn when a registration depends on hook behavior this agent doesn't honor
-                    "deepseek-build/hooks": {
+                    "open-build/hooks": {
                         "blockingEvents": crate::extensions::hooks::ADVERTISED_BLOCKING_EVENTS,
                         "decisions": crate::extensions::hooks::ADVERTISED_DECISIONS,
                         "stopSignals": crate::extensions::hooks::ADVERTISED_STOP_SIGNALS,
                     },
-                    "deepseek-build/capabilities": {
+                    "open-build/capabilities": {
                         "toolOverrides": tool_overrides_capability(),
                     },
                 })
@@ -595,13 +595,13 @@ impl acp::Agent for MvpAgent {
                 .auth_methods(auth_methods)
                 .meta({
                     let metadata = crate::util::parse_json_object_env(
-                        "GROK_AGENT_METADATA",
+                        "OPEN_BUILD_AGENT_METADATA",
                     );
                     serde_json::json!({
                     (xai_acp_lib::SHELL_META_KEY): true,
                     // Re-deriving this precedence client-side has regressed OIDC refresh, so clients consume the agent's choice from here
                     "defaultAuthMethodId": default_auth_method_id_wire,
-                    // The agent can drive in-process SDK MCP servers over the ACP reverse channel (`deepseek-build/mcp/sdk_call`)
+                    // The agent can drive in-process SDK MCP servers over the ACP reverse channel (`open-build/mcp/sdk_call`)
                     // The SDK reads this to enable transport="acp"
                     (xai_grok_mcp::wire::MCP_SDK): true,
                     // `session/new` / `session/load` accept per-session plugin roots in `_meta.pluginDirs`
@@ -623,7 +623,7 @@ impl acp::Agent for MvpAgent {
                         .is_feature_enabled(crate::agent::config::Feature::CancelRewind),
                     // Resolved session-recap state (remote settings / config / env; default ON)
                     // The client gates BOTH its automatic away-recap poll and the manual `/recap` on this
-                    // A disabled feature produces zero `deepseek-build/recap` traffic
+                    // A disabled feature produces zero `open-build/recap` traffic
                     "sessionRecap": self.cfg.borrow().is_session_recap_enabled(),
                     "voiceMode": self.cfg.borrow().is_voice_mode_enabled(),
                 })
@@ -824,7 +824,7 @@ impl acp::Agent for MvpAgent {
                 self.spawn_post_auth_settings(auth_for_settings);
                 Ok(self.auth_response_with_meta())
             }
-            auth_method::GROK_COM_METHOD_ID | auth_method::OIDC_METHOD_ID => {
+            auth_method::OPEN_BUILD_COM_METHOD_ID | auth_method::OIDC_METHOD_ID => {
                 let grok_ctx = self.auth_manager.grok_com_config();
                 let auth_meta = AuthRequestMeta::from_json(arguments.meta.as_ref());
                 tracing::info!(
@@ -1399,7 +1399,7 @@ impl acp::Agent for MvpAgent {
                 self.gateway
                     .forward_fire_and_forget(
                         acp::ExtNotification::new(
-                            "deepseek-build/session/prompt_complete",
+                            "open-build/session/prompt_complete",
                             params.into(),
                         ),
                     );
@@ -1609,50 +1609,50 @@ impl acp::Agent for MvpAgent {
         let mut backend_no_bridge_err: Option<acp::Error> = None;
         let method = args.method.clone();
         let result = match method.as_ref() {
-            "deepseek-build/getApiKey" | "deepseek-build/setApiKey" => {
+            "open-build/getApiKey" | "open-build/setApiKey" => {
                 crate::extensions::auth::handle(self, &args).await
             }
-            "deepseek-build/session/info" | "deepseek-build/session/close" | "deepseek-build/session/list"
-            | "deepseek-build/sessions/list" => {
+            "open-build/session/info" | "deepseek-build/session/close" | "open-build/session/list"
+            | "open-build/sessions/list" => {
                 crate::agent::handlers::session::handle(self, &args).await
             }
-            "deepseek-build/models/list" => {
+            "open-build/models/list" => {
                 crate::agent::handlers::models::handle(self, &args).await
             }
-            "deepseek-build/session/updates" => {
+            "open-build/session/updates" => {
                 crate::extensions::session_updates::handle(&args, &self.gateway).await
             }
-            "deepseek-build/session/state" => {
+            "open-build/session/state" => {
                 crate::extensions::session_state::handle_state(&args).await
             }
-            "deepseek-build/session/import" => {
+            "open-build/session/import" => {
                 crate::extensions::session_state::handle_import(&args).await
             }
-            "deepseek-build/session/load_history" => {
+            "open-build/session/load_history" => {
                 crate::extensions::chat_conversation_history::handle(self, &args).await
             }
-            "deepseek-build/session/search" => {
+            "open-build/session/search" => {
                 crate::extensions::session_search::handle(self, &args).await
             }
-            "deepseek-build/session/resolve_local_for_worktree_resume" => {
+            "open-build/session/resolve_local_for_worktree_resume" => {
                 let ops = self.resolve_workspace_ops()?;
                 crate::extensions::worktree::handle(self, &ops, &args).await
             }
             #[cfg(feature = "local-workspace")]
-            "deepseek-build/session/add_local_workspace" => {
+            "open-build/session/add_local_workspace" => {
                 crate::extensions::session_admin::handle(self, &args).await
             }
-            "deepseek-build/session/rename" | "deepseek-build/session/delete"
-            | "deepseek-build/session/update_mcp_servers" | "deepseek-build/session/fork"
-            | "deepseek-build/session/switch_agent" | "deepseek-build/plugins/reload"
-            | "deepseek-build/commands/list" => {
+            "open-build/session/rename" | "open-build/session/delete"
+            | "open-build/session/update_mcp_servers" | "open-build/session/fork"
+            | "open-build/session/switch_agent" | "open-build/plugins/reload"
+            | "open-build/commands/list" => {
                 crate::extensions::session_admin::handle(self, &args).await
             }
             m if InternalMethod::from_name(m).is_some() => {
                 crate::extensions::session_admin::handle(self, &args).await
             }
-            "deepseek-build/session/repair" => crate::extensions::repair::handle(self, &args).await,
-            "deepseek-build/session/usage" => crate::extensions::usage::handle(self, &args).await,
+            "open-build/session/repair" => crate::extensions::repair::handle(self, &args).await,
+            "open-build/session/usage" => crate::extensions::usage::handle(self, &args).await,
             crate::extensions::memory::MEMORY_FLUSH_METHOD
             | crate::extensions::memory::MEMORY_DREAM_METHOD
             | crate::extensions::memory::MEMORY_REWRITE_METHOD
@@ -1661,91 +1661,91 @@ impl acp::Agent for MvpAgent {
             | crate::extensions::memory::MEMORY_FORGET_METHOD => {
                 crate::extensions::memory::handle(self, &args).await
             }
-            "deepseek-build/skills/refresh-baseline" => {
+            "open-build/skills/refresh-baseline" => {
                 self.refresh_skill_baseline_for_all_sessions();
                 crate::extensions::to_ext_response(
                     Ok(serde_json::json!({"ok": true})),
                 )
             }
-            "deepseek-build/interject" => crate::extensions::interject::handle(self, &args).await,
-            "deepseek-build/recap" => crate::extensions::recap::handle(self, &args).await,
-            "deepseek-build/billing" => crate::extensions::billing::handle(self, &args).await,
-            "deepseek-build/auto-topup-rule" => {
+            "open-build/interject" => crate::extensions::interject::handle(self, &args).await,
+            "open-build/recap" => crate::extensions::recap::handle(self, &args).await,
+            "open-build/billing" => crate::extensions::billing::handle(self, &args).await,
+            "open-build/auto-topup-rule" => {
                 crate::extensions::billing::handle(self, &args).await
             }
-            "deepseek-build/privacy/setCodingDataRetention" => {
+            "open-build/privacy/setCodingDataRetention" => {
                 crate::extensions::privacy::handle(self, &args).await
             }
-            "deepseek-build/consent/record" => {
+            "open-build/consent/record" => {
                 crate::extensions::consent::handle(self, &args).await
             }
-            "deepseek-build/rollout/survey" => {
+            "open-build/rollout/survey" => {
                 crate::extensions::rollout::handle(self, &args).await
             }
-            "deepseek-build/prompt_history" => {
+            "open-build/prompt_history" => {
                 crate::extensions::prompt_history::handle(self, &args).await
             }
-            "deepseek-build/suggest" => crate::extensions::suggest::handle(self, &args).await,
-            "deepseek-build/suggestPrompt" => crate::extensions::suggest::handle(self, &args).await,
-            s if s.starts_with("deepseek-build/auth/") => {
+            "open-build/suggest" => crate::extensions::suggest::handle(self, &args).await,
+            "open-build/suggestPrompt" => crate::extensions::suggest::handle(self, &args).await,
+            s if s.starts_with("open-build/auth/") => {
                 crate::extensions::auth::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/session_summaries/") => {
+            s if s.starts_with("open-build/session_summaries/") => {
                 crate::agent::handlers::session::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/git/worktree/") => {
+            s if s.starts_with("open-build/git/worktree/") => {
                 let ops = self.resolve_workspace_ops()?;
                 crate::extensions::worktree::handle(self, &ops, &args).await
             }
-            s if s.starts_with("deepseek-build/git/") => {
+            s if s.starts_with("open-build/git/") => {
                 let ops = self.resolve_workspace_ops()?;
                 crate::extensions::git::handle(self, &ops, &args).await
             }
-            s if s.starts_with("deepseek-build/compact_conversation") => {
+            s if s.starts_with("open-build/compact_conversation") => {
                 crate::extensions::memory::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/plugins/") => {
+            s if s.starts_with("open-build/plugins/") => {
                 crate::extensions::plugins::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/marketplace/") => {
+            s if s.starts_with("open-build/marketplace/") => {
                 crate::extensions::marketplace::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/hooks/") => {
+            s if s.starts_with("open-build/hooks/") => {
                 crate::extensions::hooks::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/hunk-tracker/") => {
+            s if s.starts_with("open-build/hunk-tracker/") => {
                 let ops = self.resolve_workspace_ops()?;
                 crate::extensions::hunk_tracker::handle(self, &ops, &args).await
             }
-            s if s.starts_with("deepseek-build/pr/") => {
+            s if s.starts_with("open-build/pr/") => {
                 crate::extensions::pr::handle(self, &args).await
             }
             s if s.starts_with(crate::extensions::mcp::mcp_methods::PREFIX) => {
                 crate::extensions::mcp::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/task/") => {
+            s if s.starts_with("open-build/task/") => {
                 crate::extensions::task::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/scheduler/") => {
+            s if s.starts_with("open-build/scheduler/") => {
                 crate::extensions::task::handle_scheduler(self, &args).await
             }
-            s if s.starts_with("deepseek-build/subagent/") => {
+            s if s.starts_with("open-build/subagent/") => {
                 crate::extensions::task::handle_subagent(self, &args).await
             }
-            s if s.starts_with("deepseek-build/terminal/") => {
+            s if s.starts_with("open-build/terminal/") => {
                 crate::extensions::terminal::handle(self, &args).await
             }
             s if crate::extensions::fs::is_fs_method(s) => {
                 crate::extensions::fs::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/search/") => {
+            s if s.starts_with("open-build/search/") => {
                 crate::extensions::search::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/code/") => {
+            s if s.starts_with("open-build/code/") => {
                 let ops = self.resolve_workspace_ops()?;
                 crate::extensions::code_nav::handle(self, &ops, &args).await
             }
-            s if s.starts_with("deepseek-build/skills/") || s == "deepseek-build/workflows/list" => {
+            s if s.starts_with("open-build/skills/") || s == "open-build/workflows/list" => {
                 let compat = self.cfg.borrow().compat_resolved;
                 let cwd = crate::extensions::skills::request_cwd(&args);
                 let registry = self.plugin_registry_for_cwd(cwd.as_deref()).await;
@@ -1757,10 +1757,10 @@ impl acp::Agent for MvpAgent {
                     )
                     .await
             }
-            s if s.starts_with("deepseek-build/debug/") => {
+            s if s.starts_with("open-build/debug/") => {
                 crate::extensions::debug::handle(self, &args).await
             }
-            s if s.starts_with("deepseek-build/rewind") => {
+            s if s.starts_with("open-build/rewind") => {
                 crate::extensions::rewind::handle(self, &args).await
             }
             other => {
@@ -1782,7 +1782,7 @@ impl acp::Agent for MvpAgent {
         args: acp::ExtNotification,
     ) -> Result<(), acp::Error> {
         tracing::info!("Received extension notification: method={}", args.method);
-        if args.method.as_ref() == "deepseek-build/yolo_mode_changed"
+        if args.method.as_ref() == "open-build/yolo_mode_changed"
             && let Ok(params) = serde_json::from_str::<
                 serde_json::Value,
             >(args.params.get())
@@ -1845,7 +1845,7 @@ impl acp::Agent for MvpAgent {
                 );
             }
         }
-        if args.method.as_ref() == "deepseek-build/permissions/reset" {
+        if args.method.as_ref() == "open-build/permissions/reset" {
             let mut updated = 0;
             self.session_registry
                 .for_each_resident(|_, h| {
@@ -1866,7 +1866,7 @@ impl acp::Agent for MvpAgent {
         if args.method.as_ref() == InternalMethod::EvictSessions.name() {
             self.handle_evict_sessions(&args.params).await;
         }
-        if args.method.as_ref() == "deepseek-build/toggle_plan_mode"
+        if args.method.as_ref() == "open-build/toggle_plan_mode"
             && let Ok(params) = serde_json::from_str::<
                 serde_json::Value,
             >(args.params.get())
@@ -1903,7 +1903,7 @@ impl acp::Agent for MvpAgent {
                 );
             }
         }
-        if args.method.as_ref().starts_with("deepseek-build/queue/")
+        if args.method.as_ref().starts_with("open-build/queue/")
             && let Ok(params) = serde_json::from_str::<
                 serde_json::Value,
             >(args.params.get())
@@ -1941,14 +1941,14 @@ impl acp::Agent for MvpAgent {
                 }
             }
         }
-        if args.method.as_ref() == "deepseek-build/terminal/pty/input"
+        if args.method.as_ref() == "open-build/terminal/pty/input"
             && let Ok(params) = serde_json::from_str::<
                 serde_json::Value,
             >(args.params.get())
         {
             crate::extensions::terminal::handle_pty_input(&params).await;
         }
-        if args.method.as_ref() == "_deepseek-build/session/update" {
+        if xai_grok_brand::is_xai_session_update_method(args.method.as_ref()) {
             if let Ok(notification) = serde_json::from_str::<
                 SessionNotification,
             >(args.params.get()) {
@@ -1972,7 +1972,7 @@ impl acp::Agent for MvpAgent {
                 tracing::warn!("Failed to parse xAI session notification params");
             }
         }
-        if args.method.as_ref() == "deepseek-build/telemetry/non_git_decision" {
+        if args.method.as_ref() == "open-build/telemetry/non_git_decision" {
             #[derive(serde::Deserialize)]
             struct NonGitDecisionParams {
                 decision: String,
@@ -1998,7 +1998,7 @@ impl acp::Agent for MvpAgent {
                 tracing::warn!("Failed to parse non_git_decision telemetry params");
             }
         }
-        if args.method.as_ref() == "deepseek-build/telemetry/multi_agent_followup" {
+        if args.method.as_ref() == "open-build/telemetry/multi_agent_followup" {
             #[derive(serde::Deserialize)]
             struct MultiAgentFollowupParams {
                 preferred_agent_label: char,
@@ -2034,7 +2034,7 @@ impl acp::Agent for MvpAgent {
                 tracing::warn!("Failed to parse multi-agent followup telemetry params");
             }
         }
-        if args.method.as_ref() == "deepseek-build/telemetry/multi_agent_apply" {
+        if args.method.as_ref() == "open-build/telemetry/multi_agent_apply" {
             #[derive(serde::Deserialize)]
             struct MultiAgentApplyParams {
                 applied_agent_label: char,
@@ -2070,7 +2070,7 @@ impl acp::Agent for MvpAgent {
                 tracing::warn!("Failed to parse multi-agent apply telemetry params");
             }
         }
-        if args.method.as_ref() == "deepseek-build/telemetry/multi_agent_discard" {
+        if args.method.as_ref() == "open-build/telemetry/multi_agent_discard" {
             #[derive(serde::Deserialize)]
             struct MultiAgentDiscardParams {
                 /// (label, session_id, model_id)

@@ -7,8 +7,7 @@ use std::io::{self, BufRead};
 use std::path::Path;
 
 use super::{
-    ContentPeek, PromptExtractEvent, RawLinePeek, RawParamsPeek, XAI_SESSION_UPDATE_METHOD,
-    collect_prompts_from_events,
+    ContentPeek, PromptExtractEvent, RawLinePeek, RawParamsPeek, collect_prompts_from_events,
 };
 use crate::session::wire_tags::{REWIND_MARKER, USER_MESSAGE_CHUNK};
 
@@ -130,7 +129,9 @@ pub(super) fn collect_all_indexable_content_single_pass(
         let (raw_params, is_xai) = if let Ok(env) = serde_json::from_str::<RawLinePeek<'_>>(trimmed)
         {
             let raw = env.params.map(|p| p.get()).unwrap_or(trimmed);
-            let xai = env.method == Some(XAI_SESSION_UPDATE_METHOD);
+            let xai = env
+                .method
+                .is_some_and(xai_grok_brand::is_xai_session_update_method);
             (raw, xai)
         } else {
             (trimmed, false)
