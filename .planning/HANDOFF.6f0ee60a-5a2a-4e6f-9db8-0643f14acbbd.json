@@ -57,7 +57,7 @@
     },
     {
       "id": "commit",
-      "name": "Commit the 54 paths in the 8 stage-by-name commits from 08-REVIEW-GATE.md",
+      "name": "Commit the 53 remaining paths (51 modified + 2 untracked) in the 8 stage-by-name commits from 08-REVIEW-GATE.md; STATE.md already landed in the pause commit",
       "status": "not_started"
     },
     {
@@ -133,7 +133,6 @@
     }
   ],
   "uncommitted_files": [
-    " M .planning/STATE.md",
     " M Cargo.lock",
     " M crates/codegen/xai-dirs/src/lib.rs",
     " M crates/codegen/xai-grok-brand/src/lib.rs",
@@ -183,8 +182,9 @@
     " M crates/codegen/xai-grok-test-support/src/mock_server.rs",
     " M crates/codegen/xai-grok-test-support/src/mock_server_tests.rs",
     " M crates/codegen/xai-grok-tools/src/types/agents_md_tracker.rs",
-    "... 4 more entries elided (54 total; run git status --short)"
+    " M scripts/evals/harness.py",
+    "... 3 more entries elided (53 total; run git status --short)"
   ],
-  "next_action": "First, check whether the independent review verdict was recorded; if not, re-run the review gate (gsd-code-reviewer or general-purpose on a non-throttled model, or retry /code-review after the 429 cooldown). On PASS/PASS_WITH_NOTES, commit the 54 paths in the 8 stage-by-name commits listed in .planning/phases/08-rename-foundation-internal-grok-codemod/08-REVIEW-GATE.md, then execute 08-02 from the clean tree.",
-  "context_notes": "Base HEAD d488c519 (docs(pause) from the previous session). The working tree holds 08-01 (brand flip to open-build + read-compat home/project-dir/env/API-key/ACP helpers) plus two review-fix passes. Review pass 2 returned 16 findings: all actionable ones are fixed and verified (login/models/config 462/pager-render/test-support/sampling-types 323; sampler 258 passed, 2 known failures; fmt/egress/key-leak green; new tests all pass). The 14-finding pass-1 changes are intact. The read-only audit workflow completed its 7 audits (commit plan, egress/secret gates, red-test inventory, test-runner, 08-02 preflight, fix coverage, diff hygiene) but all 66 verification/critic agents died to 429, so audit findings were used as leads and spot-checked (key hits verified: red-test list via test runs, egress gates via rerun, clean-tree blockers via git status). 08-02 preflight: H1 dirty tree blocks --write; H2 08-01 uncommitted; M1 test-support env.rs already migrated; M3 test-gate.sh markers pending; M4 branding_surface red until binary rename. Egress/secret gates remain green. Do not commit code until review PASS; the pause commit only contains the handoff, continue-here, and STATE.md."
+  "next_action": "First, check whether the independent review verdict was recorded; if not, re-run the review gate (gsd-code-reviewer or general-purpose on a non-throttled model, or retry /code-review after the 429 cooldown). On PASS/PASS_WITH_NOTES, commit the 53 remaining paths in the 8 stage-by-name commits listed in .planning/phases/08-rename-foundation-internal-grok-codemod/08-REVIEW-GATE.md (group 8 is now 08-01-SUMMARY.md + 08-REVIEW-GATE.md only; STATE.md is in pause commit c4f4fe07), then execute 08-02 from the clean tree.",
+  "context_notes": "Base HEAD d488c519 (docs(pause) from the previous session). The working tree holds 08-01 (brand flip to open-build + read-compat home/project-dir/env/API-key/ACP helpers) plus two review-fix passes. Review pass 2 returned 16 findings: all actionable ones are fixed and verified (login/models/config 462/pager-render/test-support/sampling-types 323; sampler 258 passed, 2 known failures; fmt/egress/key-leak green; new tests all pass). The 14-finding pass-1 changes are intact. The read-only audit workflow completed its 7 audits (commit plan, egress/secret gates, red-test inventory, test-runner, 08-02 preflight, fix coverage, diff hygiene) but all 66 verification/critic agents died to 429, so audit findings were used as leads and spot-checked (key hits verified: red-test list via test runs, egress gates via rerun, clean-tree blockers via git status). 08-02 preflight: H1 dirty tree blocks --write; H2 08-01 uncommitted; M1 test-support env.rs already migrated; M3 test-gate.sh markers pending; M4 branding_surface red until binary rename. Egress/secret gates remain green. Do not commit code until review PASS; the pause commit only contains the handoff, continue-here, and STATE.md. Pause commit c4f4fe07 (HEAD) contains only the handoff JSON, .continue-here.md, and STATE.md; the 53 paths in uncommitted_files (51 modified + 2 untracked planning docs) remain the code tree awaiting review PASS."
 }
