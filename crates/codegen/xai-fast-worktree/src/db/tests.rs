@@ -588,7 +588,7 @@ fn journal_mode(db: &WorktreeDb) -> String {
 #[test]
 fn open_at_uses_wal_on_local_fs() {
     // Ambient kill-switch would override the decision; skip if set.
-    if std::env::var("DEEPSEEK_BUILD_SQLITE_JOURNAL_MODE").is_ok() {
+    if std::env::var("OPEN_BUILD_SQLITE_JOURNAL_MODE").is_ok() {
         return;
     }
     let tmp = tempfile::TempDir::new().unwrap();

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 pub enum ConnectionKind {
     Harness,
     ToolServer,
-    /// deepseek-build-main / X-chat client of the bot-relay subsystem.
+    /// open-build-main / X-chat client of the bot-relay subsystem.
     BotClient,
 }
 

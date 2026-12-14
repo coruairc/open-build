@@ -202,7 +202,7 @@ pub struct WorktreeBuilder {
     worktree_id: Option<String>,
     #[cfg(feature = "metadata")]
     metadata: Option<serde_json::Value>,
-    /// deepseek-build home whose `worktrees.db` receives the record; the resolved home when `None`.
+    /// open-build home whose `worktrees.db` receives the record; the resolved home when `None`.
     #[cfg(feature = "metadata")]
     registry_home: Option<PathBuf>,
     nfs: Option<NfsWorktreeOpts>,
@@ -1754,7 +1754,7 @@ mod tests {
     fn remove_with_delegate_deregisters_plain_worktree_without_calling_delegate() {
         xai_test_utils::require_git!();
         use xai_test_utils::git::{git_commit_all, init_git_repo};
-        // Isolate DEEPSEEK_BUILD_HOME so the post-removal unregister writes to a private DB.
+        // Isolate OPEN_BUILD_HOME so the post-removal unregister writes to a private DB.
         #[cfg(feature = "metadata")]
         let _fx = crate::db::GrokHomeFixture::new();
 

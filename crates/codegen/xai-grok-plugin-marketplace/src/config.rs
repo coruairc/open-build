@@ -29,7 +29,7 @@ struct RawSource {
 }
 
 /// Whether remote plugin installs/updates must pin a full commit sha.
-/// Tighten-only: either `[marketplace] require_sha = true` in config.toml or `DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA=1` enables it; neither can turn it off.
+/// Tighten-only: either `[marketplace] require_sha = true` in config.toml or `OPEN_BUILD_MARKETPLACE_REQUIRE_SHA=1` enables it; neither can turn it off.
 /// Defaults off so existing unpinned catalogs keep installing.
 pub fn load_require_sha(config: &toml::Value) -> bool {
     env_require_sha()
@@ -41,7 +41,7 @@ pub fn load_require_sha(config: &toml::Value) -> bool {
 }
 
 pub fn env_require_sha() -> bool {
-    xai_grok_config::env_bool("DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA").unwrap_or(false)
+    xai_grok_config::env_bool("OPEN_BUILD_MARKETPLACE_REQUIRE_SHA").unwrap_or(false)
 }
 
 /// Reads `[marketplace].sources` array. Returns empty vec if not configured.
@@ -274,7 +274,7 @@ mod tests {
         x
     }
 
-    /// Serializes every test that touches the process-global `DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA`, so they cannot race each other.
+    /// Serializes every test that touches the process-global `OPEN_BUILD_MARKETPLACE_REQUIRE_SHA`, so they cannot race each other.
     static REQUIRE_SHA_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
@@ -349,20 +349,20 @@ mod tests {
         let enabled: toml::Value = toml::from_str("[marketplace]\nrequire_sha = true\n").unwrap();
 
         // SAFETY: single-threaded within the lock; restored before release.
-        unsafe { std::env::remove_var("DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA") };
+        unsafe { std::env::remove_var("OPEN_BUILD_MARKETPLACE_REQUIRE_SHA") };
         assert!(!load_require_sha(&empty), "absent everywhere → off");
         assert!(load_require_sha(&enabled), "config alone can enable");
 
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA", "1") };
+        unsafe { std::env::set_var("OPEN_BUILD_MARKETPLACE_REQUIRE_SHA", "1") };
         assert!(load_require_sha(&empty), "env alone can enable");
 
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA", "0") };
+        unsafe { std::env::set_var("OPEN_BUILD_MARKETPLACE_REQUIRE_SHA", "0") };
         assert!(
             load_require_sha(&enabled),
             "a falsy env must not relax config-set policy (tighten-only)"
         );
 
-        unsafe { std::env::remove_var("DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA") };
+        unsafe { std::env::remove_var("OPEN_BUILD_MARKETPLACE_REQUIRE_SHA") };
     }
 
     #[test]
@@ -370,7 +370,7 @@ mod tests {
         let _guard = REQUIRE_SHA_ENV_LOCK
             .lock()
             .unwrap_or_else(|p| p.into_inner());
-        unsafe { std::env::remove_var("DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA") };
+        unsafe { std::env::remove_var("OPEN_BUILD_MARKETPLACE_REQUIRE_SHA") };
 
         let layers = xai_grok_config::ConfigLayers {
             user: toml::from_str("[marketplace]\nrequire_sha = true\n").unwrap(),

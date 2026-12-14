@@ -26,8 +26,8 @@ fn fail_closed_flag(requirements: &toml::Value) -> bool {
 }
 
 /// Env override for [`FAIL_CLOSED_KEY`]; only applies to `requirements.toml`.
-/// The name shares the `GROK_MANAGED_CONFIG_URL` prefix.
-pub(crate) const FAIL_CLOSED_ENV: &str = "GROK_MANAGED_CONFIG_FAIL_CLOSED";
+/// The name shares the `OPEN_BUILD_MANAGED_CONFIG_URL` prefix.
+pub(crate) const FAIL_CLOSED_ENV: &str = "OPEN_BUILD_MANAGED_CONFIG_FAIL_CLOSED";
 
 /// Where a requirements layer came from: a file on disk, or the macOS MDM managed-preferences layer (admin-forced, no file).
 /// The typed split keeps a caller from calling `exists()` on or reading a layer that has no path.
@@ -54,7 +54,7 @@ pub struct RequirementsLayer {
     pub value: toml::Value,
     pub source: RequirementsSource,
     /// `true` means the root-owned system layer.
-    /// Security decisions must trust this flag, not re-derive it from the source, which is `DEEPSEEK_BUILD_HOME`-influenced and could carry `..`.
+    /// Security decisions must trust this flag, not re-derive it from the source, which is `OPEN_BUILD_HOME`-influenced and could carry `..`.
     pub is_system: bool,
 }
 

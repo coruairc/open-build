@@ -1,4 +1,4 @@
-//! JSON-RPC 2.0 envelope types with the deepseek-build `session_id` / `seq`
+//! JSON-RPC 2.0 envelope types with the open-build `session_id` / `seq`
 //! extensions.
 //!
 //! Two distinct id concepts coexist in this crate:
@@ -116,7 +116,7 @@ impl fmt::Display for JsonRpcId {
 pub struct JsonRpcRequest<P = serde_json::Value> {
     pub jsonrpc: JsonRpcVersion,
     pub id: JsonRpcId,
-    /// deepseek-build extension: routing/sanity-check session id.
+    /// open-build extension: routing/sanity-check session id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_id: Option<SessionId>,
     pub method: String,

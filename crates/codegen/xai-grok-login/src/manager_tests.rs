@@ -4035,7 +4035,7 @@ fn dark_wake_defer_budget_survives_powered_on_during_dark_wake() {
 #[test]
 #[serial_test::serial(force_dark_wake_env)]
 fn is_dark_wake_false_when_power_listener_not_started() {
-    let _unset = xai_grok_test_support::EnvGuard::unset("GROK_AUTH_FORCE_DARK_WAKE");
+    let _unset = xai_grok_test_support::EnvGuard::unset("OPEN_BUILD_AUTH_FORCE_DARK_WAKE");
     let dir = tempfile::tempdir().unwrap();
     let mgr = AuthManager::new(dir.path(), GrokComConfig::default());
     assert!(
@@ -4043,7 +4043,7 @@ fn is_dark_wake_false_when_power_listener_not_started() {
         "is_dark_wake must be false when the power listener was never started"
     );
 }
-/// `GROK_AUTH_FORCE_DARK_WAKE` forces the dark-wake answer for manual and integration testing.
+/// `OPEN_BUILD_AUTH_FORCE_DARK_WAKE` forces the dark-wake answer for manual and integration testing.
 /// It is read BEFORE the `power_listener_started` check: a headless run never starts the listener.
 /// The override exists precisely so such a run can drive the dark-wake paths against a real binary.
 #[test]
@@ -4053,18 +4053,18 @@ fn is_dark_wake_env_override_forces_both_states() {
     let dir = tempfile::tempdir().unwrap();
     let mgr = AuthManager::new(dir.path(), GrokComConfig::default());
     {
-        let _g = EnvGuard::set("GROK_AUTH_FORCE_DARK_WAKE", "1");
+        let _g = EnvGuard::set("OPEN_BUILD_AUTH_FORCE_DARK_WAKE", "1");
         assert!(
             mgr.is_dark_wake(),
             "=1 must force dark wake even without a power listener"
         );
     }
     {
-        let _g = EnvGuard::set("GROK_AUTH_FORCE_DARK_WAKE", "0");
+        let _g = EnvGuard::set("OPEN_BUILD_AUTH_FORCE_DARK_WAKE", "0");
         assert!(!mgr.is_dark_wake(), "=0 must force full wake");
     }
     {
-        let _g = EnvGuard::set("GROK_AUTH_FORCE_DARK_WAKE", "yes");
+        let _g = EnvGuard::set("OPEN_BUILD_AUTH_FORCE_DARK_WAKE", "yes");
         assert!(!mgr.is_dark_wake(), "non-1/0 values must not force a state");
     }
 }

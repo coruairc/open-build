@@ -8,8 +8,8 @@ mod apply;
 
 pub(crate) use apply::symlink_free_spelling;
 pub use protected::{
-    BUILD_CACHE_TREES, DEEPSEEK_BUILD_HOME_SECRET_GLOBS, SECRET_READ_DENY_DIRS,
-    SECRET_READ_DENY_FILES, VERIFIED_BUILD_CACHES, default_tmp_dirs,
+    BUILD_CACHE_TREES, OPEN_BUILD_HOME_SECRET_GLOBS, SECRET_READ_DENY_DIRS, SECRET_READ_DENY_FILES,
+    VERIFIED_BUILD_CACHES, default_tmp_dirs,
 };
 
 use std::collections::BTreeMap;
@@ -537,7 +537,7 @@ fn read_denies_for(
         }
     }
     deny.extend(
-        DEEPSEEK_BUILD_HOME_SECRET_GLOBS
+        OPEN_BUILD_HOME_SECRET_GLOBS
             .iter()
             .map(|glob| DenyEntry::Glob {
                 root: grok_home.to_path_buf(),

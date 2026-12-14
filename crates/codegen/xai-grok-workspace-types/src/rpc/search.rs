@@ -33,7 +33,7 @@ pub struct ContentSearchRequest {
     /// Falls back to the workspace root when absent.
     #[serde(default)]
     pub cwd: Option<std::path::PathBuf>,
-    /// Session id used in the `deepseek-build/search/content/status` payload.
+    /// Session id used in the `open-build/search/content/status` payload.
     #[serde(default)]
     pub context_id: Option<String>,
 }

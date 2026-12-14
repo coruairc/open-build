@@ -5,8 +5,8 @@ fn prefetched_agent_id_resolves_and_persists() {
     let home = tempfile::tempdir().expect("tempdir");
     // SAFETY: single-threaded here; set before anything caches `grok_home()`.
     unsafe {
-        std::env::remove_var("GROK_AGENT_ID");
-        std::env::set_var("DEEPSEEK_BUILD_HOME", home.path());
+        std::env::remove_var("OPEN_BUILD_AGENT_ID");
+        std::env::set_var("OPEN_BUILD_HOME", home.path());
     }
     xai_grok_telemetry::id::prefetch_agent_id();
     let id = xai_grok_telemetry::id::agent_id();

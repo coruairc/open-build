@@ -37,7 +37,7 @@ impl CompactionTarget {
 }
 
 /// Minimal interface the compaction orchestrator needs from the agent's
-/// stream processor. Implemented by deepseek-build chat's
+/// stream processor. Implemented by open-build chat's
 /// `StreamProcessor` (`Item = Arc<GrokTurn>`).
 ///
 /// Two read-views are exposed:

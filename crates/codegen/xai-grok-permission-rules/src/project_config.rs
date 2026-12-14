@@ -55,8 +55,8 @@ fn is_user_grok_config_file(config_path: &Path, grok_home: Option<&Path>) -> boo
 }
 
 /// Find the project config file from `cwd` up to the git repo root, repo-root (lowest) to cwd (highest), matching skills and AGENTS.md discovery.
-/// At each level `.deepseek/config.toml` wins over the legacy `.grok/config.toml`; a level contributes at most one file.
-/// No repo: only `cwd/.deepseek/config.toml` (or legacy `.grok/config.toml`). Excludes user-global config so `cwd == $HOME` is not a project overlay.
+/// At each level `.ob/config.toml` wins over the legacy `.grok/config.toml`; a level contributes at most one file.
+/// No repo: only `cwd/.ob/config.toml` (or legacy `.grok/config.toml`). Excludes user-global config so `cwd == $HOME` is not a project overlay.
 pub fn find_project_configs(cwd: &Path) -> Vec<PathBuf> {
     find_project_configs_under(
         cwd,
@@ -138,7 +138,7 @@ mod tests {
     fn deepseek_project_config_shadows_legacy_grok_at_the_same_level() {
         let project = tempfile::tempdir().unwrap();
         let legacy = project.path().join(".grok").join("config.toml");
-        let current = project.path().join(".deepseek").join("config.toml");
+        let current = project.path().join(".ob").join("config.toml");
         for path in [&legacy, &current] {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "# config\n").unwrap();

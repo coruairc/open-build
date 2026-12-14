@@ -1,5 +1,5 @@
 //! Shell writes directly via [`emit()`].
-//! Pager and desktop forward entries over ACP (`deepseek-build/log` notifications).
+//! Pager and desktop forward entries over ACP (`open-build/log` notifications).
 //! Shell receives them in [`ingest_client_entries()`] and writes on their behalf.
 
 use std::fs::{self, File, OpenOptions};
@@ -28,7 +28,7 @@ const LOG_FILE: &str = "unified.jsonl";
 pub const MAX_SIZE: u64 = 5 * 1024 * 1024;
 
 /// ACP method name for unified log notifications.
-pub const LOG_METHOD: &str = "deepseek-build/log";
+pub const LOG_METHOD: &str = "open-build/log";
 
 // ---------------------------------------------------------------------------
 // Log entry types
@@ -49,11 +49,11 @@ pub enum LogSource {
     #[strum(serialize = "shell")]
     #[serde(rename = "shell")]
     Shell,
-    #[strum(serialize = "deepseek-build-pager")]
-    #[serde(rename = "deepseek-build-pager")]
+    #[strum(serialize = "open-build-pager")]
+    #[serde(rename = "open-build-pager")]
     GrokPager,
-    #[strum(serialize = "deepseek-build-desktop")]
-    #[serde(rename = "deepseek-build-desktop")]
+    #[strum(serialize = "open-build-desktop")]
+    #[serde(rename = "open-build-desktop")]
     GrokDesktop,
 }
 
@@ -83,7 +83,7 @@ pub struct LogEntry {
     pub ctx: Option<serde_json::Value>,
 }
 
-/// Wire format for the `deepseek-build/log` ACP notification params.
+/// Wire format for the `open-build/log` ACP notification params.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LogNotificationParams {
     pub src: LogSource,
@@ -210,7 +210,7 @@ fn open_writer() -> Option<LogWriter> {
 }
 
 /// Open (creating if needed) a writer for an explicit path. Split from [`open_writer`] so a writer re-points at its own
-/// path when healing a stale handle rather than re-resolving `$DEEPSEEK_BUILD_HOME`. That also makes the healing path testable
+/// path when healing a stale handle rather than re-resolving `$OPEN_BUILD_HOME`. That also makes the healing path testable
 /// against a temp directory.
 fn open_writer_at(path: PathBuf) -> Option<LogWriter> {
     if let Some(parent) = path.parent()
@@ -371,7 +371,7 @@ pub fn emit(lvl: LogLevel, msg: &str, sid: Option<&str>, ctx: Option<serde_json:
     write_entry(&entry);
 }
 
-/// Ingest a batch of log entries from a client (pager or desktop). Called by the `deepseek-build/log` notification handler. Entries
+/// Ingest a batch of log entries from a client (pager or desktop). Called by the `open-build/log` notification handler. Entries
 /// from [`LogSource::Shell`] are rejected to prevent spoofing.
 pub fn ingest_client_entries(src: LogSource, entries: &[ClientLogEntry]) {
     if matches!(src, LogSource::Shell) || entries.is_empty() {

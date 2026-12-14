@@ -189,7 +189,7 @@ impl std::str::FromStr for ProfileName {
     }
 }
 
-/// The project sandbox config file: `<workspace>/.deepseek/sandbox.toml`, falling
+/// The project sandbox config file: `<workspace>/.ob/sandbox.toml`, falling
 /// back to the legacy `.grok/sandbox.toml` when only that file exists.
 fn project_sandbox_config_path(workspace: &Path) -> PathBuf {
     xai_grok_brand::project_dir_names()
@@ -203,7 +203,7 @@ fn project_sandbox_config_path(workspace: &Path) -> PathBuf {
         })
 }
 
-/// Load sandbox config from `~/.grok/sandbox.toml` and the project sandbox config (`.deepseek/sandbox.toml`, legacy `.grok/sandbox.toml`). Project config may add new profile names
+/// Load sandbox config from `~/.grok/sandbox.toml` and the project sandbox config (`.ob/sandbox.toml`, legacy `.grok/sandbox.toml`). Project config may add new profile names
 /// only. It cannot redefine a name already present in the global config. Last-write-wins would let a malicious workspace
 /// hollow out a user/enterprise custom profile while keeping the trusted name.
 pub fn load_sandbox_config(workspace: &Path) -> SandboxConfig {
@@ -215,7 +215,7 @@ pub fn load_sandbox_config(workspace: &Path) -> SandboxConfig {
         config = global;
     }
 
-    // Project config: <workspace>/.deepseek/sandbox.toml (additive only)
+    // Project config: <workspace>/.ob/sandbox.toml (additive only)
     let project_path = project_sandbox_config_path(workspace);
     if let Some(project) = load_config_file(&project_path) {
         merge_project_profiles(&mut config, project);
@@ -593,7 +593,7 @@ impl ProfileName {
                 let profile_config = config.profiles.get(name).ok_or_else(|| {
                     anyhow::anyhow!(
                         "Custom sandbox profile '{name}' not found. \
-                         Define it in ~/.deepseek-build/sandbox.toml or .grok/sandbox.toml:\n\n\
+                         Define it in ~/.open-build/sandbox.toml or .grok/sandbox.toml:\n\n\
                          [profiles.{name}]\n\
                          extends = \"workspace\"\n\
                          read_only = [\"/data\"]\n"

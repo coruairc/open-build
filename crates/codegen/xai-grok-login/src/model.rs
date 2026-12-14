@@ -33,7 +33,7 @@ pub enum AuthMode {
     Oidc,
     /// External auth provider binary
     External,
-    /// Plain API key (e.g. from deepseek-build-desktop login or `grok login --api-key`)
+    /// Plain API key (e.g. from open-build-desktop login or `grok login --api-key`)
     ApiKey,
 }
 
@@ -337,9 +337,9 @@ fn inherited_lookup(map: &AuthStore, scope: &str) -> Option<GrokAuth> {
 }
 
 /// Early-invalidation buffer.
-/// Override with `GROK_AUTH_EARLY_INVALIDATION_SECS` for testing (e.g. `=5` to shrink the buffer to 5 seconds).
+/// Override with `OPEN_BUILD_AUTH_EARLY_INVALIDATION_SECS` for testing (e.g. `=5` to shrink the buffer to 5 seconds).
 pub(super) fn early_invalidation() -> Duration {
-    std::env::var("GROK_AUTH_EARLY_INVALIDATION_SECS")
+    std::env::var("OPEN_BUILD_AUTH_EARLY_INVALIDATION_SECS")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .map(|s| Duration::seconds(s as i64))

@@ -89,8 +89,8 @@ pub enum TerminalName {
     /// The Classic and Reworked 2025 engines are indistinguishable, and all capabilities are conservative/Unknown.
     #[strum(to_string = "JetBrains")]
     JetBrains,
-    /// deepseek-build Desktop (Electron app).
-    #[strum(to_string = "deepseek-build Desktop")]
+    /// open-build Desktop (Electron app).
+    #[strum(to_string = "open-build Desktop")]
     GrokDesktop,
     /// VTE-based terminal (GNOME Terminal, kgx/GNOME Console, Tilix, etc.).
     #[strum(to_string = "VTE")]

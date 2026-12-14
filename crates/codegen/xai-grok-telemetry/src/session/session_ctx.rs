@@ -89,7 +89,7 @@ impl EmitterOrigin {
     /// [`crate::client::event_value`] strips the same prefix to derive the wire `event_value`, so the two must stay in lockstep.
     pub fn event_prefix(self) -> &'static str {
         match self {
-            EmitterOrigin::Shell => "deepseek-build-",
+            EmitterOrigin::Shell => "open-build-",
             EmitterOrigin::Workspace => "grok-workspace-",
         }
     }
@@ -345,7 +345,7 @@ mod tests {
                     model_id: "deepseek-4.6".to_owned(),
                 },
             );
-            assert_eq!("deepseek-build-mcp_file_input_completed", name);
+            assert_eq!("open-build-mcp_file_input_completed", name);
             assert_eq!(Some(("mcp-overflow-session".to_owned(), Some(7))), context);
             assert_eq!(42, event.source_bytes);
             assert_eq!(64, event.snapshot_bytes);
@@ -452,17 +452,17 @@ mod tests {
     /// Event-name prefixes are wire contract: analytics queries match on them, so they must not drift.
     #[test]
     fn event_prefix_is_stable_per_origin() {
-        assert_eq!(EmitterOrigin::Shell.event_prefix(), "deepseek-build-");
+        assert_eq!(EmitterOrigin::Shell.event_prefix(), "open-build-");
         assert_eq!(EmitterOrigin::Workspace.event_prefix(), "grok-workspace-");
     }
 
-    /// The `Shell` reroute must reproduce the historical `format!("deepseek-build-{suffix}")` event name byte-for-byte.
+    /// The `Shell` reroute must reproduce the historical `format!("open-build-{suffix}")` event name byte-for-byte.
     /// Every existing `log_session_event` / `log_event` / `emit_event` call funnels through `EmitterOrigin::Shell`.
     #[test]
     fn shell_origin_event_name_matches_legacy_format() {
         let suffix = "trace_upload_attempted";
         let rerouted = format!("{}{}", EmitterOrigin::Shell.event_prefix(), suffix);
-        let legacy = format!("deepseek-build-{suffix}");
+        let legacy = format!("open-build-{suffix}");
         assert_eq!(rerouted, legacy);
     }
 

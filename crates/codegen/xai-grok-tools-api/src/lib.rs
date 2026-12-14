@@ -1,4 +1,4 @@
-//! Shared API definitions for deepseek-build tools: protobuf types, config validation,
+//! Shared API definitions for open-build tools: protobuf types, config validation,
 //! and canonical slash-command wording.
 //!
 //! Used by both the tools library and the gRPC server, and by host services

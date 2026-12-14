@@ -1,11 +1,11 @@
-//! deepseek-build config covers file loading and layering, service endpoints, remote settings, vendor compat, the campaign overlay, and the MCP server list.
+//! open-build config covers file loading and layering, service endpoints, remote settings, vendor compat, the campaign overlay, and the MCP server list.
 //! `xai-grok-cloud-config` fetches, caches, and refreshes the remote settings.
 //!
 //! Merge order (lowest to highest priority):
 //! 1. `/etc/grok/managed_config.toml`
-//! 2. `$DEEPSEEK_BUILD_HOME/managed_config.toml`
-//! 3. `$DEEPSEEK_BUILD_HOME/config.toml`
-//! 4. `$DEEPSEEK_BUILD_HOME/requirements.toml` (cloud cache; Ed25519-signed at rest once a key is embedded, see [`signed_policy`])
+//! 2. `$OPEN_BUILD_HOME/managed_config.toml`
+//! 3. `$OPEN_BUILD_HOME/config.toml`
+//! 4. `$OPEN_BUILD_HOME/requirements.toml` (cloud cache; Ed25519-signed at rest once a key is embedded, see [`signed_policy`])
 //! 5. `/etc/grok/requirements.toml`
 //! 6. macOS MDM managed preferences (`ai.x.grok`, admin-forced), macOS only
 //!
@@ -71,7 +71,8 @@ pub use display_refresh::DisplayRefreshSettings;
 pub use distribution::{Capability, Distribution};
 pub use endpoints::{CLI_CHAT_PROXY_BASE_URL_DEFAULT, EndpointsConfig};
 pub use env_overlay::{
-    GROK_CONFIG_ENV, GROK_CONFIG_PATH_ENV, OverlaySource, ResolvedOverlay, resolved_env_overlay,
+    OPEN_BUILD_CONFIG_ENV, OPEN_BUILD_CONFIG_PATH_ENV, OverlaySource, ResolvedOverlay,
+    resolved_env_overlay,
 };
 
 #[cfg(unix)]

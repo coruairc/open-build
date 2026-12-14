@@ -431,7 +431,7 @@ mod tests {
         assert!(!is_xai_api_url("https://generativelanguage.googleapis.com"));
         assert!(!is_xai_api_url("https://api.deepseek.com.evil.example/v1"));
         assert!(!is_xai_api_url("https://evil-x.ai.attacker.com/v1"));
-        assert!(!is_xai_api_url("https://prefixdeepseek-build/v1"));
+        assert!(!is_xai_api_url("https://prefixopen-build/v1"));
         assert!(!is_xai_api_url("not-a-url"));
         assert!(!is_xai_api_url(""));
         // rc5: first-party means https on port 443 only; cleartext is not first-party.

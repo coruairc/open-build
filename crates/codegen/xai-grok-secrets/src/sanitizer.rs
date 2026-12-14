@@ -460,14 +460,14 @@ mod tests {
     #[test]
     fn redacts_sensitive_url_query_params() {
         let out =
-            redact_secrets("callback https://deepseek-build/cb?code=ABC123XYZ&state=xyz789 failed");
+            redact_secrets("callback https://open-build/cb?code=ABC123XYZ&state=xyz789 failed");
         assert!(!out.contains("ABC123XYZ"), "OAuth code leaked: {out}");
         assert!(!out.contains("xyz789"), "state leaked: {out}");
     }
 
     #[test]
     fn url_regex_excludes_trailing_punctuation() {
-        let out = redact_secrets("see `https://deepseek-build/cb?code=ABCD12345`");
+        let out = redact_secrets("see `https://open-build/cb?code=ABCD12345`");
         assert!(out.ends_with('`'), "trailing backtick lost: {out}");
     }
 

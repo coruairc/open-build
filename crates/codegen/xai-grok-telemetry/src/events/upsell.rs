@@ -108,13 +108,13 @@ pub struct CreditLimitUpsellClicked {
 }
 
 /// Emitted when a previously access-gated user re-authenticates and the gate is lifted, i.e. they subscribed (externally on api.deepseek.com) and came back.
-/// This is the actual conversion signal for deepseek Heavy subscriptions attributed to deepseek-build.
-/// The user saw the gate in deepseek-build, went and paid, then returned with access.
+/// This is the actual conversion signal for deepseek Heavy subscriptions attributed to open-build.
+/// The user saw the gate in open-build, went and paid, then returned with access.
 #[derive(Serialize)]
 pub struct SubscriptionActivated {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auth_method: Option<String>,
     /// Whether the subscribe CTA was shown in this session before the gate was lifted (`access_gate_shown_logged`).
-    /// When `true`, the conversion is strongly attributable to deepseek-build's upsell surface.
+    /// When `true`, the conversion is strongly attributable to open-build's upsell surface.
     pub upsell_shown_this_session: bool,
 }

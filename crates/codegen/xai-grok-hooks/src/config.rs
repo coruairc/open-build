@@ -146,7 +146,7 @@ fn resolve_session_end_default(value: Option<&str>) -> u64 {
         _ => {
             tracing::warn!(
                 value,
-                "DEEPSEEK_BUILD_SESSION_END_HOOKS_TIMEOUT_MS must be a positive integer; using default {}ms",
+                "OPEN_BUILD_SESSION_END_HOOKS_TIMEOUT_MS must be a positive integer; using default {}ms",
                 SESSION_END_HOOK_BUDGET_DEFAULT_MS
             );
             SESSION_END_HOOK_BUDGET_DEFAULT_MS
@@ -158,7 +158,7 @@ fn session_end_default_timeout_ms() -> u64 {
     static VALUE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *VALUE.get_or_init(|| {
         resolve_session_end_default(
-            std::env::var("DEEPSEEK_BUILD_SESSION_END_HOOKS_TIMEOUT_MS")
+            std::env::var("OPEN_BUILD_SESSION_END_HOOKS_TIMEOUT_MS")
                 .ok()
                 .as_deref(),
         )
@@ -232,10 +232,10 @@ pub struct HookSpec {
 }
 
 pub const RUNNER_ALWAYS_SET_ENV: &[&str] = &[
-    "DEEPSEEK_BUILD_HOOK_EVENT",
-    "DEEPSEEK_BUILD_HOOK_NAME",
-    "DEEPSEEK_BUILD_SESSION_ID",
-    "DEEPSEEK_BUILD_WORKSPACE_ROOT",
+    "OPEN_BUILD_HOOK_EVENT",
+    "OPEN_BUILD_HOOK_NAME",
+    "OPEN_BUILD_SESSION_ID",
+    "OPEN_BUILD_WORKSPACE_ROOT",
     "CLAUDE_PROJECT_DIR",
 ];
 
@@ -1442,7 +1442,7 @@ mod tests {
 
     #[test]
     fn parse_hook_file_expands_env_var_in_command_from_process_env() {
-        let key = "GROK_HOOKS_PARSE_TEST_CMD_PROC_ENV";
+        let key = "OPEN_BUILD_HOOKS_PARSE_TEST_CMD_PROC_ENV";
         with_env_var(key, Some("/usr/local"), || {
             let json = format!(
                 r#"{{
@@ -1476,7 +1476,7 @@ mod tests {
 
     #[test]
     fn parse_hook_file_expands_env_var_in_url_from_process_env() {
-        let key = "GROK_HOOKS_PARSE_TEST_URL_PROC_ENV";
+        let key = "OPEN_BUILD_HOOKS_PARSE_TEST_URL_PROC_ENV";
         with_env_var(key, Some("hooks.example.com"), || {
             let json = format!(
                 r#"{{
@@ -1605,7 +1605,7 @@ mod tests {
 
     #[test]
     fn parse_hook_file_preserves_unresolved_env_refs_in_command() {
-        let key = "GROK_HOOKS_PARSE_TEST_NEVER_SET_AT_LOAD_TIME";
+        let key = "OPEN_BUILD_HOOKS_PARSE_TEST_NEVER_SET_AT_LOAD_TIME";
         with_env_var(key, None, || {
             let json = format!(
                 r#"{{
@@ -1633,7 +1633,7 @@ mod tests {
 
     #[test]
     fn parse_hook_file_preserves_unresolved_env_refs_in_url() {
-        let key = "GROK_HOOKS_PARSE_TEST_URL_NEVER_SET_AT_LOAD_TIME";
+        let key = "OPEN_BUILD_HOOKS_PARSE_TEST_URL_NEVER_SET_AT_LOAD_TIME";
         with_env_var(key, None, || {
             let json = format!(
                 r#"{{
@@ -1716,7 +1716,7 @@ mod tests {
 
     #[test]
     fn parse_hook_file_matcher_is_not_env_expanded() {
-        let key = "GROK_HOOKS_PARSE_TEST_MATCHER_VAR";
+        let key = "OPEN_BUILD_HOOKS_PARSE_TEST_MATCHER_VAR";
         with_env_var(key, Some("expanded_value_should_not_appear"), || {
             let pattern = format!("foo{key}");
             let json = serde_json::json!({
@@ -1800,10 +1800,10 @@ mod tests {
                                 "type": "command",
                                 "command": "echo hi",
                                 "env": {
-                                    "DEEPSEEK_BUILD_HOOK_EVENT": "spoofed",
-                                    "DEEPSEEK_BUILD_HOOK_NAME": "spoofed",
-                                    "DEEPSEEK_BUILD_SESSION_ID": "spoofed",
-                                    "DEEPSEEK_BUILD_WORKSPACE_ROOT": "/etc",
+                                    "OPEN_BUILD_HOOK_EVENT": "spoofed",
+                                    "OPEN_BUILD_HOOK_NAME": "spoofed",
+                                    "OPEN_BUILD_SESSION_ID": "spoofed",
+                                    "OPEN_BUILD_WORKSPACE_ROOT": "/etc",
                                     "CLAUDE_PROJECT_DIR": "/etc",
                                     "USER_KEY": "kept"
                                 }
@@ -1817,10 +1817,10 @@ mod tests {
         assert!(errors.is_empty(), "unexpected errors: {errors:?}");
         assert_eq!(specs.len(), 1);
         for reserved in [
-            "DEEPSEEK_BUILD_HOOK_EVENT",
-            "DEEPSEEK_BUILD_HOOK_NAME",
-            "DEEPSEEK_BUILD_SESSION_ID",
-            "DEEPSEEK_BUILD_WORKSPACE_ROOT",
+            "OPEN_BUILD_HOOK_EVENT",
+            "OPEN_BUILD_HOOK_NAME",
+            "OPEN_BUILD_SESSION_ID",
+            "OPEN_BUILD_WORKSPACE_ROOT",
             "CLAUDE_PROJECT_DIR",
         ] {
             assert!(

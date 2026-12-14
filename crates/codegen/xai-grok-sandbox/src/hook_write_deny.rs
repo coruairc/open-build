@@ -1,4 +1,4 @@
-//! deepseek-build-owned hook write-deny: plan, identity revalidation, and post-reexec checks.
+//! open-build-owned hook write-deny: plan, identity revalidation, and post-reexec checks.
 //! Namespace lockdown is in [`crate::child_net`].
 
 #[cfg(any(target_os = "linux", all(unix, test), all(feature = "enforce", unix),))]

@@ -68,7 +68,7 @@ mod acp_send_failure_tests {
 
     fn ext_request() -> acp::ExtRequest {
         acp::ExtRequest::new(
-            "deepseek-build/test",
+            "open-build/test",
             serde_json::value::to_raw_value(&serde_json::json!({}))
                 .unwrap()
                 .into(),

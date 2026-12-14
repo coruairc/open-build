@@ -54,7 +54,7 @@ impl GrokAuthCredentials {
     /// Error hint for 401 responses.
     pub fn auth_error_hint(&self) -> &'static str {
         if self.deployment_key.is_some() {
-            "Your DEEPSEEK_BUILD_DEPLOYMENT_KEY is invalid or expired. Please contact a team admin."
+            "Your OPEN_BUILD_DEPLOYMENT_KEY is invalid or expired. Please contact a team admin."
         } else if self.user_token.is_some() {
             "Your auth token is invalid or expired. Set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY)."
         } else {

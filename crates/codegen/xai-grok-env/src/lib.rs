@@ -113,7 +113,7 @@ impl GrokBuildEnvironment {
         self.resolve("_WS_URL", self.endpoints().relay_ws_url)
     }
     /// The gateway WebSocket URL for `/cloud new` sandboxes. The shell's
-    /// `DEEPSEEK_BUILD_GATEWAY_URL` opt-in takes precedence.
+    /// `OPEN_BUILD_GATEWAY_URL` opt-in takes precedence.
     pub fn gateway_ws_url(&self) -> String {
         self.resolve("_GATEWAY_WS_URL", self.endpoints().gateway_ws_url)
     }
@@ -221,7 +221,7 @@ mod tests {
     }
     #[test]
     fn env_var_guard_set_value_updates_then_restores_on_drop() {
-        const KEY: &str = "XAI_GROK_ENV_VAR_GUARD_SET_VALUE_PROBE";
+        const KEY: &str = "XAI_OPEN_BUILD_ENV_VAR_GUARD_SET_VALUE_PROBE";
         let before = std::env::var(KEY).ok();
         {
             let guard = EnvVarGuard::set(KEY, "initial");
@@ -241,8 +241,8 @@ mod tests {
     }
     #[test]
     fn env_var_guard_chains_keys_under_one_lock_and_restores_all() {
-        const A: &str = "XAI_GROK_ENV_VAR_GUARD_CHAIN_A_PROBE";
-        const B: &str = "XAI_GROK_ENV_VAR_GUARD_CHAIN_B_PROBE";
+        const A: &str = "XAI_OPEN_BUILD_ENV_VAR_GUARD_CHAIN_A_PROBE";
+        const B: &str = "XAI_OPEN_BUILD_ENV_VAR_GUARD_CHAIN_B_PROBE";
         {
             let _guard = EnvVarGuard::set(A, "first")
                 .and_set(B, "b")
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "this thread already holds a live guard")]
     fn env_var_guard_rejects_a_second_guard_on_the_same_thread() {
-        const KEY: &str = "XAI_GROK_ENV_VAR_GUARD_REENTRANCY_PROBE";
+        const KEY: &str = "XAI_OPEN_BUILD_ENV_VAR_GUARD_REENTRANCY_PROBE";
         let _first = EnvVarGuard::set(KEY, "first");
         let _second = EnvVarGuard::set(KEY, "second");
     }

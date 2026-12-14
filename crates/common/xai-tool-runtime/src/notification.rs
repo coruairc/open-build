@@ -266,7 +266,7 @@ pub struct MonitorEvent {
     pub raw_text: String,
 }
 
-/// Snapshot of a background task's state. Identical shape to the deepseek-build
+/// Snapshot of a background task's state. Identical shape to the open-build
 /// Build `TaskSnapshot` so subscribers can decode without per-source
 /// adapters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

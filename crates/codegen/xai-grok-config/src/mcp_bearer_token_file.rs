@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use agent_client_protocol as acp;
 
-const META_KEY: &str = "deepseek-build/mcp/bearerTokenFile";
+const META_KEY: &str = "open-build/mcp/bearerTokenFile";
 
 pub(crate) fn bearer_token_file_meta(configured: &str) -> acp::Meta {
     acp::Meta::from_iter([(

@@ -133,7 +133,7 @@ impl EmbeddingProvider for ApiEmbeddingProvider {
                     // DeepSeek-only fork: no client-identifying headers, just a plain product User-Agent.
                     .header(
                         reqwest::header::USER_AGENT,
-                        format!("deepseek-build/{}", xai_grok_version::VERSION),
+                        format!("open-build/{}", xai_grok_version::VERSION),
                     );
 
                 let req = match request.build() {

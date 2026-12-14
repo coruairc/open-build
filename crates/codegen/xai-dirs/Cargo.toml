@@ -3,7 +3,7 @@ license = "Apache-2.0"
 edition.workspace = true
 name = "xai-dirs"
 version = "0.1.0"
-description = "Home-directory resolution generally: USERPROFILE-first home_dir, plus grok-home ($DEEPSEEK_BUILD_HOME or <home>/.deepseek-build)"
+description = "Home-directory resolution generally: USERPROFILE-first home_dir, plus grok-home ($OPEN_BUILD_HOME or <home>/.open-build)"
 
 [dependencies]
 dunce = { workspace = true }

@@ -5,14 +5,14 @@
 
 pub use xai_grok_sampler::OriginClientInfo;
 
-/// Construct an [`OriginClientInfo`] from the `DEEPSEEK_BUILD_CLIENT_NAME` / `GROK_CLIENT_VERSION` env vars.
-/// Returns `None` when `DEEPSEEK_BUILD_CLIENT_NAME` is unset.
+/// Construct an [`OriginClientInfo`] from the `OPEN_BUILD_CLIENT_NAME` / `OPEN_BUILD_CLIENT_VERSION` env vars.
+/// Returns `None` when `OPEN_BUILD_CLIENT_NAME` is unset.
 /// This is a free function rather than an inherent method because the type lives in another crate.
 pub fn origin_client_info_from_env() -> Option<OriginClientInfo> {
-    std::env::var("DEEPSEEK_BUILD_CLIENT_NAME")
+    std::env::var("OPEN_BUILD_CLIENT_NAME")
         .ok()
         .map(|product| OriginClientInfo {
             product,
-            version: std::env::var("GROK_CLIENT_VERSION").ok(),
+            version: std::env::var("OPEN_BUILD_CLIENT_VERSION").ok(),
         })
 }

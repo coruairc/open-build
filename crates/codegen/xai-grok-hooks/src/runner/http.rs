@@ -161,15 +161,12 @@ pub async fn run_http_hook(
     let mut url_env = spec.extra_env.clone();
     for (k, v) in [
         (
-            "DEEPSEEK_BUILD_HOOK_EVENT",
+            "OPEN_BUILD_HOOK_EVENT",
             envelope.hook_event_name.to_string(),
         ),
-        ("DEEPSEEK_BUILD_HOOK_NAME", spec.name.clone()),
-        ("DEEPSEEK_BUILD_SESSION_ID", ctx.session_id.to_string()),
-        (
-            "DEEPSEEK_BUILD_WORKSPACE_ROOT",
-            ctx.workspace_root.to_string(),
-        ),
+        ("OPEN_BUILD_HOOK_NAME", spec.name.clone()),
+        ("OPEN_BUILD_SESSION_ID", ctx.session_id.to_string()),
+        ("OPEN_BUILD_WORKSPACE_ROOT", ctx.workspace_root.to_string()),
         ("CLAUDE_PROJECT_DIR", ctx.workspace_root.to_string()),
     ] {
         url_env.insert(k.to_string(), v);
@@ -1166,7 +1163,7 @@ mod tests {
 
     #[tokio::test]
     async fn url_unresolved_var_fails_validation() {
-        let key = "GROK_HOOKS_HTTP_TEST_UNRESOLVED";
+        let key = "OPEN_BUILD_HOOKS_HTTP_TEST_UNRESOLVED";
         let expanded = with_env_var(key, None, || {
             let extra = std::collections::HashMap::new();
             crate::env_expand::expand_env_vars_with_extra(

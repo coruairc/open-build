@@ -26,7 +26,7 @@ ratatui = { workspace = true, features = ["crossterm", "unstable-widget-ref"] }
 crossterm = { workspace = true, features = ["event-stream", "bracketed-paste"] }
 # Product name for transcript temp-file names.
 xai-grok-brand = { workspace = true }
-# Transcript temp-file names (`deepseek-build-transcript-<uuid>.ansi`).
+# Transcript temp-file names (`open-build-transcript-<uuid>.ansi`).
 uuid = { workspace = true, features = ["v4"] }
 tracing = { workspace = true }
 

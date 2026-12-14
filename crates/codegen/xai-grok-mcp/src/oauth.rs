@@ -10,10 +10,10 @@ use crate::rmcp::transport::auth::{
     OAuthClientConfig,
 };
 
-const MCP_OAUTH_CLIENT_NAME: &str = "deepseek-build";
+const MCP_OAUTH_CLIENT_NAME: &str = "open-build";
 
 #[cfg(debug_assertions)]
-const CONSENT_URL_FILE_ENV: &str = "GROK_TEST_MCP_CONSENT_URL_FILE";
+const CONSENT_URL_FILE_ENV: &str = "OPEN_BUILD_TEST_MCP_CONSENT_URL_FILE";
 
 const CREDENTIAL_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
 

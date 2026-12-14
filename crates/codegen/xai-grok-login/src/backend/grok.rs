@@ -1,4 +1,4 @@
-//! The deepseek-build backend: xAI OAuth2, enterprise OIDC, the operator's auth binary, or a devbox.
+//! The open-build backend: xAI OAuth2, enterprise OIDC, the operator's auth binary, or a devbox.
 
 use std::sync::Arc;
 

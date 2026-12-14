@@ -101,7 +101,7 @@ pub fn env_telemetry_mode(name: &str) -> Option<TelemetryMode> {
     TelemetryMode::parse(&value)
 }
 /// `[telemetry]` section. All external sinks (Mixpanel, OTLP) and their
-/// `GROK_TELEMETRY_*` env overrides were deleted; unknown legacy keys in a
+/// `OPEN_BUILD_TELEMETRY_*` env overrides were deleted; unknown legacy keys in a
 /// user's config are ignored.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]

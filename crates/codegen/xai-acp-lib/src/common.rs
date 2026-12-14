@@ -14,7 +14,7 @@ pub type AcpClientTx = mpsc::UnboundedSender<AcpClientMessage>;
 pub type AcpAgentRx = mpsc::UnboundedReceiver<AcpAgentMessage>;
 pub type AcpAgentTx = mpsc::UnboundedSender<AcpAgentMessage>;
 
-/// `InitializeResponse._meta` key marking this agent as the deepseek-build
+/// `InitializeResponse._meta` key marking this agent as the open-build
 /// agent; the pager reads it to pick the matching client behavior. The key is
 /// the centralized product name, so a rename is a one-line brand change.
 pub const SHELL_META_KEY: &str = xai_grok_brand::NAME;

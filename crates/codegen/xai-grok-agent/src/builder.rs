@@ -173,7 +173,7 @@ fn task_lifecycle_satisfier(
         || has(ToolNamespace::GrokBuildConcise, "run_terminal_cmd", true)
         || has(ToolNamespace::OpenCode, "bash", false)
 }
-/// `Cursor:Shell` can background, but it does not satisfy deepseek-build output tools.
+/// `Cursor:Shell` can background, but it does not satisfy open-build output tools.
 fn cursor_shell_can_background(
     tool_config: &xai_grok_tools::registry::types::ToolServerConfig,
 ) -> bool {
@@ -517,7 +517,7 @@ impl AgentBuilder {
         self.backend_search = enabled;
         self
     }
-    /// `Disabled` (default) does not register the tool; flagged via remote `web_fetch_enabled` and the `DEEPSEEK_BUILD_WEB_FETCH` env.
+    /// `Disabled` (default) does not register the tool; flagged via remote `web_fetch_enabled` and the `OPEN_BUILD_WEB_FETCH` env.
     pub fn with_web_fetch_config(
         mut self,
         config: xai_grok_tools::implementations::grok_build::web_fetch::WebFetchConfig,
@@ -620,7 +620,7 @@ impl AgentBuilder {
         self.paths_config = config;
         self
     }
-    /// Without this, only auto-discovered skill dirs load and custom paths added via `deepseek-build/skills/add` would be ignored.
+    /// Without this, only auto-discovered skill dirs load and custom paths added via `open-build/skills/add` would be ignored.
     pub fn with_skills_config(mut self, config: crate::prompt::skills::SkillsConfig) -> Self {
         self.skills_config = config;
         self

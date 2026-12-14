@@ -4,7 +4,7 @@
 //!
 //! Harness wiring (turn selection from the conversation store, raw-request
 //! user-query extraction, summary-message assembly, persistence) stays
-//! per-harness; the deepseek-build chat host wraps this pipeline.
+//! per-harness; the open-build chat host wraps this pipeline.
 
 pub mod compact;
 pub mod config;

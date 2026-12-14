@@ -758,7 +758,7 @@ pub enum DiscardScope {
     Both,
 }
 
-/// Structured repo info returned by `deepseek-build/git/info`.
+/// Structured repo info returned by `open-build/git/info`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitInfoData {
@@ -776,7 +776,7 @@ pub struct GitInfoData {
     pub vcs_kind: Option<VcsKind>,
 }
 
-/// Single branch entry returned by `deepseek-build/git/branches`.
+/// Single branch entry returned by `open-build/git/branches`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitBranchEntry {
@@ -785,7 +785,7 @@ pub struct GitBranchEntry {
     pub remote: bool,
 }
 
-/// Structured result of `deepseek-build/git/branches`.
+/// Structured result of `open-build/git/branches`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitBranchListData {

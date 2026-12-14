@@ -80,7 +80,7 @@ pub enum PluginOrigin {
     ProjectGrok,
     /// Project `.claude/plugins/`.
     ProjectClaude,
-    /// `$DEEPSEEK_BUILD_HOME/plugins/`.
+    /// `$OPEN_BUILD_HOME/plugins/`.
     UserGrok,
     /// `~/.claude/plugins/`.
     UserClaude,
@@ -94,7 +94,7 @@ pub enum PluginOrigin {
         /// Marketplace name from the `name@marketplace` JSON key, when present.
         marketplace: Option<String>,
     },
-    /// deepseek-build's install registry (`~/.grok/installed-plugins`).
+    /// open-build's install registry (`~/.grok/installed-plugins`).
     MarketplaceInstall {
         /// Marketplace source display name (None for direct git/local installs).
         source_name: Option<String>,
@@ -206,7 +206,7 @@ impl DiscoveryConfig {
 
 // ── Discovery entry point ─────────────────────────────────────────────
 
-/// User plugin directories in priority order: `$DEEPSEEK_BUILD_HOME/plugins` then `~/.claude/plugins`.
+/// User plugin directories in priority order: `$OPEN_BUILD_HOME/plugins` then `~/.claude/plugins`.
 /// Plugins are intentionally not discovered from legacy `~/.grok/plugins`.
 /// Trust, persisted data, and install paths all resolve under `grok_home()`, so a legacy scan would be half-initialized.
 fn user_plugin_dirs(home: Option<&Path>, grok: Option<&Path>) -> Vec<(PathBuf, PluginOrigin)> {
@@ -220,7 +220,7 @@ fn user_plugin_dirs(home: Option<&Path>, grok: Option<&Path>) -> Vec<(PathBuf, P
     dirs
 }
 
-/// Origin for a project plugins parent dir: `.claude/plugins` vs `.deepseek/plugins` / `.grok/plugins`.
+/// Origin for a project plugins parent dir: `.claude/plugins` vs `.ob/plugins` / `.grok/plugins`.
 fn project_plugins_dir_origin(plugins_dir: &Path) -> PluginOrigin {
     let is_claude = plugins_dir
         .parent()
@@ -244,7 +244,7 @@ pub fn project_plugin_dirs(cwd: Option<&Path>) -> (Vec<PathBuf>, Option<PathBuf>
     (project_plugin_dirs_in(&chain.dirs), chain.git_root)
 }
 
-/// Existing project plugin parent dirs (`.deepseek/plugins`, `.grok/plugins`, `.claude/plugins`) under each dir of a precomputed [`crate::repo::RepoDirChain`].
+/// Existing project plugin parent dirs (`.ob/plugins`, `.grok/plugins`, `.claude/plugins`) under each dir of a precomputed [`crate::repo::RepoDirChain`].
 /// The folder-trust gate reuses its one shared chain here so detection and discovery can never drift.
 pub fn project_plugin_dirs_in(chain_dirs: &[PathBuf]) -> Vec<PathBuf> {
     let subdirs: Vec<String> = xai_grok_brand::project_dir_names()
@@ -323,7 +323,7 @@ pub fn discover_plugins(
         }
     }
 
-    // 4-5. User plugins: $DEEPSEEK_BUILD_HOME/plugins, legacy ~/.grok/plugins, ~/.claude/plugins.
+    // 4-5. User plugins: $OPEN_BUILD_HOME/plugins, legacy ~/.grok/plugins, ~/.claude/plugins.
     // Gate the grok plugins dir on user_grok_home() so a project's .grok/plugins is never scanned as user-global when no home resolves
     let grok = xai_grok_config::user_grok_home();
     let plugin_dirs = user_plugin_dirs(xai_dirs::home_dir().as_deref(), grok.as_deref());
@@ -965,7 +965,7 @@ mod tests {
     fn project_plugin_dirs_prefer_deepseek_then_legacy_grok_then_claude() {
         let tmp = tempfile::tempdir().unwrap();
         let cwd = tmp.path().to_path_buf();
-        for name in [".deepseek", ".grok", ".claude"] {
+        for name in [".ob", ".grok", ".claude"] {
             std::fs::create_dir_all(cwd.join(name).join("plugins")).unwrap();
         }
 
@@ -973,7 +973,7 @@ mod tests {
         assert_eq!(
             dirs,
             vec![
-                cwd.join(".deepseek/plugins"),
+                cwd.join(".ob/plugins"),
                 cwd.join(".grok/plugins"),
                 cwd.join(".claude/plugins"),
             ]

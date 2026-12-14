@@ -327,7 +327,7 @@ fn classify_grok_hook_source(path: PathBuf) -> HookSourceConfig {
 #[derive(Debug, Clone, Copy)]
 pub struct DiscoveryOptions<'a> {
     pub git_root: Option<&'a Path>,
-    /// The deepseek-build home, which holds the user's hooks and `hooks-paths`.
+    /// The open-build home, which holds the user's hooks and `hooks-paths`.
     pub grok_home: Option<&'a Path>,
     /// The home directory, which holds the user's vendor hook settings.
     pub home: Option<&'a Path>,
@@ -351,7 +351,7 @@ pub fn discover_hook_source_paths(options: DiscoveryOptions<'_>) -> HookSourcePa
             if let Some(e) = &resolved.configured_error {
                 tracing::warn!(
                     error = %e,
-                    "hooks-paths unreadable; retaining fixed deepseek-build hook discovery sources only"
+                    "hooks-paths unreadable; retaining fixed open-build hook discovery sources only"
                 );
             }
             resolved
@@ -362,7 +362,7 @@ pub fn discover_hook_source_paths(options: DiscoveryOptions<'_>) -> HookSourcePa
         Err(e) => {
             tracing::warn!(
                 error = %e,
-                "global hook source resolve hard-failed; omitting deepseek-build global sources"
+                "global hook source resolve hard-failed; omitting open-build global sources"
             );
             Vec::new()
         }
@@ -575,7 +575,7 @@ mod tests {
     fn project_hook_sources_list_deepseek_before_legacy_grok() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        for name in [".deepseek/hooks", ".grok/hooks"] {
+        for name in [".ob/hooks", ".grok/hooks"] {
             std::fs::create_dir_all(root.join(name)).unwrap();
         }
         let options = DiscoveryOptions {
@@ -589,11 +589,11 @@ mod tests {
                 HookSourceConfig::SettingsFile(path) => path.ends_with(suffix),
             })
         };
-        let deepseek = position(".deepseek/hooks").expect("deepseek project hooks listed");
+        let deepseek = position(".ob/hooks").expect("deepseek project hooks listed");
         let grok = position(".grok/hooks").expect("legacy grok project hooks listed");
         assert!(
             deepseek < grok,
-            "`.deepseek/hooks` must come before `.grok/hooks`: {:?}",
+            "`.ob/hooks` must come before `.grok/hooks`: {:?}",
             paths.project
         );
     }
@@ -995,7 +995,7 @@ mod tests {
             HookProvenance::Requirements
         );
 
-        // Managed-vs-managed pair: `$DEEPSEEK_BUILD_HOME/requirements.toml` arrives before `/etc/grok`, but the root-owned tier outranks it
+        // Managed-vs-managed pair: `$OPEN_BUILD_HOME/requirements.toml` arrives before `/etc/grok`, but the root-owned tier outranks it
         // The no-disable rule and pinned fields must not resolve under the user-writable copy
         let registry = registry_from_specs_deduped(vec![
             spec(
@@ -1028,7 +1028,7 @@ mod tests {
                 .is_managed_policy()
         );
 
-        // The signed cloud cache outranks the user-writable `$DEEPSEEK_BUILD_HOME` tiers it shares a directory with, and yields to root-owned policy
+        // The signed cloud cache outranks the user-writable `$OPEN_BUILD_HOME` tiers it shares a directory with, and yields to root-owned policy
         let registry = registry_from_specs_deduped(vec![
             spec("managed:pre[0]", HookProvenance::Managed, 1),
             spec(

@@ -3,7 +3,7 @@
 //!
 //! Everything here is generic over [`CompactionItem`](crate::CompactionItem)
 //! / [`CompactionItemBuilder`](crate::CompactionItemBuilder) or pure
-//! string/text manipulation. Harness-bound extraction (deepseek-build chat's
+//! string/text manipulation. Harness-bound extraction (open-build chat's
 //! `GrokConversation` traversal, `ChatCompletionRequest` user-message
 //! extraction, `GrokMessage` assembly) stays in the harness crate.
 

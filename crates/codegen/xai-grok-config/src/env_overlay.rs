@@ -10,10 +10,10 @@ use crate::loader::{
 };
 
 /// Inline config overlay: a JSON object.
-pub const GROK_CONFIG_ENV: &str = "OPEN_BUILD_CONFIG";
+pub const OPEN_BUILD_CONFIG_ENV: &str = "OPEN_BUILD_CONFIG";
 
 /// Path to an additional JSON or TOML config-overlay file (read by extension).
-pub const GROK_CONFIG_PATH_ENV: &str = "OPEN_BUILD_CONFIG_PATH";
+pub const OPEN_BUILD_CONFIG_PATH_ENV: &str = "OPEN_BUILD_CONFIG_PATH";
 
 /// Hard cap on an `OPEN_BUILD_CONFIG_PATH` overlay read.
 /// A huge file, or a special node like `/dev/zero`, must never stall or OOM the agent, so the read is bounded.
@@ -68,10 +68,10 @@ fn warn_non_utf8_overlay_env(name: &str) {
 fn env_overlay_inputs() -> (Option<String>, Option<PathBuf>) {
     // `env_string` trims, treats blank as unset, and reads the legacy branded
     // name only when the canonical one is absent (warning once, never the value).
-    warn_non_utf8_overlay_env(GROK_CONFIG_ENV);
-    warn_non_utf8_overlay_env(GROK_CONFIG_PATH_ENV);
-    let inline = xai_grok_env::env_string(GROK_CONFIG_ENV);
-    let path = xai_grok_env::env_string(GROK_CONFIG_PATH_ENV).map(PathBuf::from);
+    warn_non_utf8_overlay_env(OPEN_BUILD_CONFIG_ENV);
+    warn_non_utf8_overlay_env(OPEN_BUILD_CONFIG_PATH_ENV);
+    let inline = xai_grok_env::env_string(OPEN_BUILD_CONFIG_ENV);
+    let path = xai_grok_env::env_string(OPEN_BUILD_CONFIG_PATH_ENV).map(PathBuf::from);
     (inline, path)
 }
 
@@ -79,8 +79,8 @@ pub(crate) fn load_env_overlay() -> Option<toml::Value> {
     let (inline, path) = env_overlay_inputs();
     let (overlay, source, sections) = resolve_overlay_detailed(inline.as_deref(), path.as_deref())?;
     let source_label = match source {
-        OverlaySource::Inline => GROK_CONFIG_ENV,
-        OverlaySource::Path(_) => GROK_CONFIG_PATH_ENV,
+        OverlaySource::Inline => OPEN_BUILD_CONFIG_ENV,
+        OverlaySource::Path(_) => OPEN_BUILD_CONFIG_PATH_ENV,
     };
     tracing::trace!(
         source = source_label,
@@ -129,8 +129,8 @@ fn resolve_inline_overlay(inline: &str) -> Option<(toml::Value, OverlaySource, V
     if trimmed.is_empty() {
         return None;
     }
-    let overlay = parse_overlay(trimmed, OverlayFormat::Json, GROK_CONFIG_ENV)?;
-    finalize_overlay(overlay, GROK_CONFIG_ENV, OverlaySource::Inline)
+    let overlay = parse_overlay(trimmed, OverlayFormat::Json, OPEN_BUILD_CONFIG_ENV)?;
+    finalize_overlay(overlay, OPEN_BUILD_CONFIG_ENV, OverlaySource::Inline)
 }
 
 /// Read, parse, and run the full pipeline for the `OPEN_BUILD_CONFIG_PATH` candidate.
@@ -140,10 +140,10 @@ fn resolve_path_overlay(path: &Path) -> Option<(toml::Value, OverlaySource, Vec<
         Some(ext) if ext.eq_ignore_ascii_case("json") => OverlayFormat::Json,
         _ => OverlayFormat::Toml,
     };
-    let overlay = parse_overlay(&raw, format, GROK_CONFIG_PATH_ENV)?;
+    let overlay = parse_overlay(&raw, format, OPEN_BUILD_CONFIG_PATH_ENV)?;
     finalize_overlay(
         overlay,
-        GROK_CONFIG_PATH_ENV,
+        OPEN_BUILD_CONFIG_PATH_ENV,
         OverlaySource::Path(path.to_path_buf()),
     )
 }

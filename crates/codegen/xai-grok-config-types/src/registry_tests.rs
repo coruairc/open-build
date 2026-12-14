@@ -45,51 +45,45 @@ fn registered_settings() {
     assert_eq!(
         rows,
         BTreeMap::from([
-            ("session_search", ("DEEPSEEK_BUILD_SESSION_SEARCH", true)),
-            ("lsp_tools", ("DEEPSEEK_BUILD_LSP_TOOLS", false)),
-            ("web_fetch", ("DEEPSEEK_BUILD_WEB_FETCH", false)),
-            ("session_recap", ("DEEPSEEK_BUILD_SESSION_RECAP", true)),
-            (
-                "ask_user_question",
-                ("DEEPSEEK_BUILD_ASK_USER_QUESTION", true)
-            ),
-            ("voice_mode", ("DEEPSEEK_BUILD_VOICE_MODE", true)),
-            ("write_file", ("DEEPSEEK_BUILD_WRITE_FILE", true)),
-            ("feedback", ("DEEPSEEK_BUILD_FEEDBACK_ENABLED", true)),
+            ("session_search", ("OPEN_BUILD_SESSION_SEARCH", true)),
+            ("lsp_tools", ("OPEN_BUILD_LSP_TOOLS", false)),
+            ("web_fetch", ("OPEN_BUILD_WEB_FETCH", false)),
+            ("session_recap", ("OPEN_BUILD_SESSION_RECAP", true)),
+            ("ask_user_question", ("OPEN_BUILD_ASK_USER_QUESTION", true)),
+            ("voice_mode", ("OPEN_BUILD_VOICE_MODE", true)),
+            ("write_file", ("OPEN_BUILD_WRITE_FILE", true)),
+            ("feedback", ("OPEN_BUILD_FEEDBACK_ENABLED", true)),
             (
                 "feedback_trace_card",
-                ("DEEPSEEK_BUILD_FEEDBACK_TRACE_CARD", false)
+                ("OPEN_BUILD_FEEDBACK_TRACE_CARD", false)
             ),
-            ("turn_summary", ("DEEPSEEK_BUILD_TURN_SUMMARY", true)),
-            ("cancel_rewind", ("DEEPSEEK_BUILD_CANCEL_REWIND", true)),
+            ("turn_summary", ("OPEN_BUILD_TURN_SUMMARY", true)),
+            ("cancel_rewind", ("OPEN_BUILD_CANCEL_REWIND", true)),
             (
                 "compaction_verbatim_input",
-                ("DEEPSEEK_BUILD_COMPACTION_VERBATIM_INPUT", true),
+                ("OPEN_BUILD_COMPACTION_VERBATIM_INPUT", true),
             ),
             (
                 "two_pass_compaction",
-                ("DEEPSEEK_BUILD_TWO_PASS_COMPACTION", true)
+                ("OPEN_BUILD_TWO_PASS_COMPACTION", true)
             ),
-            ("backend_tools", ("DEEPSEEK_BUILD_BACKEND_SEARCH", true)),
-            ("auto_wake", ("DEEPSEEK_BUILD_AUTO_WAKE", true)),
+            ("backend_tools", ("OPEN_BUILD_BACKEND_SEARCH", true)),
+            ("auto_wake", ("OPEN_BUILD_AUTO_WAKE", true)),
             (
                 "subagent_worktree_snapshot",
-                ("DEEPSEEK_BUILD_SUBAGENT_WORKTREE_SNAPSHOT", false),
+                ("OPEN_BUILD_SUBAGENT_WORKTREE_SNAPSHOT", false),
             ),
             (
                 "subagent_model_inheritance",
-                ("DEEPSEEK_BUILD_SUBAGENT_MODEL_INHERITANCE", false),
+                ("OPEN_BUILD_SUBAGENT_MODEL_INHERITANCE", false),
             ),
             (
                 "active_agent_messages",
-                ("DEEPSEEK_BUILD_ACTIVE_AGENT_MESSAGES", false),
+                ("OPEN_BUILD_ACTIVE_AGENT_MESSAGES", false),
             ),
-            ("dock", ("DEEPSEEK_BUILD_DOCK", false)),
-            ("terminal_theme", ("DEEPSEEK_BUILD_TERMINAL_THEME", false)),
-            (
-                "file_acceleration",
-                ("DEEPSEEK_BUILD_FILE_ACCELERATION", false)
-            ),
+            ("dock", ("OPEN_BUILD_DOCK", false)),
+            ("terminal_theme", ("OPEN_BUILD_TERMINAL_THEME", false)),
+            ("file_acceleration", ("OPEN_BUILD_FILE_ACCELERATION", false)),
         ]),
     );
 }
@@ -211,7 +205,7 @@ fn off_reason_names_the_setting_that_turned_it_off() {
                 env: Some(false),
                 ..Default::default()
             },
-            "the DEEPSEEK_BUILD_SESSION_SEARCH environment variable",
+            "the OPEN_BUILD_SESSION_SEARCH environment variable",
         ),
         (
             FeatureSources {

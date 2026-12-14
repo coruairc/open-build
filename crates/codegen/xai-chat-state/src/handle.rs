@@ -284,7 +284,7 @@ impl ChatStateHandle {
         .unwrap_or(crate::StripOutcome::ActorUnavailable)
     }
 
-    /// Out-of-band history repair (`deepseek-build/session/repair`); see
+    /// Out-of-band history repair (`open-build/session/repair`); see
     /// [`ChatStateCommand::RepairHistory`]. Returns `None` if the actor is
     /// dead, `Some(Err(_))` if a turn was in flight at processing time.
     pub async fn repair_history(

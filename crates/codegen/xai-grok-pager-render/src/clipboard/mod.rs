@@ -18,7 +18,7 @@ use crate::terminal::{MultiplexerKind, TerminalContext};
 
 /// Env var overriding where the copy backup file is written (supports `~`).
 /// Documented in `xai-grok-pager/docs/internal/22-environment-variables.md`.
-pub const GROK_COPY_FILE_ENV: &str = "DEEPSEEK_BUILD_COPY_FILE";
+pub const OPEN_BUILD_COPY_FILE_ENV: &str = "OPEN_BUILD_COPY_FILE";
 
 /// Cached result of the remote-session check (env vars don't change at runtime).
 fn is_remote() -> bool {
@@ -33,19 +33,19 @@ fn is_container_no_display() -> bool {
 }
 
 /// `grok wrap` intercepts OSC 52 onto the local clipboard and advertises it. Over SSH only `TERM` propagates, so brands look incapable.
-/// `LC_GROK_OSC52_SINK` survives default OpenSSH `SendEnv`/`AcceptEnv` of `LC_*`.
+/// `LC_OPEN_BUILD_OSC52_SINK` survives default OpenSSH `SendEnv`/`AcceptEnv` of `LC_*`.
 pub fn osc52_sink_active() -> bool {
     static SINK: OnceLock<bool> = OnceLock::new();
     *SINK.get_or_init(|| {
-        std::env::var_os("GROK_OSC52_SINK").is_some()
-            || std::env::var_os("LC_GROK_OSC52_SINK").is_some()
+        std::env::var_os("OPEN_BUILD_OSC52_SINK").is_some()
+            || std::env::var_os("LC_OPEN_BUILD_OSC52_SINK").is_some()
     })
 }
 
-/// `DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52` forces OSC 52 off everywhere, including Linux always-emit and the wrap sink. For hosts that paint OSC 52 as garbage.
+/// `OPEN_BUILD_CLIPBOARD_NO_OSC52` forces OSC 52 off everywhere, including Linux always-emit and the wrap sink. For hosts that paint OSC 52 as garbage.
 pub fn osc52_disabled() -> bool {
     static DISABLED: OnceLock<bool> = OnceLock::new();
-    *DISABLED.get_or_init(|| std::env::var_os("DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52").is_some())
+    *DISABLED.get_or_init(|| std::env::var_os("OPEN_BUILD_CLIPBOARD_NO_OSC52").is_some())
 }
 
 /// Cached clipboard route resolved at first use from the terminal context.
@@ -108,7 +108,7 @@ impl std::fmt::Display for ClipboardRoute {
     }
 }
 
-/// `osc52` reads cached ambient markers. Tmux is normally true regardless of SSH; `DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52` forces it off everywhere.
+/// `osc52` reads cached ambient markers. Tmux is normally true regardless of SSH; `OPEN_BUILD_CLIPBOARD_NO_OSC52` forces it off everywhere.
 pub fn resolve_clipboard_route(ctx: &TerminalContext) -> ClipboardRoute {
     resolve_clipboard_route_with(
         ctx,
@@ -130,7 +130,7 @@ struct ClipboardRouteOpts {
 fn resolve_clipboard_route_with(ctx: &TerminalContext, opts: ClipboardRouteOpts) -> ClipboardRoute {
     let is_tmux = ctx.multiplexer == MultiplexerKind::Tmux;
     // Linux always emits OSC 52. macOS/Windows only in tmux/SSH/container or when a wrap sink captures it.
-    // `DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52` wins over every automatic path.
+    // `OPEN_BUILD_CLIPBOARD_NO_OSC52` wins over every automatic path.
     let osc52 = !opts.no_osc52
         && (cfg!(target_os = "linux")
             || is_tmux
@@ -394,7 +394,7 @@ fn decision_for_legs(legs: &ClipboardWriteLegs, text: &str) -> ClipboardFeedback
     trust::resolve_copy_decision(legs, text, clipboard_environment(legs))
 }
 
-/// Write text and return a toast; emits `deepseek-build-clipboard_copy` when enabled.
+/// Write text and return a toast; emits `open-build-clipboard_copy` when enabled.
 pub fn copy_text(text: &str) -> CopyResult {
     let started = std::time::Instant::now();
     let route = clipboard_route();
@@ -467,9 +467,9 @@ impl CopyDelivery {
     }
 }
 
-/// [`GROK_COPY_FILE_ENV`] or `~/.grok/last-copy.txt`. `None` skips the file rather than writing a world-visible temp path.
+/// [`OPEN_BUILD_COPY_FILE_ENV`] or `~/.grok/last-copy.txt`. `None` skips the file rather than writing a world-visible temp path.
 pub fn default_copy_fallback_path() -> Option<std::path::PathBuf> {
-    if let Ok(raw) = std::env::var(GROK_COPY_FILE_ENV) {
+    if let Ok(raw) = std::env::var(OPEN_BUILD_COPY_FILE_ENV) {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {
             return Some(std::path::PathBuf::from(
@@ -524,7 +524,7 @@ pub fn write_copy_fallback(text: &str) -> std::io::Result<std::path::PathBuf> {
     let Some(path) = default_copy_fallback_path() else {
         return Err(std::io::Error::new(
             std::io::ErrorKind::NotFound,
-            "no home directory resolves; set DEEPSEEK_BUILD_COPY_FILE to enable the copy backup file",
+            "no home directory resolves; set OPEN_BUILD_COPY_FILE to enable the copy backup file",
         ));
     };
     #[cfg(unix)]
@@ -1926,7 +1926,7 @@ mod tests {
         ];
 
         for case in cases {
-            // Pure helper with kill switch off so ambient DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52 cannot flake CI (route() itself still reads the real env)
+            // Pure helper with kill switch off so ambient OPEN_BUILD_CLIPBOARD_NO_OSC52 cannot flake CI (route() itself still reads the real env)
             let route = resolve_clipboard_route_with(
                 &case.ctx,
                 ClipboardRouteOpts {
@@ -2028,7 +2028,7 @@ mod tests {
         );
         assert!(
             !killed.osc52,
-            "DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52 still wins over the wrap sink"
+            "OPEN_BUILD_CLIPBOARD_NO_OSC52 still wins over the wrap sink"
         );
     }
 
@@ -2053,7 +2053,7 @@ mod tests {
 
     #[test]
     fn clipboard_route_no_osc52_kill_switch_forces_off() {
-        // DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52 must win over Linux/tmux/SSH automatic emit.
+        // OPEN_BUILD_CLIPBOARD_NO_OSC52 must win over Linux/tmux/SSH automatic emit.
         for ctx in [
             plain_terminal_ctx(),
             plain_tmux_ctx(),
@@ -2368,11 +2368,11 @@ mod tests {
         let custom = dir.path().join("custom-copy.txt");
         // SAFETY: test-only env mutation; serialized on the grok_copy_file key.
         unsafe {
-            std::env::set_var(GROK_COPY_FILE_ENV, &custom);
+            std::env::set_var(OPEN_BUILD_COPY_FILE_ENV, &custom);
         }
         let resolved = default_copy_fallback_path();
         unsafe {
-            std::env::remove_var(GROK_COPY_FILE_ENV);
+            std::env::remove_var(OPEN_BUILD_COPY_FILE_ENV);
         }
         assert_eq!(resolved, Some(custom));
     }
@@ -2383,26 +2383,26 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let custom = dir.path().join("last.txt");
         unsafe {
-            std::env::set_var(GROK_COPY_FILE_ENV, &custom);
+            std::env::set_var(OPEN_BUILD_COPY_FILE_ENV, &custom);
         }
         let written = write_copy_fallback("payload").expect("fallback write");
         unsafe {
-            std::env::remove_var(GROK_COPY_FILE_ENV);
+            std::env::remove_var(OPEN_BUILD_COPY_FILE_ENV);
         }
         assert_eq!(written, custom);
         assert_eq!(std::fs::read_to_string(&custom).expect("read"), "payload");
     }
 
-    /// Without `DEEPSEEK_BUILD_COPY_FILE`, the default is `~/.grok/last-copy.txt`
+    /// Without `OPEN_BUILD_COPY_FILE`, the default is `~/.grok/last-copy.txt`
     /// (grok home) — short and toast-friendly, unlike macOS's temp dir.
     #[test]
     #[serial_test::serial(grok_copy_file)]
     fn default_copy_fallback_path_is_grok_home() {
         unsafe {
-            std::env::remove_var(GROK_COPY_FILE_ENV);
+            std::env::remove_var(OPEN_BUILD_COPY_FILE_ENV);
         }
         let path = default_copy_fallback_path();
-        // Test envs always resolve a home (or set DEEPSEEK_BUILD_HOME).
+        // Test envs always resolve a home (or set OPEN_BUILD_HOME).
         let expected = xai_grok_config::user_grok_home()
             .expect("home resolves in tests")
             .join("last-copy.txt");
@@ -2410,11 +2410,11 @@ mod tests {
     }
 
     /// Toast paths collapse the home prefix to `~`.
-    /// deepseek-build-home paths go through the shared `abbreviate_path` convention.
-    /// The `DEEPSEEK_BUILD_HOME`-override integration test in `xai-grok-pager` covers that further.
+    /// open-build-home paths go through the shared `abbreviate_path` convention.
+    /// The `OPEN_BUILD_HOME`-override integration test in `xai-grok-pager` covers that further.
     #[test]
     fn display_copy_path_abbreviates_home() {
-        if std::env::var_os("DEEPSEEK_BUILD_HOME").is_none() {
+        if std::env::var_os("OPEN_BUILD_HOME").is_none() {
             let home = xai_dirs::home_dir().expect("home resolves in tests");
             assert_eq!(
                 display_copy_path(&home.join(".grok").join("last-copy.txt")),

@@ -2502,7 +2502,7 @@ mod tests {
 
     #[tokio::test]
     async fn legacy_grok_only_project_skill_is_discovered() {
-        // The user's explicit requirement: with nothing under `.deepseek`, a project
+        // The user's explicit requirement: with nothing under `.ob`, a project
         // skill in `.grok/skills` is still discovered.
         let tmp = tempfile::tempdir().unwrap();
         let cwd = tmp.path();
@@ -2529,17 +2529,17 @@ mod tests {
     fn collect_skill_config_dirs_orders_deepseek_before_grok() {
         let tmp = tempfile::tempdir().unwrap();
         let cwd = tmp.path();
-        for name in [".grok", ".deepseek"] {
+        for name in [".grok", ".ob"] {
             fs::create_dir_all(cwd.join(name)).unwrap();
         }
         let dirs =
             collect_skill_config_dirs(Some(cwd), None, tmp.path(), &[], CompatConfig::default());
         let index_of = |suffix: &str| dirs.iter().position(|d| d.ends_with(suffix));
-        let deepseek = index_of(".deepseek").expect("deepseek dir listed");
+        let deepseek = index_of(".ob").expect("deepseek dir listed");
         let grok = index_of(".grok").expect("legacy grok dir listed");
         assert!(
             deepseek < grok,
-            "`.deepseek` must be scanned before `.grok`: {dirs:?}"
+            "`.ob` must be scanned before `.grok`: {dirs:?}"
         );
     }
 

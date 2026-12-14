@@ -29,7 +29,7 @@ use std::collections::HashMap;
 /// Sentinel prefix for the per-call mask sentinel; see [`make_sentinel`].
 ///
 /// A Unicode Private Use Area code point (`U+F8FF`) plus a long magic ASCII prefix.
-const SENTINEL_PREFIX: &str = "\u{f8ff}__GROK_HOOKS_MASK_";
+const SENTINEL_PREFIX: &str = "\u{f8ff}__OPEN_BUILD_HOOKS_MASK_";
 const SENTINEL_SUFFIX: &str = "__\u{f8ff}";
 
 /// Build the per-call sentinel that hides modifier-form `${...}` substrings from `shellexpand::env_with_context_no_errors`.
@@ -263,16 +263,18 @@ mod tests {
     #[test]
     fn extra_takes_precedence_over_process_env() {
         with_env_var(
-            "GROK_HOOKS_ENV_EXPAND_TEST_PRECEDENCE",
+            "OPEN_BUILD_HOOKS_ENV_EXPAND_TEST_PRECEDENCE",
             Some("from-process"),
             || {
                 let mut extra = HashMap::new();
                 extra.insert(
-                    "GROK_HOOKS_ENV_EXPAND_TEST_PRECEDENCE".to_string(),
+                    "OPEN_BUILD_HOOKS_ENV_EXPAND_TEST_PRECEDENCE".to_string(),
                     "from-extra".to_string(),
                 );
-                let out =
-                    expand_env_vars_with_extra("${GROK_HOOKS_ENV_EXPAND_TEST_PRECEDENCE}", &extra);
+                let out = expand_env_vars_with_extra(
+                    "${OPEN_BUILD_HOOKS_ENV_EXPAND_TEST_PRECEDENCE}",
+                    &extra,
+                );
                 assert_eq!(out, "from-extra");
             },
         );
@@ -281,12 +283,14 @@ mod tests {
     #[test]
     fn falls_back_to_process_env() {
         with_env_var(
-            "GROK_HOOKS_ENV_EXPAND_TEST_FALLBACK",
+            "OPEN_BUILD_HOOKS_ENV_EXPAND_TEST_FALLBACK",
             Some("/from/proc/env"),
             || {
                 let extra = HashMap::new();
-                let out =
-                    expand_env_vars_with_extra("${GROK_HOOKS_ENV_EXPAND_TEST_FALLBACK}/x", &extra);
+                let out = expand_env_vars_with_extra(
+                    "${OPEN_BUILD_HOOKS_ENV_EXPAND_TEST_FALLBACK}/x",
+                    &extra,
+                );
                 assert_eq!(out, "/from/proc/env/x");
             },
         );
@@ -296,9 +300,9 @@ mod tests {
     fn preserves_unresolved_references() {
         // shellexpand's no-errors variant returns the original `${VAR}` text when the var is unset in both `extra` and the process env
         // This makes load-time expansion idempotent and lets runtime-only vars survive the pass to be caught by `find_unresolved_env_vars`
-        with_env_var("GROK_HOOKS_ENV_EXPAND_NEVER_SET", None, || {
+        with_env_var("OPEN_BUILD_HOOKS_ENV_EXPAND_NEVER_SET", None, || {
             let extra = HashMap::new();
-            let input = "${GROK_HOOKS_ENV_EXPAND_NEVER_SET}/x.sh";
+            let input = "${OPEN_BUILD_HOOKS_ENV_EXPAND_NEVER_SET}/x.sh";
             let out = expand_env_vars_with_extra(input, &extra);
             assert_eq!(out, input);
         });
@@ -333,8 +337,8 @@ mod tests {
     #[test]
     fn preserves_default_modifier_when_var_unset() {
         let extra = HashMap::new();
-        with_env_var("GROK_HOOKS_ENV_EXPAND_MODIFIER_UNSET", None, || {
-            let input = "${GROK_HOOKS_ENV_EXPAND_MODIFIER_UNSET:-/default/path.sh}";
+        with_env_var("OPEN_BUILD_HOOKS_ENV_EXPAND_MODIFIER_UNSET", None, || {
+            let input = "${OPEN_BUILD_HOOKS_ENV_EXPAND_MODIFIER_UNSET:-/default/path.sh}";
             let out = expand_env_vars_with_extra(input, &extra);
             assert_eq!(out, input);
         });
@@ -346,10 +350,10 @@ mod tests {
     fn preserves_default_modifier_when_var_set() {
         let mut extra = HashMap::new();
         extra.insert(
-            "GROK_HOOKS_DEFAULT_SET".to_string(),
+            "OPEN_BUILD_HOOKS_DEFAULT_SET".to_string(),
             "/from/extra".to_string(),
         );
-        let input = "${GROK_HOOKS_DEFAULT_SET:-/fallback}";
+        let input = "${OPEN_BUILD_HOOKS_DEFAULT_SET:-/fallback}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -357,7 +361,7 @@ mod tests {
     #[test]
     fn preserves_no_colon_default_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_NCD-/fallback}";
+        let input = "${OPEN_BUILD_HOOKS_NCD-/fallback}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -365,7 +369,7 @@ mod tests {
     #[test]
     fn preserves_assignment_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_ASSIGN:=/assigned/path.sh}";
+        let input = "${OPEN_BUILD_HOOKS_ASSIGN:=/assigned/path.sh}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -373,7 +377,7 @@ mod tests {
     #[test]
     fn preserves_error_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_ERR:?error message}";
+        let input = "${OPEN_BUILD_HOOKS_ERR:?error message}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -381,7 +385,7 @@ mod tests {
     #[test]
     fn preserves_alternate_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_ALT:+/used/if/set}";
+        let input = "${OPEN_BUILD_HOOKS_ALT:+/used/if/set}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -389,7 +393,7 @@ mod tests {
     #[test]
     fn preserves_suffix_strip_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_SUFFIX%.sh}";
+        let input = "${OPEN_BUILD_HOOKS_SUFFIX%.sh}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -397,7 +401,7 @@ mod tests {
     #[test]
     fn preserves_prefix_strip_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_PREFIX#prefix/}";
+        let input = "${OPEN_BUILD_HOOKS_PREFIX#prefix/}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -405,7 +409,7 @@ mod tests {
     #[test]
     fn preserves_substitution_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_SUB/foo/bar}";
+        let input = "${OPEN_BUILD_HOOKS_SUB/foo/bar}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -413,7 +417,7 @@ mod tests {
     #[test]
     fn preserves_substring_modifier() {
         let extra = HashMap::new();
-        let input = "${GROK_HOOKS_SUBSTR:0:5}";
+        let input = "${OPEN_BUILD_HOOKS_SUBSTR:0:5}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -422,10 +426,13 @@ mod tests {
     #[test]
     fn mixed_plain_and_modifier_only_plain_expanded() {
         let mut extra = HashMap::new();
-        extra.insert("GROK_HOOKS_PLAIN".to_string(), "/usr/local".to_string());
-        let input = "${GROK_HOOKS_PLAIN}/${GROK_HOOKS_DEFER:-/fallback}";
+        extra.insert(
+            "OPEN_BUILD_HOOKS_PLAIN".to_string(),
+            "/usr/local".to_string(),
+        );
+        let input = "${OPEN_BUILD_HOOKS_PLAIN}/${OPEN_BUILD_HOOKS_DEFER:-/fallback}";
         let out = expand_env_vars_with_extra(input, &extra);
-        assert_eq!(out, "/usr/local/${GROK_HOOKS_DEFER:-/fallback}");
+        assert_eq!(out, "/usr/local/${OPEN_BUILD_HOOKS_DEFER:-/fallback}");
     }
 
     // ── Set-but-empty regression test ────────────────────────────
@@ -434,8 +441,8 @@ mod tests {
     #[test]
     fn empty_extra_value_resolves_to_empty_for_plain_form() {
         let mut extra = HashMap::new();
-        extra.insert("GROK_HOOKS_EMPTY".to_string(), "".to_string());
-        let out = expand_env_vars_with_extra("[${GROK_HOOKS_EMPTY}]", &extra);
+        extra.insert("OPEN_BUILD_HOOKS_EMPTY".to_string(), "".to_string());
+        let out = expand_env_vars_with_extra("[${OPEN_BUILD_HOOKS_EMPTY}]", &extra);
         assert_eq!(out, "[]");
     }
 
@@ -444,8 +451,8 @@ mod tests {
     #[test]
     fn empty_extra_value_does_not_trigger_default() {
         let mut extra = HashMap::new();
-        extra.insert("GROK_HOOKS_EMPTY_MOD".to_string(), "".to_string());
-        let input = "${GROK_HOOKS_EMPTY_MOD:-/fallback}";
+        extra.insert("OPEN_BUILD_HOOKS_EMPTY_MOD".to_string(), "".to_string());
+        let input = "${OPEN_BUILD_HOOKS_EMPTY_MOD:-/fallback}";
         let out = expand_env_vars_with_extra(input, &extra);
         assert_eq!(out, input);
     }
@@ -458,16 +465,16 @@ mod tests {
     #[test]
     fn extra_values_are_not_recursively_expanded() {
         with_env_var(
-            "GROK_HOOKS_RECURSION_BAR",
+            "OPEN_BUILD_HOOKS_RECURSION_BAR",
             Some("should-not-appear"),
             || {
                 let mut extra = HashMap::new();
                 extra.insert(
-                    "GROK_HOOKS_RECURSION_FOO".to_string(),
-                    "$GROK_HOOKS_RECURSION_BAR".to_string(),
+                    "OPEN_BUILD_HOOKS_RECURSION_FOO".to_string(),
+                    "$OPEN_BUILD_HOOKS_RECURSION_BAR".to_string(),
                 );
-                let out = expand_env_vars_with_extra("${GROK_HOOKS_RECURSION_FOO}", &extra);
-                assert_eq!(out, "$GROK_HOOKS_RECURSION_BAR");
+                let out = expand_env_vars_with_extra("${OPEN_BUILD_HOOKS_RECURSION_FOO}", &extra);
+                assert_eq!(out, "$OPEN_BUILD_HOOKS_RECURSION_BAR");
             },
         );
     }
@@ -561,12 +568,12 @@ mod tests {
         );
     }
 
-    /// An earlier sentinel was the fixed string `"\u{f8ff}__GROK_HOOKS_MASK__\u{f8ff}"`.
+    /// An earlier sentinel was the fixed string `"\u{f8ff}__OPEN_BUILD_HOOKS_MASK__\u{f8ff}"`.
     /// A user-supplied `extra_env` value containing that exact byte sequence would have been silently rewritten to `${` by the unmask step.
     /// The per-call randomized sentinel removes this hazard.
     #[test]
     fn expand_preserves_pre_existing_legacy_fixed_sentinel_in_extra() {
-        let legacy_sentinel = "\u{f8ff}__GROK_HOOKS_MASK__\u{f8ff}";
+        let legacy_sentinel = "\u{f8ff}__OPEN_BUILD_HOOKS_MASK__\u{f8ff}";
         let mut extra = HashMap::new();
         // Value embeds the legacy sentinel followed by what would parse as an identifier and closing brace if the unmask replace had collided
         extra.insert(

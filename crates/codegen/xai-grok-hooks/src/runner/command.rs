@@ -129,7 +129,7 @@ pub async fn run_command_hook(
         }
     };
 
-    let debug_payloads = std::env::var("GROK_HOOK_DEBUG").is_ok_and(|v| v == "1");
+    let debug_payloads = std::env::var("OPEN_BUILD_HOOK_DEBUG").is_ok_and(|v| v == "1");
     if debug_payloads {
         tracing::trace!(
             hook_name = %spec.name,
@@ -216,15 +216,15 @@ pub async fn run_command_hook(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .current_dir(ctx.workspace_root)
-        // SECURITY: extra_env is applied before the GROK_* identity vars so a hook cannot spoof them.
+        // SECURITY: extra_env is applied before the OPEN_BUILD_* identity vars so a hook cannot spoof them.
         .envs(&spec.extra_env)
         .env(
-            "DEEPSEEK_BUILD_HOOK_EVENT",
+            "OPEN_BUILD_HOOK_EVENT",
             envelope.hook_event_name.to_string(),
         )
-        .env("DEEPSEEK_BUILD_HOOK_NAME", &spec.name)
-        .env("DEEPSEEK_BUILD_SESSION_ID", ctx.session_id)
-        .env("DEEPSEEK_BUILD_WORKSPACE_ROOT", env_root.as_ref())
+        .env("OPEN_BUILD_HOOK_NAME", &spec.name)
+        .env("OPEN_BUILD_SESSION_ID", ctx.session_id)
+        .env("OPEN_BUILD_WORKSPACE_ROOT", env_root.as_ref())
         .env("CLAUDE_PROJECT_DIR", env_root.as_ref())
         .kill_on_drop(true)
         .spawn()
@@ -2273,8 +2273,8 @@ mod tests {
                 r#"powershell -File "$env:CLAUDE_PROJECT_DIR/.claude/hooks/foo.ps1""#,
             ),
             (
-                "$CLAUDE_PROJECT_DIR/$DEEPSEEK_BUILD_HOOK_NAME.ps1",
-                r#"& "$env:CLAUDE_PROJECT_DIR/$env:DEEPSEEK_BUILD_HOOK_NAME.ps1""#,
+                "$CLAUDE_PROJECT_DIR/$OPEN_BUILD_HOOK_NAME.ps1",
+                r#"& "$env:CLAUDE_PROJECT_DIR/$env:OPEN_BUILD_HOOK_NAME.ps1""#,
             ),
             (
                 "Join-Path ($CLAUDE_PROJECT_DIR) hooks",
@@ -2320,7 +2320,7 @@ mod tests {
         let mut env = std::collections::HashMap::new();
         env.insert("CLAUDE_PLUGIN_ROOT".to_string(), "/plugins/foo".to_string());
         let v = find_unresolved_env_vars(
-            "${DEEPSEEK_BUILD_HOOK_EVENT}/${CLAUDE_PROJECT_DIR}/${DEEPSEEK_BUILD_SESSION_ID}/${CLAUDE_PLUGIN_ROOT}/foo",
+            "${OPEN_BUILD_HOOK_EVENT}/${CLAUDE_PROJECT_DIR}/${OPEN_BUILD_SESSION_ID}/${CLAUDE_PLUGIN_ROOT}/foo",
             &env,
         );
         assert!(

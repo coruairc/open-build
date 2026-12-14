@@ -5,7 +5,7 @@
     unreachable_code,
     dead_code
 )]
-//! OS-level sandboxing for deepseek-build via [nono](https://crates.io/crates/nono).
+//! OS-level sandboxing for open-build via [nono](https://crates.io/crates/nono).
 //!
 //! Applied once at process startup. Covers in-process `tokio::fs` calls and child processes.
 //! Network is left open at the process level (agent needs LLM API); child network is blocked per-subprocess via seccomp.
@@ -77,7 +77,7 @@ static SANDBOX: OnceLock<GlobalSandboxState> = OnceLock::new();
 static CONFIGURED_PROFILE: OnceLock<String> = OnceLock::new();
 static CONFINEMENT_ROOT: OnceLock<std::path::PathBuf> = OnceLock::new();
 static AUTO_ALLOW_BASH: AtomicBool = AtomicBool::new(false);
-const BWRAP_ENV_VAR: &str = "__GROK_INSIDE_BWRAP";
+const BWRAP_ENV_VAR: &str = "__OPEN_BUILD_INSIDE_BWRAP";
 pub fn is_inside_bwrap() -> bool {
     std::env::var(BWRAP_ENV_VAR).is_ok()
 }

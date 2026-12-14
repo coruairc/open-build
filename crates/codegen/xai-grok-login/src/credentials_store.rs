@@ -98,7 +98,7 @@ struct CredentialsFile {
     api_keys: BTreeMap<String, String>,
 }
 
-/// Path of the credentials file under the resolved deepseek-build home.
+/// Path of the credentials file under the resolved open-build home.
 pub fn credentials_path() -> PathBuf {
     credentials_path_in(&xai_grok_shell_base::util::grok_home::grok_home())
 }

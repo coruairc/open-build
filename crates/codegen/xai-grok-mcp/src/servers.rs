@@ -58,8 +58,8 @@ pub use crate::tool_name::{
 pub use xai_grok_workspace_types::MCP_TOOL_NAME_DELIMITER;
 
 /// Routing hint for first-party local app MCP endpoints: which agent/session a request belongs to. **Advisory only, never authentication** — any local process can set it, so receivers must not treat it as proof of identity.
-/// Caller-supplied configs cannot smuggle it: the header is stripped from every HTTP/SSE config and re-added only when the spawn context asks for it (mirroring the `DEEPSEEK_BUILD_SESSION_ID` env protection on stdio servers).
-pub const GROK_AGENT_ID_HEADER: &str = "X-deepseek-build-Agent-ID";
+/// Caller-supplied configs cannot smuggle it: the header is stripped from every HTTP/SSE config and re-added only when the spawn context asks for it (mirroring the `OPEN_BUILD_SESSION_ID` env protection on stdio servers).
+pub const OPEN_BUILD_AGENT_ID_HEADER: &str = "X-open-build-Agent-ID";
 
 /// Reqwest 0.13 twin of the 0.12 adapters in `xai_grok_extra_ca`.
 fn with_extra_root_certificates(mut builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
@@ -345,9 +345,9 @@ impl InitProgress {
     }
 }
 
-/// One in-process SDK MCP server registration: its tool-namespace name and the SDK-side id echoed back in `deepseek-build/mcp/sdk_call`.
+/// One in-process SDK MCP server registration: its tool-namespace name and the SDK-side id echoed back in `open-build/mcp/sdk_call`.
 /// A named struct (rather than a `(String, String)` tuple) so callers can't transpose the two strings.
-/// `Deserialize`d from a `_meta["deepseek-build/mcp/servers"]` entry, so the `serverId` wire field name is declared (and serde-checked) exactly once here.
+/// `Deserialize`d from a `_meta["open-build/mcp/servers"]` entry, so the `serverId` wire field name is declared (and serde-checked) exactly once here.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct AcpServerEntry {
     pub name: McpServerName,
@@ -355,12 +355,12 @@ pub struct AcpServerEntry {
     pub server_id: String,
 }
 
-/// The session's in-process SDK MCP servers (declared via `_meta["deepseek-build/mcp/servers"]`), bundled with the shared reverse-RPC invoker.
+/// The session's in-process SDK MCP servers (declared via `_meta["open-build/mcp/servers"]`), bundled with the shared reverse-RPC invoker.
 /// The registry survives `update_configs` clears; config reloads only touch `configs`/`owned_clients`.
 struct AcpMcpRegistry {
     /// Registered servers (`name -> serverId`).
     servers: Vec<AcpServerEntry>,
-    /// Shared reverse-RPC invoker all these servers' tools are called through (emits `deepseek-build/mcp/sdk_call` over the ACP connection).
+    /// Shared reverse-RPC invoker all these servers' tools are called through (emits `open-build/mcp/sdk_call` over the ACP connection).
     invoker: Arc<dyn crate::acp_transport::AcpReverseInvoker>,
 }
 
@@ -921,7 +921,7 @@ impl McpState {
     }
 
     /// Minimum wait between spawn attempts for an unreachable server.
-    /// Retry triggers (tool batches, `deepseek-build/mcp/list` refreshes) cannot dogpile the OAuth-discovery and probe timeout budget while a server is down.
+    /// Retry triggers (tool batches, `open-build/mcp/list` refreshes) cannot dogpile the OAuth-discovery and probe timeout budget while a server is down.
     pub const UNREACHABLE_RETRY_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(60);
 
     /// Upper bound on an attempt's exclusivity (see [`UnreachableRetry`]).
@@ -1464,7 +1464,7 @@ pub struct McpTool {
 }
 
 /// Data needed to register an MCP tool via `register_erased()`.
-/// **Model-visible** (default, or `["model", "app"]`): registered in `ToolBridge` so the LLM can invoke them during a conversation; **App-visible only** (`["app"]`): not registered in `ToolBridge`, so the LLM never sees them. These are UI-only actions surfaced to the frontend via `deepseek-build/mcp/tools_changed` notifications. They are callable via `deepseek-build/mcp/call`.
+/// **Model-visible** (default, or `["model", "app"]`): registered in `ToolBridge` so the LLM can invoke them during a conversation; **App-visible only** (`["app"]`): not registered in `ToolBridge`, so the LLM never sees them. These are UI-only actions surfaced to the frontend via `open-build/mcp/tools_changed` notifications. They are callable via `open-build/mcp/call`.
 pub struct McpToolRegistration {
     pub name: String,
     pub description: String,
@@ -2488,7 +2488,7 @@ async fn decide_http_auth_over_network(
 pub struct HttpConfig {
     pub url: String,
     pub headers: Vec<(String, String)>,
-    /// This server is a first-party local app endpoint addressed by [`GROK_AGENT_ID_HEADER`]. Set only from the spawn context — never inferred from headers — and it keys the transport hardening (no proxy, no redirects) and the OAuth skip.
+    /// This server is a first-party local app endpoint addressed by [`OPEN_BUILD_AGENT_ID_HEADER`]. Set only from the spawn context — never inferred from headers — and it keys the transport hardening (no proxy, no redirects) and the OAuth skip.
     pub local_agent_endpoint: bool,
     /// `bearer_token_file` from config; it replaces any configured `Authorization` header.
     pub bearer_token_file: Option<BearerTokenFile>,
@@ -2926,7 +2926,7 @@ enum PendingTransport {
         config: HttpConfig,
         auth_manager: Arc<tokio::sync::Mutex<rmcp::transport::auth::AuthorizationManager>>,
     },
-    /// In-process SDK MCP server reached over the ACP reverse channel (`deepseek-build/mcp/sdk_call`).
+    /// In-process SDK MCP server reached over the ACP reverse channel (`open-build/mcp/sdk_call`).
     /// Rebuildable from its `server_id` and invoker, so handshake failures restore like Http (unlike the consumed Stdio child).
     Acp {
         server_id: String,
@@ -2986,7 +2986,7 @@ pub enum LivenessCheck {
 
 /// Events emitted by a live MCP client to its session-side dispatcher.
 /// [`crate::liveness::spawn_transport_liveness`], when an `is_healthy` poll observes the rmcp service loop shut down (`TransportClosed`); [`GrokClientHandler`] when the server pushes a notification we care about. Currently `notifications/tools/list_changed` and `notifications/resources/list_changed`; The session/managed-config layer when a server is added, removed, or successfully (re-)initialized.
-/// Consumers fan these out to ACP `deepseek-build/mcp/server_status` after 50 ms of tumbling-window coalescing keyed by `(server, kind)`.
+/// Consumers fan these out to ACP `open-build/mcp/server_status` after 50 ms of tumbling-window coalescing keyed by `(server, kind)`.
 #[derive(Debug, Clone)]
 pub enum McpClientEvent {
     /// The rmcp service loop has terminated; the client is no longer usable for tool calls and must be torn down (or restarted).
@@ -3560,7 +3560,7 @@ impl McpClient {
     }
 
     /// Build a client for an in-process SDK MCP server reached over the ACP reverse channel.
-    /// `server_id` is the id the agent echoes back in `deepseek-build/mcp/sdk_call`; the `invoker` performs the reverse request.
+    /// `server_id` is the id the agent echoes back in `open-build/mcp/sdk_call`; the `invoker` performs the reverse request.
     /// Same downstream path as HTTP/stdio.
     pub fn new_acp(
         server_name: String,
@@ -4029,7 +4029,7 @@ impl McpClient {
         server_id: String,
         invoker: &Arc<dyn crate::acp_transport::AcpReverseInvoker>,
     ) -> crate::acp_transport::AcpBridgeTransport {
-        // Per-reverse-call backstop on `deepseek-build/mcp/sdk_call`: the larger of the startup and tool timeouts
+        // Per-reverse-call backstop on `open-build/mcp/sdk_call`: the larger of the startup and tool timeouts
         // It never undercuts the real outer bound: the handshake is bounded per phase in `try_handshake`
         let invoke_timeout =
             std::time::Duration::from_secs(self.startup_timeout_sec.max(self.tool_timeout_sec));
@@ -4773,7 +4773,7 @@ fn apply_stdio_env(cmd: &mut Command, env: &[acp::EnvVariable], session_id: Opti
         cmd.env(&env_variable.name, &env_variable.value);
     }
     if let Some(session_id) = session_id {
-        cmd.env("DEEPSEEK_BUILD_SESSION_ID", session_id);
+        cmd.env("OPEN_BUILD_SESSION_ID", session_id);
     }
 }
 
@@ -4943,14 +4943,16 @@ pub async fn start_mcp_server(
 
             let mut headers = expand_session_id_headers(headers, ctx.session_id);
             // Stripped unconditionally: the agent-id header identifies the session to first-party app endpoints, and a caller-supplied config must not be able to impersonate one (see
-            // [`GROK_AGENT_ID_HEADER`]). Re-added only from the spawn context, like `DEEPSEEK_BUILD_SESSION_ID` on stdio servers.
-            headers.retain(|(name, _)| !name.eq_ignore_ascii_case(GROK_AGENT_ID_HEADER));
+            // [`OPEN_BUILD_AGENT_ID_HEADER`]). Re-added only from the spawn context, like `OPEN_BUILD_SESSION_ID` on stdio servers.
+            headers.retain(|(name, _)| !name.eq_ignore_ascii_case(OPEN_BUILD_AGENT_ID_HEADER));
             let local_agent_endpoint = ctx.send_grok_agent_id_header;
             if local_agent_endpoint && let Some(session_id) = ctx.session_id {
                 reqwest::header::HeaderValue::try_from(session_id).map_err(|error| {
-                    McpError::ClientError(format!("invalid {GROK_AGENT_ID_HEADER} value: {error}"))
+                    McpError::ClientError(format!(
+                        "invalid {OPEN_BUILD_AGENT_ID_HEADER} value: {error}"
+                    ))
                 })?;
-                headers.push((GROK_AGENT_ID_HEADER.to_owned(), session_id.to_owned()));
+                headers.push((OPEN_BUILD_AGENT_ID_HEADER.to_owned(), session_id.to_owned()));
             }
             let bearer_token_file = BearerTokenPath::from_meta(meta.as_ref())
                 .map_err(|e| McpError::ClientError(format!("MCP server '{name}': {e}")))?

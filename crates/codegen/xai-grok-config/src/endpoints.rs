@@ -17,21 +17,21 @@ pub struct EndpointsConfig {
     /// An extra access header value for matching first-party hosts, used only with the optional non-production feature.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alpha_test_key: Option<String>,
-    /// Env: `DEEPSEEK_BUILD_MODELS_BASE_URL`. Setting it makes `has_custom_endpoint` true.
+    /// Env: `OPEN_BUILD_MODELS_BASE_URL`. Setting it makes `has_custom_endpoint` true.
     /// The models list URL defaults to `{models_base_url}/models`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub models_base_url: Option<String>,
-    /// Env: `DEEPSEEK_BUILD_MODELS_LIST_URL`. Overrides the default `{base}/models` list URL.
+    /// Env: `OPEN_BUILD_MODELS_LIST_URL`. Overrides the default `{base}/models` list URL.
     #[serde(alias = "models_endpoint", skip_serializing_if = "Option::is_none")]
     pub models_list_url: Option<String>,
-    /// Env: `DEEPSEEK_BUILD_FEEDBACK_BASE_URL`. Where feedback submissions go.
+    /// Env: `OPEN_BUILD_FEEDBACK_BASE_URL`. Where feedback submissions go.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feedback_base_url: Option<String>,
-    /// Env: `DEEPSEEK_BUILD_DEPLOYMENT_KEY`. The management API key for an enterprise deployment.
+    /// Env: `OPEN_BUILD_DEPLOYMENT_KEY`. The management API key for an enterprise deployment.
     /// Telemetry and service requests carry it to identify the deployment.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deployment_key: Option<String>,
-    /// Env: `GROK_MANAGED_CONFIG_URL`. The managed config endpoint.
+    /// Env: `OPEN_BUILD_MANAGED_CONFIG_URL`. The managed config endpoint.
     /// The default is `{proxy_url()}/deployment/config`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub managed_config_url: Option<String>,
@@ -115,15 +115,15 @@ const XAI_API_BASE_URL_DEFAULT: &str = "https://api.deepseek.com";
 impl Default for EndpointsConfig {
     fn default() -> Self {
         Self {
-            cli_chat_proxy_base_url: std::env::var("DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL").ok(),
-            xai_api_base_url: std::env::var("DEEPSEEK_BUILD_XAI_API_BASE_URL")
+            cli_chat_proxy_base_url: std::env::var("OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL").ok(),
+            xai_api_base_url: std::env::var("OPEN_BUILD_XAI_API_BASE_URL")
                 .unwrap_or_else(|_| XAI_API_BASE_URL_DEFAULT.to_owned()),
             alpha_test_key: None,
-            models_base_url: env_string("DEEPSEEK_BUILD_MODELS_BASE_URL"),
-            models_list_url: env_string("DEEPSEEK_BUILD_MODELS_LIST_URL"),
-            feedback_base_url: env_string("DEEPSEEK_BUILD_FEEDBACK_BASE_URL"),
-            deployment_key: env_string("DEEPSEEK_BUILD_DEPLOYMENT_KEY"),
-            managed_config_url: env_string("GROK_MANAGED_CONFIG_URL"),
+            models_base_url: env_string("OPEN_BUILD_MODELS_BASE_URL"),
+            models_list_url: env_string("OPEN_BUILD_MODELS_LIST_URL"),
+            feedback_base_url: env_string("OPEN_BUILD_FEEDBACK_BASE_URL"),
+            deployment_key: env_string("OPEN_BUILD_DEPLOYMENT_KEY"),
+            managed_config_url: env_string("OPEN_BUILD_MANAGED_CONFIG_URL"),
             management_api_key: None,
             gcs_service_account_key: None,
         }

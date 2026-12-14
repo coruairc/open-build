@@ -768,17 +768,17 @@ pub fn task_output_waits(timeout_ms: Option<u64>) -> bool {
 /// Default ceiling on a single blocking wait (`get_task_output` with a positive
 /// `timeout_ms`, `wait_tasks`). One hour: above the p99 of timeouts the model
 /// actually requests, so the harness rarely hands back "still running" first.
-/// Hosts with a shorter transport deadline set `DEEPSEEK_BUILD_MAX_WAIT_BLOCK_MS`.
+/// Hosts with a shorter transport deadline set `OPEN_BUILD_MAX_WAIT_BLOCK_MS`.
 pub const MAX_WAIT_BLOCK_MS_DEFAULT: u64 = 3_600_000;
 
-/// The blocking-wait ceiling in effect, honoring `DEEPSEEK_BUILD_MAX_WAIT_BLOCK_MS`.
+/// The blocking-wait ceiling in effect, honoring `OPEN_BUILD_MAX_WAIT_BLOCK_MS`.
 ///
 /// A host whose transport deadline is shorter than the default sets the env var
 /// so the server enforces — and the tool descriptions advertise — the same
 /// number the caller will actually wait for. Without that, a model believing the
 /// default asks for a wait its own client will abandon first.
 pub fn max_wait_block_ms() -> u64 {
-    std::env::var("DEEPSEEK_BUILD_MAX_WAIT_BLOCK_MS")
+    std::env::var("OPEN_BUILD_MAX_WAIT_BLOCK_MS")
         .ok()
         .and_then(|raw| raw.parse::<u64>().ok())
         .unwrap_or(MAX_WAIT_BLOCK_MS_DEFAULT)
@@ -2025,7 +2025,7 @@ mod tests {
     // ── Lifecycle tool descriptions ──────────────────────────────────────
     //
     // These lock the exact model-facing text. The "cli_default" cases must
-    // match what the deepseek-build MiniJinja templates render for the default
+    // match what the open-build MiniJinja templates render for the default
     // grok-build toolset (monitor + task + bash + read present, POSIX). The
     // "toolbox" cases lock the subagent-only rendering used by the backend toolbox.
 

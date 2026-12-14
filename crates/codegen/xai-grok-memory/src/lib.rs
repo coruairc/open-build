@@ -1,4 +1,4 @@
-//! Cross-session memory for deepseek-build.
+//! Cross-session memory for open-build.
 //!
 //! Two isolated pipelines. They do not share files, search, flush, or Dream.
 //! See the crate `AGENTS.md` before changing either path.
@@ -21,7 +21,7 @@
 //! ## Feature Flag
 //!
 //! Resolve enablement through `MemoryConfig::resolve_settings`.
-//! `DEEPSEEK_BUILD_MEMORY`, `[memory] enabled`, and `[memory_v2] enabled` all participate.
+//! `OPEN_BUILD_MEMORY`, `[memory] enabled`, and `[memory_v2] enabled` all participate.
 //! When disabled, this crate is not initialized by the host.
 
 #![deny(clippy::indexing_slicing)]

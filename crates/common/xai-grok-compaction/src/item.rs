@@ -19,13 +19,13 @@
 
 /// Harness-agnostic role of a single conversation item.
 ///
-/// This is the common denominator of `GrokRole` (deepseek-build chat) and the
+/// This is the common denominator of `GrokRole` (open-build chat) and the
 /// `ConversationItem` variants (grok-build).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompactionRole {
     /// System prompt.
     System,
-    /// Developer prompt (deepseek-build chat) — maps to System on harnesses without a
+    /// Developer prompt (open-build chat) — maps to System on harnesses without a
     /// distinct developer role.
     Developer,
     /// A user message.
@@ -51,7 +51,7 @@ pub struct CompactionFileRef {
 /// compaction algorithms.
 ///
 /// Implementors:
-/// - deepseek-build chat: `GrokTurn`
+/// - open-build chat: `GrokTurn`
 /// - grok-build: `ConversationItem`
 pub trait CompactionItem {
     /// The harness-agnostic role of this item.
@@ -60,7 +60,7 @@ pub trait CompactionItem {
     /// The item's text content, if any. Tool results and assistant tool-only
     /// turns may have no text.
     ///
-    /// Returns an owned `String` because some harnesses (deepseek-build chat's
+    /// Returns an owned `String` because some harnesses (open-build chat's
     /// `GrokTurn`) compute the flattened text on demand rather than storing a
     /// borrowable slice.
     fn text(&self) -> Option<String>;
@@ -75,7 +75,7 @@ pub trait CompactionItem {
     /// `false` for all non-assistant items.
     fn has_tool_requests(&self) -> bool;
 
-    /// Whether this item carries a *prior compaction summary* (deepseek-build chat: a
+    /// Whether this item carries a *prior compaction summary* (open-build chat: a
     /// `Developer` turn with `DeveloperPromptCategory::ConversationCompaction`).
     ///
     /// The basic history filter keeps such items so earlier summaries get
@@ -103,13 +103,13 @@ pub trait CompactionItem {
 /// through generics, never as `dyn`.
 pub trait CompactionItemBuilder: CompactionItem + Clone {
     /// Construct the item that carries a compaction summary back into the
-    /// conversation (deepseek-build chat: a `Developer` turn with category
+    /// conversation (open-build chat: a `Developer` turn with category
     /// `ConversationCompaction`). The result must satisfy
     /// `is_compaction_summary() == true`.
     fn compaction_summary_item(text: String) -> Self;
 
     /// Rebuild this item keeping only user-visible content, dropping tool
-    /// requests/results (deepseek-build chat: keep only `Channel` contents of an
+    /// requests/results (open-build chat: keep only `Channel` contents of an
     /// assistant turn). Returns `None` when nothing visible remains.
     ///
     /// Only meaningful for `Assistant` items; the shared filters never call
@@ -136,9 +136,9 @@ pub trait CompactionItemBuilder: CompactionItem + Clone {
 /// history.
 ///
 /// This is a sibling of [`CompactionItemBuilder`], not a part of it, on
-/// purpose. `CompactionItemBuilder` is already implemented by deepseek-build chat's
+/// purpose. `CompactionItemBuilder` is already implemented by open-build chat's
 /// `GrokTurn`; adding these constructors to it as required methods would break
-/// that impl. They are also grok-build-specific (deepseek-build chat's tail-keep path
+/// that impl. They are also grok-build-specific (open-build chat's tail-keep path
 /// has no `user_meta` / `project_instructions` / `system_reminder` carrier
 /// concept), so they live in their own seam that only the full-replace
 /// assembler depends on.
@@ -160,7 +160,7 @@ pub trait CompactionItemFactory: Sized {
 }
 
 /// Forward [`CompactionItem`] through shared references so the algorithms can
-/// operate over `&[Arc<T>]` (deepseek-build chat stores turns as `Arc<GrokTurn>`).
+/// operate over `&[Arc<T>]` (open-build chat stores turns as `Arc<GrokTurn>`).
 impl<T: CompactionItem + ?Sized> CompactionItem for std::sync::Arc<T> {
     fn role(&self) -> CompactionRole {
         (**self).role()

@@ -1,5 +1,5 @@
 //! The `[sandbox]` table of the workspace daemon's own settings file, `workspaced.toml`
-//! (`<grok_home>/workspaced.toml` for the user layer, `<workspace>/.deepseek/workspaced.toml` for the
+//! (`<grok_home>/workspaced.toml` for the user layer, `<workspace>/.ob/workspaced.toml` for the
 //! folder's own, tighten-only layer; the legacy `.grok/` location is still read). The daemon owns this
 //! file outright: nothing here is read
 //! from or written to `config.toml`, whose `[sandbox]` table (`profile`, `auto_allow_bash`) stays
@@ -14,7 +14,7 @@ pub fn workspace_config_dir_names() -> Vec<&'static str> {
     xai_grok_brand::project_dir_names()
 }
 
-/// The daemon's settings file name, under the grok home and under a folder's `.deepseek/`: the one
+/// The daemon's settings file name, under the grok home and under a folder's `.ob/`: the one
 /// name the loader reads and the floor protects.
 pub use xai_grok_sandbox::command::protected::DAEMON_SETTINGS_FILENAME as WORKSPACED_CONFIG_FILENAME;
 
@@ -89,7 +89,7 @@ mod tests {
         );
     }
 
-    /// The file accepts what `DEEPSEEK_BUILD_SANDBOX_MODE` accepts: any case, surrounding whitespace.
+    /// The file accepts what `OPEN_BUILD_SANDBOX_MODE` accepts: any case, surrounding whitespace.
     #[test]
     fn mode_is_read_in_any_case() {
         for (text, mode) in [
@@ -113,7 +113,7 @@ mod tests {
         for text in [
             "[sandbox]\nmode = 3\n",
             "[sandbox]\nmode = \"enforcee\"\n",
-            "[sandbox]\nmode = \"${GROK_SANDBOX_MODE_UNSET_VAR:-enforce}\"\n",
+            "[sandbox]\nmode = \"${OPEN_BUILD_SANDBOX_MODE_UNSET_VAR:-enforce}\"\n",
             "[sandbox]\nmode = [\"enforce\"]\n",
         ] {
             let root: toml::Value = toml::from_str(text).unwrap();

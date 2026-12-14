@@ -59,7 +59,7 @@ pub fn read_auth_json(auth_file: &Path) -> std::io::Result<AuthStore> {
     read_auth_json_as(Distribution::current(), auth_file)
 }
 
-/// A distribution without account logins has no login store, whatever `DEEPSEEK_BUILD_HOME` or
+/// A distribution without account logins has no login store, whatever `OPEN_BUILD_HOME` or
 /// `GROK_AUTH_PATH` point at: reads find nothing and writes are refused. Every reader and writer in
 /// this crate comes through here, and each already treats a missing store as no login.
 /// `xai-grok-workspace`'s hub auth keeps its own and needs `local-workspace`.
@@ -272,7 +272,7 @@ fn write_store_to(path: &Path, auth_store: &AuthStore) -> std::io::Result<()> {
 #[cfg(test)]
 pub(super) static WRITE_FAULT_PATH: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
-/// Atomic write: a temp file, then a rename, through a symlinked `auth.json` (dotfiles, `DEEPSEEK_BUILD_HOME` overlays).
+/// Atomic write: a temp file, then a rename, through a symlinked `auth.json` (dotfiles, `OPEN_BUILD_HOME` overlays).
 fn write_auth_json_atomic(auth_file: &Path, auth_store: &AuthStore) -> std::io::Result<()> {
     #[cfg(test)]
     if WRITE_FAULT_PATH
@@ -554,10 +554,10 @@ mod write_fallback_tests {
     fn atomic_write_writes_through_symlink_and_keeps_owner_only() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
-        // `DEEPSEEK_BUILD_HOME` outranks the legacy `DEEPSEEK_BUILD_HOME`; clear it so this
+        // `OPEN_BUILD_HOME` outranks the legacy `OPEN_BUILD_HOME`; clear it so this
         // test's temp home is the resolved grok home whatever the developer env holds.
-        let _primary = xai_grok_test_support::EnvGuard::unset("DEEPSEEK_BUILD_HOME");
-        let _home = xai_grok_test_support::EnvGuard::set("DEEPSEEK_BUILD_HOME", dir.path());
+        let _primary = xai_grok_test_support::EnvGuard::unset("OPEN_BUILD_HOME");
+        let _home = xai_grok_test_support::EnvGuard::set("OPEN_BUILD_HOME", dir.path());
         let target = dir.path().join("shared").join("auth.json");
         write_auth_json(&target, &AuthStore::new()).unwrap();
         let link = dir.path().join("auth.json");

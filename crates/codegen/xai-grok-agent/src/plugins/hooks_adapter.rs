@@ -168,15 +168,15 @@ fn process_hooks_content(
         warnings.push(format!("plugin {plugin_name}: {err}"));
     }
 
-    // Native `GROK_PLUGIN_*` vars plus their vendor-compat aliases.
+    // Native `OPEN_BUILD_PLUGIN_*` vars plus their vendor-compat aliases.
     let plugin_env: HashMap<String, String> = HashMap::from([
         (
-            "DEEPSEEK_BUILD_PLUGIN_ROOT".to_string(),
+            "OPEN_BUILD_PLUGIN_ROOT".to_string(),
             plugin_root.to_string(),
         ),
         ("CLAUDE_PLUGIN_ROOT".to_string(), plugin_root.to_string()),
         (
-            "DEEPSEEK_BUILD_PLUGIN_DATA".to_string(),
+            "OPEN_BUILD_PLUGIN_DATA".to_string(),
             plugin_data.to_string(),
         ),
         ("CLAUDE_PLUGIN_DATA".to_string(), plugin_data.to_string()),
@@ -359,7 +359,7 @@ mod tests {
         assert!(spec.name.starts_with("plugin/my-plugin/"));
         assert_eq!(
             spec.extra_env
-                .get("DEEPSEEK_BUILD_PLUGIN_ROOT")
+                .get("OPEN_BUILD_PLUGIN_ROOT")
                 .map(String::as_str),
             Some("/path/to/plugin")
         );
@@ -369,7 +369,7 @@ mod tests {
         );
         assert_eq!(
             spec.extra_env
-                .get("DEEPSEEK_BUILD_PLUGIN_DATA")
+                .get("OPEN_BUILD_PLUGIN_DATA")
                 .map(String::as_str),
             Some("/path/to/data")
         );
@@ -405,7 +405,7 @@ mod tests {
         assert!(spec.name.starts_with("plugin/inline-plugin/"));
         assert_eq!(
             spec.extra_env
-                .get("DEEPSEEK_BUILD_PLUGIN_ROOT")
+                .get("OPEN_BUILD_PLUGIN_ROOT")
                 .map(String::as_str),
             Some("/path/to/plugin")
         );
@@ -441,7 +441,7 @@ mod tests {
                 "PreToolUse": [
                     {"hooks": [
                         {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre.sh"},
-                        {"type": "command", "command": "${DEEPSEEK_BUILD_PLUGIN_ROOT}/hooks/alias.sh"},
+                        {"type": "command", "command": "${OPEN_BUILD_PLUGIN_ROOT}/hooks/alias.sh"},
                         {"type": "command", "command": "${CLAUDE_PLUGIN_DATA}/cache/post.sh"}
                     ]}
                 ]
@@ -483,7 +483,7 @@ mod tests {
             "command_raw must preserve the source string verbatim, got {raws:?}"
         );
         assert!(
-            raws.contains(&"${DEEPSEEK_BUILD_PLUGIN_ROOT}/hooks/alias.sh"),
+            raws.contains(&"${OPEN_BUILD_PLUGIN_ROOT}/hooks/alias.sh"),
             "command_raw must preserve the source string verbatim, got {raws:?}"
         );
         assert!(
@@ -549,9 +549,9 @@ mod tests {
                             "env": {
                                 "FOO": "bar",
                                 "CLAUDE_PLUGIN_ROOT": "/user/wins?",
-                                "DEEPSEEK_BUILD_PLUGIN_ROOT": "/user/wins?",
+                                "OPEN_BUILD_PLUGIN_ROOT": "/user/wins?",
                                 "CLAUDE_PLUGIN_DATA": "/user/wins?",
-                                "DEEPSEEK_BUILD_PLUGIN_DATA": "/user/wins?"
+                                "OPEN_BUILD_PLUGIN_DATA": "/user/wins?"
                             }
                         }
                     ]}
@@ -581,9 +581,9 @@ mod tests {
         // All four plugin-owned keys: plugin wins over the user's attempt.
         for (key, expected) in [
             ("CLAUDE_PLUGIN_ROOT", "/actual/plugin/root"),
-            ("DEEPSEEK_BUILD_PLUGIN_ROOT", "/actual/plugin/root"),
+            ("OPEN_BUILD_PLUGIN_ROOT", "/actual/plugin/root"),
             ("CLAUDE_PLUGIN_DATA", "/actual/plugin/data"),
-            ("DEEPSEEK_BUILD_PLUGIN_DATA", "/actual/plugin/data"),
+            ("OPEN_BUILD_PLUGIN_DATA", "/actual/plugin/data"),
         ] {
             assert_eq!(
                 spec.extra_env.get(key).map(String::as_str),

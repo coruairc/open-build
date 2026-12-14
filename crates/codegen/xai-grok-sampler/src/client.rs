@@ -45,7 +45,7 @@ use xai_grok_auth::bearer_suffix;
 
 pub use xai_grok_sampling_types::ApiBackend;
 
-/// Process-level fallback for the `x-deepseek-build-client-identifier` header.
+/// Process-level fallback for the `x-open-build-client-identifier` header.
 const DEFAULT_CLIENT_IDENTIFIER: &str = xai_grok_brand::NAME;
 
 /// Product identifier baked into User-Agent strings.
@@ -77,7 +77,7 @@ fn parse_anthropic_version(value: &str) -> Option<(u32, u32, u32)> {
 /// the client defaults supply one. The provider requires a positive value.
 const ANTHROPIC_DEFAULT_MAX_TOKENS: u32 = 8192;
 
-/// Per-request `x-deepseek-build-*` headers. Optional fields are skipped when empty/`None`.
+/// Per-request `x-open-build-*` headers. Optional fields are skipped when empty/`None`.
 struct GrokRequestHeaders<'a> {
     conv_id: &'a str,
     req_id: &'a str,
@@ -266,12 +266,12 @@ fn extract_should_retry(headers: &reqwest::header::HeaderMap) -> Option<bool> {
 
 fn extract_model_metadata(headers: &reqwest::header::HeaderMap) -> Option<ResponseModelMetadata> {
     let context_window = headers
-        .get("x-deepseek-build-context-window")
+        .get("x-open-build-context-window")
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<u64>().ok());
 
     let max_completion_tokens = headers
-        .get("x-deepseek-build-max-completion-tokens")
+        .get("x-open-build-max-completion-tokens")
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<u32>().ok());
 
@@ -379,7 +379,7 @@ const DEEPSEEK_ALLOWED_HEADERS: [HeaderName; 5] = [
 const DEEPSEEK_MESSAGES_ALLOWED_HEADERS: [&str; 3] =
     ["x-api-key", "anthropic-version", "anthropic-beta"];
 
-/// `deepseek-build/<version>`, the only User-Agent sent to DeepSeek.
+/// `open-build/<version>`, the only User-Agent sent to DeepSeek.
 fn deepseek_user_agent() -> String {
     format!("{}/{}", xai_grok_brand::NAME, xai_grok_version::VERSION)
 }
@@ -750,12 +750,12 @@ impl SamplingClient {
             &mut headers,
         );
 
-        // Add x-deepseek-build-client-version header for version gating at the proxy.
+        // Add x-open-build-client-version header for version gating at the proxy.
         if let Some(client_version) = config.client_version.as_ref()
             && let Ok(header_value) = HeaderValue::from_str(client_version)
         {
             headers.insert(
-                HeaderName::from_static("x-deepseek-build-client-version"),
+                HeaderName::from_static("x-open-build-client-version"),
                 header_value,
             );
         }
@@ -764,7 +764,7 @@ impl SamplingClient {
             && let Ok(header_value) = HeaderValue::from_str(deployment_id)
         {
             headers.insert(
-                HeaderName::from_static("x-deepseek-build-deployment-id"),
+                HeaderName::from_static("x-open-build-deployment-id"),
                 header_value,
             );
         }
@@ -773,7 +773,7 @@ impl SamplingClient {
             && let Ok(header_value) = HeaderValue::from_str(user_id)
         {
             headers.insert(
-                HeaderName::from_static("x-deepseek-build-user-id"),
+                HeaderName::from_static("x-open-build-user-id"),
                 header_value,
             );
         }
@@ -782,7 +782,7 @@ impl SamplingClient {
             && let Ok(header_value) = HeaderValue::from_str(conversation_group_id.as_ref())
         {
             headers.insert(
-                HeaderName::from_static("x-deepseek-build-conv-group-id"),
+                HeaderName::from_static("x-open-build-conv-group-id"),
                 header_value,
             );
         }
@@ -794,7 +794,7 @@ impl SamplingClient {
                 .unwrap_or_else(|| DEFAULT_CLIENT_IDENTIFIER.to_string());
             if let Ok(header_value) = HeaderValue::from_str(&client_id) {
                 headers.insert(
-                    HeaderName::from_static("x-deepseek-build-client-identifier"),
+                    HeaderName::from_static("x-open-build-client-identifier"),
                     header_value,
                 );
             }
@@ -2920,7 +2920,7 @@ mod tests {
             version: None,
         };
         let ua = user_agent_string_for(&origin);
-        // No slash between product and the deepseek-build agent product.
+        // No slash between product and the open-build agent product.
         assert!(
             ua.starts_with(&format!("my-client {}/", xai_grok_brand::NAME)),
             "{ua}"
@@ -3052,18 +3052,18 @@ mod tests {
     #[test]
     fn outbound_identity_carries_the_brand_prefix() {
         let header_names = [
-            "x-deepseek-build-conv-id",
-            "x-deepseek-build-req-id",
-            "x-deepseek-build-model-override",
-            "x-deepseek-build-session-id",
-            "x-deepseek-build-agent-id",
-            "x-deepseek-build-turn-idx",
-            "x-deepseek-build-transient-retry",
-            "x-deepseek-build-deployment-id",
-            "x-deepseek-build-user-id",
-            "x-deepseek-build-client-version",
-            "x-deepseek-build-client-identifier",
-            "x-deepseek-build-conv-group-id",
+            "x-open-build-conv-id",
+            "x-open-build-req-id",
+            "x-open-build-model-override",
+            "x-open-build-session-id",
+            "x-open-build-agent-id",
+            "x-open-build-turn-idx",
+            "x-open-build-transient-retry",
+            "x-open-build-deployment-id",
+            "x-open-build-user-id",
+            "x-open-build-client-version",
+            "x-open-build-client-identifier",
+            "x-open-build-conv-group-id",
         ];
         for name in header_names {
             assert!(
@@ -3093,11 +3093,11 @@ mod tests {
         h.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         h.insert(USER_AGENT, HeaderValue::from_static("grok-cli/1 (xai)"));
         for n in [
-            "x-deepseek-build-client-version",
-            "x-deepseek-build-client-identifier",
-            "x-deepseek-build-session-id",
-            "x-deepseek-build-conv-id",
-            "x-deepseek-build-user-id",
+            "x-open-build-client-version",
+            "x-open-build-client-identifier",
+            "x-open-build-session-id",
+            "x-open-build-conv-id",
+            "x-open-build-user-id",
             "x-grok-conv-id",
             "x-xai-client",
             "traceparent",
@@ -3115,7 +3115,7 @@ mod tests {
         assert_eq!(names, ["authorization", "content-type", "user-agent"]);
         assert_eq!(
             deepseek.get(USER_AGENT).unwrap(),
-            &format!("deepseek-build/{}", xai_grok_version::VERSION)
+            &format!("open-build/{}", xai_grok_version::VERSION)
         );
 
         let mut other = h.clone();

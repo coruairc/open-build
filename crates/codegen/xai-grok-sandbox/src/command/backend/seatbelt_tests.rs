@@ -10,8 +10,8 @@ use crate::command::git_config::GitConfigEnv;
 use crate::command::grants::{Expiry, Grant, GrantDecision, GrantId, GrantScope, GrantSubject};
 use crate::command::mode::SandboxMode;
 use crate::command::policy::{
-    DEEPSEEK_BUILD_HOME_SECRET_GLOBS, DenyEntry, EnvPolicy, NetworkPolicy, PolicyInputs,
-    ReadPolicy, SECRET_READ_DENY_DIRS, SECRET_READ_DENY_FILES, SandboxPolicy,
+    DenyEntry, EnvPolicy, NetworkPolicy, OPEN_BUILD_HOME_SECRET_GLOBS, PolicyInputs, ReadPolicy,
+    SECRET_READ_DENY_DIRS, SECRET_READ_DENY_FILES, SandboxPolicy,
 };
 use crate::command::protected::{self, Protected, ProtectedInputs};
 
@@ -1001,7 +1001,7 @@ fn the_seam_not_the_backend_refuses_a_hard_linked_protected_file() {
 
     std::fs::hard_link(&config, ws.join("alias")).expect("ln");
     let mut cmd = tokio::process::Command::new("/usr/bin/true");
-    cmd.env("GROK_W1_MARKER", "1");
+    cmd.env("OPEN_BUILD_W1_MARKER", "1");
     let err = wrap_through_the_seam(&mut cmd, &original_true(&ws), &policy)
         .expect_err("an alias refuses the wrap");
     assert!(
@@ -1014,7 +1014,9 @@ fn the_seam_not_the_backend_refuses_a_hard_linked_protected_file() {
     );
     assert_eq!(Path::new("/usr/bin/true"), cmd.as_std().get_program());
     assert!(
-        cmd.as_std().get_envs().any(|(k, _)| k == "GROK_W1_MARKER"),
+        cmd.as_std()
+            .get_envs()
+            .any(|(k, _)| k == "OPEN_BUILD_W1_MARKER"),
         "a refused wrap leaves the command untouched"
     );
 
@@ -1639,7 +1641,7 @@ fn every_secret_read_deny_follows_every_read_allow_in_both_read_modes() {
                 .map(|(name, _)| format!("(literal (param \"{name}\"))"));
             filters.push(((*rel).to_owned(), filter));
         }
-        for glob in DEEPSEEK_BUILD_HOME_SECRET_GLOBS {
+        for glob in OPEN_BUILD_HOME_SECRET_GLOBS {
             for spelling in resolved_spellings(&grok_home) {
                 let regex = crate::deny::anchored_glob_regex(&spelling, glob).expect("utf-8");
                 let filter = crate::deny::seatbelt_regex_filter(&regex);
@@ -1842,9 +1844,9 @@ fn wrap_swaps_in_sandbox_exec_and_carries_the_environment_unfiltered() {
     let command = || {
         let mut cmd = tokio::process::Command::new("/bin/echo");
         cmd.arg("ignored-original-arg");
-        cmd.env("GROK_W1_SECRET_TOKEN", "leak");
-        cmd.env("GROK_W1_KEEP", "1");
-        cmd.env_remove("GROK_W1_REMOVED");
+        cmd.env("OPEN_BUILD_W1_SECRET_TOKEN", "leak");
+        cmd.env("OPEN_BUILD_W1_KEEP", "1");
+        cmd.env_remove("OPEN_BUILD_W1_REMOVED");
         cmd
     };
     let original = OriginalArgv {
@@ -1887,13 +1889,13 @@ fn wrap_swaps_in_sandbox_exec_and_carries_the_environment_unfiltered() {
     let env = envs_of(std_cmd);
     assert_eq!(
         Some(&Some("leak".to_owned())),
-        env.get("GROK_W1_SECRET_TOKEN"),
+        env.get("OPEN_BUILD_W1_SECRET_TOKEN"),
         "the backend filters nothing: {env:?}"
     );
-    assert_eq!(Some(&Some("1".to_owned())), env.get("GROK_W1_KEEP"));
+    assert_eq!(Some(&Some("1".to_owned())), env.get("OPEN_BUILD_W1_KEEP"));
     assert_eq!(
         Some(&None),
-        env.get("GROK_W1_REMOVED"),
+        env.get("OPEN_BUILD_W1_REMOVED"),
         "a removal is carried as a removal: {env:?}"
     );
     assert_eq!(
@@ -1910,11 +1912,11 @@ fn wrap_swaps_in_sandbox_exec_and_carries_the_environment_unfiltered() {
     let env = envs_of(cmd.as_std());
     assert_eq!(
         Some(&None),
-        env.get("GROK_W1_SECRET_TOKEN"),
+        env.get("OPEN_BUILD_W1_SECRET_TOKEN"),
         "the seam removes the excluded name: {env:?}"
     );
-    assert_eq!(Some(&Some("1".to_owned())), env.get("GROK_W1_KEEP"));
-    assert_eq!(Some(&None), env.get("GROK_W1_REMOVED"));
+    assert_eq!(Some(&Some("1".to_owned())), env.get("OPEN_BUILD_W1_KEEP"));
+    assert_eq!(Some(&None), env.get("OPEN_BUILD_W1_REMOVED"));
     assert_eq!(
         Some(&Some("http://127.0.0.1:8123".to_owned())),
         env.get("HTTPS_PROXY")

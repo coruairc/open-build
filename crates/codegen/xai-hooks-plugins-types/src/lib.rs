@@ -1,6 +1,6 @@
 //! Shared DTO types for hooks/plugins ACP extensions.
 //!
-//! This crate defines the wire format for `deepseek-build/hooks/*` and `deepseek-build/plugins/*`
+//! This crate defines the wire format for `open-build/hooks/*` and `open-build/plugins/*`
 //! ACP extension methods. It is dependency-free (only `serde`) so both
 //! `xai-grok-shell` and `xai-grok-pager` can depend on it without pulling
 //! in domain logic.
@@ -38,7 +38,7 @@ pub enum PluginOrigin {
     ProjectGrok,
     /// Project `.claude/plugins/`.
     ProjectClaude,
-    /// `$DEEPSEEK_BUILD_HOME/plugins/`.
+    /// `$OPEN_BUILD_HOME/plugins/`.
     UserGrok,
     /// `~/.claude/plugins/`.
     UserClaude,
@@ -53,7 +53,7 @@ pub enum PluginOrigin {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         marketplace: Option<String>,
     },
-    /// deepseek-build's install registry (marketplace or direct git/local install).
+    /// open-build's install registry (marketplace or direct git/local install).
     MarketplaceInstall {
         /// Marketplace source display name (None for direct installs).
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -250,7 +250,7 @@ pub struct HookInfo {
     pub removable: bool,
 }
 
-/// Response for `deepseek-build/hooks/list`.
+/// Response for `open-build/hooks/list`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HooksListResponse {
@@ -317,7 +317,7 @@ pub struct PluginInfo {
     pub conflict: Option<String>,
 }
 
-/// Response for `deepseek-build/plugins/list`.
+/// Response for `open-build/plugins/list`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginsListResponse {
@@ -375,7 +375,7 @@ pub struct McpServerInfo {
     pub config_source: Option<String>,
 }
 
-/// Response for `deepseek-build/mcp/list` as consumed by the pager.
+/// Response for `open-build/mcp/list` as consumed by the pager.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpServersListResponse {
@@ -553,7 +553,7 @@ impl PluginComponents {
 // Action types
 // ---------------------------------------------------------------------------
 
-/// Request wrapper for `deepseek-build/hooks/action`.
+/// Request wrapper for `open-build/hooks/action`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HooksActionRequest {
@@ -592,7 +592,7 @@ pub enum HooksAction {
     },
 }
 
-/// Request wrapper for `deepseek-build/plugins/action`.
+/// Request wrapper for `open-build/plugins/action`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginsActionRequest {
@@ -633,7 +633,7 @@ pub enum PluginsAction {
     },
 }
 
-/// Shared action response for both `deepseek-build/hooks/action` and `deepseek-build/plugins/action`.
+/// Shared action response for both `open-build/hooks/action` and `open-build/plugins/action`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionOutcome {
@@ -1084,10 +1084,10 @@ mod tests {
 }
 
 // ---------------------------------------------------------------------------
-// Marketplace types (wire format for deepseek-build/marketplace/* ACP endpoints)
+// Marketplace types (wire format for open-build/marketplace/* ACP endpoints)
 // ---------------------------------------------------------------------------
 
-/// Response for `deepseek-build/marketplace/list`.
+/// Response for `open-build/marketplace/list`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketplaceListResponse {
@@ -1160,7 +1160,7 @@ pub struct MarketplacePluginEntry {
     pub remote_subdir: Option<String>,
 }
 
-/// Request wrapper for `deepseek-build/marketplace/action`.
+/// Request wrapper for `open-build/marketplace/action`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketplaceActionRequest {

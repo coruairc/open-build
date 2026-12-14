@@ -12,7 +12,7 @@ use crate::config::{AgentDefinition, AgentScope, BuiltinAgentName};
 use crate::error::AgentBuildError;
 use crate::prompt::context::TemplateOverride;
 
-/// Project-level agent directories to scan. `.deepseek/agents` is highest priority,
+/// Project-level agent directories to scan. `.ob/agents` is highest priority,
 /// `.grok/agents` is the legacy fallback, and `.claude/agents` is vendor compat.
 fn project_agent_subdirs() -> Vec<String> {
     xai_grok_brand::project_dir_names()
@@ -22,7 +22,7 @@ fn project_agent_subdirs() -> Vec<String> {
         .collect()
 }
 
-/// Existing project-level agent dirs (`.deepseek/agents`, `.grok/agents`, `.claude/agents`), walked from `cwd` up to the git worktree root (inclusive).
+/// Existing project-level agent dirs (`.ob/agents`, `.grok/agents`, `.claude/agents`), walked from `cwd` up to the git worktree root (inclusive).
 /// Returns `(existing dirs, git_root)`.
 /// Mirrors [`crate::plugins::project_plugin_dirs`].
 pub fn project_agent_dirs(cwd: Option<&Path>) -> (Vec<PathBuf>, Option<PathBuf>) {
@@ -174,13 +174,13 @@ fn merge_subagents(
 
 /// Discover agent definitions from the filesystem. Deduplicates by name; higher priority wins.
 /// Order: project `.grok/agents/` (cwd up to repo root), user `~/.grok`, compat `~/.claude`, then bundled.
-/// `.grok` dirs resolve from `grok_home` plus legacy `~/.grok` when `DEEPSEEK_BUILD_HOME` points elsewhere.
+/// `.grok` dirs resolve from `grok_home` plus legacy `~/.grok` when `OPEN_BUILD_HOME` points elsewhere.
 pub(crate) fn user_agent_dirs(
     home: Option<&Path>,
     grok_home: Option<&Path>,
 ) -> Vec<(std::path::PathBuf, AgentScope)> {
     // Legacy literal ~/.grok, included only when it differs from grok_home
-    // (i.e. DEEPSEEK_BUILD_HOME points elsewhere) so agents left in the old location are
+    // (i.e. OPEN_BUILD_HOME points elsewhere) so agents left in the old location are
     // still discovered and stay consistent with scope_from_path classification.
     let legacy_grok = home
         .map(|h| h.join(".grok"))
@@ -528,7 +528,7 @@ fn load_plugin_agent_definition(
     }
 }
 
-/// Expand `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_DATA}` (and the deepseek-build aliases) in a plugin agent's body so the model receives absolute paths.
+/// Expand `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_DATA}` (and the open-build aliases) in a plugin agent's body so the model receives absolute paths.
 fn substitute_plugin_vars(def: &mut AgentDefinition, plugin: &crate::plugins::LoadedPlugin) {
     // Untrusted plugins are loaded frontmatter-only (body is None), and most agents use a built-in system prompt
     // Skip computing root/data paths when there is nothing to expand
@@ -850,7 +850,7 @@ mod tests {
     #[test]
     fn deepseek_project_agent_wins_over_legacy_grok_same_name() {
         let tmp = tempfile::tempdir().unwrap();
-        for (name, dir_name) in [("legacy", ".grok/agents"), ("current", ".deepseek/agents")] {
+        for (name, dir_name) in [("legacy", ".grok/agents"), ("current", ".ob/agents")] {
             let dir = tmp.path().join(dir_name);
             fs::create_dir_all(&dir).unwrap();
             write_agent_file(&dir, "dup.md", "dup", name);
@@ -860,8 +860,8 @@ mod tests {
         assert!(
             def.source_path
                 .as_deref()
-                .is_some_and(|p| p.ends_with(".deepseek/agents/dup.md")),
-            "`.deepseek` must win; source: {:?}",
+                .is_some_and(|p| p.ends_with(".ob/agents/dup.md")),
+            "`.ob` must win; source: {:?}",
             def.source_path
         );
     }

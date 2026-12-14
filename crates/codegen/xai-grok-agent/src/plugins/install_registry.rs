@@ -157,7 +157,7 @@ impl InstallRegistry {
         let content = serde_json::to_string_pretty(self).map_err(|e| InstallError::Json {
             detail: e.to_string(),
         })?;
-        if std::env::var_os("XAI_GROK_TEST_FAIL_REGISTRY_SAVE_AFTER_SERIALIZE").is_some() {
+        if std::env::var_os("XAI_OPEN_BUILD_TEST_FAIL_REGISTRY_SAVE_AFTER_SERIALIZE").is_some() {
             return Err(InstallError::InstallFailed {
                 detail: "test-injected registry save failure".into(),
             });
@@ -383,7 +383,7 @@ pub enum InstallError {
 
     #[error(
         "refusing unpinned remote plugin code for '{plugin}' from {url}: \
-         marketplace.require_sha / DEEPSEEK_BUILD_MARKETPLACE_REQUIRE_SHA is enabled and \
+         marketplace.require_sha / OPEN_BUILD_MARKETPLACE_REQUIRE_SHA is enabled and \
          no full commit sha (40/64 hex) is pinned"
     )]
     UnpinnedRemoteRefused { plugin: String, url: String },

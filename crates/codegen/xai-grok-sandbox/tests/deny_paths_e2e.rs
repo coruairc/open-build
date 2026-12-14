@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 const SCENARIO_ENV: &str = "SANDBOX_E2E_SCENARIO";
 const WORKSPACE_ENV: &str = "SANDBOX_E2E_WORKSPACE";
-const DEEPSEEK_BUILD_HOME_ENV: &str = "SANDBOX_E2E_DEEPSEEK_BUILD_HOME";
+const OPEN_BUILD_HOME_ENV: &str = "SANDBOX_E2E_OPEN_BUILD_HOME";
 const HOME_ENV: &str = "SANDBOX_E2E_HOME";
 const PROFILE_ENV: &str = "SANDBOX_E2E_PROFILE";
 const TARGETS_ENV: &str = "SANDBOX_E2E_TARGETS";
@@ -21,9 +21,9 @@ const REQUIRE_ENV: &str = "SANDBOX_E2E_REQUIRE_ENFORCEMENT";
 fn apply_fixture_env(cmd: &mut Command, home: &Path, grok_home: &Path, workspace: &Path) {
     cmd.env(WORKSPACE_ENV, workspace.as_os_str())
         .env(HOME_ENV, home.as_os_str())
-        .env(DEEPSEEK_BUILD_HOME_ENV, grok_home.as_os_str())
+        .env(OPEN_BUILD_HOME_ENV, grok_home.as_os_str())
         .env("HOME", home.as_os_str())
-        .env("DEEPSEEK_BUILD_HOME", grok_home.as_os_str());
+        .env("OPEN_BUILD_HOME", grok_home.as_os_str());
 }
 /// Re-invoke this test binary as a subprocess driving `profile` over `targets` (denied) and `controls` (must stay readable).
 /// `postlaunch` paths are created AFTER apply to exercise the macOS runtime-regex (post-launch) coverage.
@@ -227,11 +227,10 @@ fn subprocess_entry() {
     let workspace = dunce::canonicalize(&workspace).expect("canonicalize workspace");
     let workspace = workspace.as_path();
     let home = PathBuf::from(std::env::var(HOME_ENV).expect(HOME_ENV));
-    let grok_home =
-        PathBuf::from(std::env::var(DEEPSEEK_BUILD_HOME_ENV).expect(DEEPSEEK_BUILD_HOME_ENV));
+    let grok_home = PathBuf::from(std::env::var(OPEN_BUILD_HOME_ENV).expect(OPEN_BUILD_HOME_ENV));
     unsafe {
         std::env::set_var("HOME", &home);
-        std::env::set_var("DEEPSEEK_BUILD_HOME", &grok_home);
+        std::env::set_var("OPEN_BUILD_HOME", &grok_home);
     }
     match scenario.as_str() {
         "block_deny" => subprocess_block_deny(workspace),
@@ -443,7 +442,7 @@ fn subprocess_hook_write_deny_marker_spoof(_grok_home: &Path) {
     #[cfg(target_os = "linux")]
     {
         unsafe {
-            std::env::set_var("__GROK_INSIDE_BWRAP", "1");
+            std::env::set_var("__OPEN_BUILD_INSIDE_BWRAP", "1");
         }
         match xai_grok_sandbox::verify_hook_write_deny_enforced() {
             Ok(()) => {
@@ -478,7 +477,7 @@ fn subprocess_read_deny_marker_spoof(workspace: &Path) {
     #[cfg(target_os = "linux")]
     {
         unsafe {
-            std::env::set_var("__GROK_INSIDE_BWRAP", "1");
+            std::env::set_var("__OPEN_BUILD_INSIDE_BWRAP", "1");
         }
         let profile = profile_from_env();
         match xai_grok_sandbox::verify_read_deny_enforced(&profile, workspace) {
@@ -652,7 +651,7 @@ fn subprocess_socket_parent_unsearchable(workspace: &Path) {
     // Literal: the constant is crate-private and this is a black-box integration test.
     if let Some((_, value)) = command
         .get_envs()
-        .find(|(key, _)| *key == "__GROK_BWRAP_RUNTIME_SOCKET_DENY")
+        .find(|(key, _)| *key == "__OPEN_BUILD_BWRAP_RUNTIME_SOCKET_DENY")
     {
         let handed = value
             .map(|v| v.to_string_lossy().into_owned())
@@ -667,8 +666,7 @@ fn subprocess_socket_parent_unsearchable(workspace: &Path) {
 }
 /// Workspace-profile Grok-owned hook write-deny probes (existing sources and first-run).
 fn subprocess_hook_write_deny(workspace: &Path, first_run: bool) {
-    let home =
-        PathBuf::from(std::env::var(DEEPSEEK_BUILD_HOME_ENV).expect(DEEPSEEK_BUILD_HOME_ENV));
+    let home = PathBuf::from(std::env::var(OPEN_BUILD_HOME_ENV).expect(OPEN_BUILD_HOME_ENV));
     let profile = xai_grok_sandbox::ProfileName::Workspace;
     subprocess_profile_and_bwrap_reexec(&profile, workspace);
     let mut sandbox = xai_grok_sandbox::SandboxManager::new(profile, workspace);
@@ -854,7 +852,7 @@ fn subprocess_hook_write_deny(workspace: &Path, first_run: bool) {
     eprintln!("OK: hook write-deny e2e passed");
     std::process::exit(0);
 }
-/// Create isolated HOME and DEEPSEEK_BUILD_HOME fixture dirs for a scenario.
+/// Create isolated HOME and OPEN_BUILD_HOME fixture dirs for a scenario.
 fn fixture_homes(
     tag: &str,
 ) -> (
@@ -1009,7 +1007,7 @@ fn deny_globs_block_read_write_rename() {
         &["late.pem"],
     );
 }
-/// Spoofing `__GROK_INSIDE_BWRAP` must not pass read-deny verification while a denied path is readable.
+/// Spoofing `__OPEN_BUILD_INSIDE_BWRAP` must not pass read-deny verification while a denied path is readable.
 /// Uses a devbox-extending restrict-network profile, the shape hook write-deny verification does not cover.
 #[test]
 #[cfg(target_os = "linux")]
@@ -1068,7 +1066,7 @@ fn read_deny_forged_mounts_are_refused() {
     let output = cmd
         .env(SCENARIO_ENV, "read_deny_forged_mounts")
         .env(PROFILE_ENV, "forged")
-        .env("__GROK_INSIDE_BWRAP", "1")
+        .env("__OPEN_BUILD_INSIDE_BWRAP", "1")
         .args(["--bind", "/", "/"])
         .arg("--ro-bind")
         .arg(&sentinel)
@@ -1141,7 +1139,7 @@ fn devbox_marker_spoof_does_not_skip_enforcement() {
     let mut cmd = Command::new("bwrap");
     apply_fixture_env(&mut cmd, &home, &grok, &workspace);
     cmd.env(SCENARIO_ENV, "devbox_marker_spoof")
-        .env("__GROK_INSIDE_BWRAP", "1")
+        .env("__OPEN_BUILD_INSIDE_BWRAP", "1")
         .args(["--bind", "/", "/"])
         .args(["--bind", &fake_sys_s, "/sys"]);
     if stage_data {

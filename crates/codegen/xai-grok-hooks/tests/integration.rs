@@ -444,7 +444,7 @@ async fn new_event_types_fire_and_receive_correct_envelope() {
 }
 
 /// Regression: a user JSON hook that declares `env` values for runner-reserved keys must not spoof those values inside the spawned child.
-/// The reserved keys are `DEEPSEEK_BUILD_HOOK_EVENT`, `DEEPSEEK_BUILD_HOOK_NAME`, `DEEPSEEK_BUILD_SESSION_ID`, `DEEPSEEK_BUILD_WORKSPACE_ROOT`, and `CLAUDE_PROJECT_DIR`.
+/// The reserved keys are `OPEN_BUILD_HOOK_EVENT`, `OPEN_BUILD_HOOK_NAME`, `OPEN_BUILD_SESSION_ID`, `OPEN_BUILD_WORKSPACE_ROOT`, and `CLAUDE_PROJECT_DIR`.
 /// The runner-injected vars always win at spawn time.
 #[tokio::test]
 async fn runner_injected_vars_override_extra_env_at_spawn() {
@@ -452,7 +452,7 @@ async fn runner_injected_vars_override_extra_env_at_spawn() {
     let output_file = dir.path().join("envcap.txt");
 
     let cmd = format!(
-        r#"echo "EVENT=$DEEPSEEK_BUILD_HOOK_EVENT" > {f}; echo "NAME=$DEEPSEEK_BUILD_HOOK_NAME" >> {f}; echo "SESSION=$DEEPSEEK_BUILD_SESSION_ID" >> {f}; echo "ROOT=$DEEPSEEK_BUILD_WORKSPACE_ROOT" >> {f}; echo "PROJ=$CLAUDE_PROJECT_DIR" >> {f}; echo "USER_KEY=$USER_KEY" >> {f}; echo '{{"decision":"allow"}}'"#,
+        r#"echo "EVENT=$OPEN_BUILD_HOOK_EVENT" > {f}; echo "NAME=$OPEN_BUILD_HOOK_NAME" >> {f}; echo "SESSION=$OPEN_BUILD_SESSION_ID" >> {f}; echo "ROOT=$OPEN_BUILD_WORKSPACE_ROOT" >> {f}; echo "PROJ=$CLAUDE_PROJECT_DIR" >> {f}; echo "USER_KEY=$USER_KEY" >> {f}; echo '{{"decision":"allow"}}'"#,
         f = output_file.display(),
     );
 
@@ -466,10 +466,10 @@ async fn runner_injected_vars_override_extra_env_at_spawn() {
                             "command": cmd,
                             // Spoof every reserved key and add a non-reserved one that should be preserved
                             "env": {
-                                "DEEPSEEK_BUILD_HOOK_EVENT": "spoofed_event",
-                                "DEEPSEEK_BUILD_HOOK_NAME": "spoofed_name",
-                                "DEEPSEEK_BUILD_SESSION_ID": "spoofed_session",
-                                "DEEPSEEK_BUILD_WORKSPACE_ROOT": "/spoofed/root",
+                                "OPEN_BUILD_HOOK_EVENT": "spoofed_event",
+                                "OPEN_BUILD_HOOK_NAME": "spoofed_name",
+                                "OPEN_BUILD_SESSION_ID": "spoofed_session",
+                                "OPEN_BUILD_WORKSPACE_ROOT": "/spoofed/root",
                                 "CLAUDE_PROJECT_DIR": "/spoofed/project",
                                 "USER_KEY": "user_value_kept"
                             }
@@ -501,27 +501,27 @@ async fn runner_injected_vars_override_extra_env_at_spawn() {
     let captured = std::fs::read_to_string(&output_file).unwrap();
     assert!(
         captured.contains("EVENT=pre_tool_use"),
-        "DEEPSEEK_BUILD_HOOK_EVENT must reflect the real event, got:\n{captured}"
+        "OPEN_BUILD_HOOK_EVENT must reflect the real event, got:\n{captured}"
     );
     assert!(
         !captured.contains("EVENT=spoofed_event"),
-        "spoofed DEEPSEEK_BUILD_HOOK_EVENT must NOT leak through, got:\n{captured}"
+        "spoofed OPEN_BUILD_HOOK_EVENT must NOT leak through, got:\n{captured}"
     );
     assert!(
         captured.contains(&format!("SESSION={real_session}")),
-        "DEEPSEEK_BUILD_SESSION_ID must reflect the real session, got:\n{captured}"
+        "OPEN_BUILD_SESSION_ID must reflect the real session, got:\n{captured}"
     );
     assert!(
         !captured.contains("SESSION=spoofed_session"),
-        "spoofed DEEPSEEK_BUILD_SESSION_ID must NOT leak through"
+        "spoofed OPEN_BUILD_SESSION_ID must NOT leak through"
     );
     assert!(
         captured.contains(&format!("ROOT={real_workspace}")),
-        "DEEPSEEK_BUILD_WORKSPACE_ROOT must reflect the real workspace root, got:\n{captured}"
+        "OPEN_BUILD_WORKSPACE_ROOT must reflect the real workspace root, got:\n{captured}"
     );
     assert!(
         !captured.contains("ROOT=/spoofed/root"),
-        "spoofed DEEPSEEK_BUILD_WORKSPACE_ROOT must NOT leak through"
+        "spoofed OPEN_BUILD_WORKSPACE_ROOT must NOT leak through"
     );
     assert!(
         captured.contains(&format!("PROJ={real_workspace}")),

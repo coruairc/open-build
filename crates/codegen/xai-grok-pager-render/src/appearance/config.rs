@@ -336,7 +336,7 @@ pub struct AnimationConfig {
     /// Lower is a faster wave; higher is slower and smoother. Default: 32.
     pub wave_rows: u16,
     /// Show an FPS counter overlay in the top-right corner (debug/dev builds only).
-    /// Also enabled by the `GROK_FPS=1` env var. Default: false.
+    /// Also enabled by the `OPEN_BUILD_FPS=1` env var. Default: false.
     pub show_fps: bool,
 }
 
@@ -926,7 +926,7 @@ pub struct RawAnimationConfig {
     /// Lower = faster wave, higher = slower/smoother wave. Default: 32.
     pub wave_rows: u16,
     /// Show an FPS counter overlay in the top-right corner.
-    /// Requires a debug build. Also enabled by GROK_FPS=1 env var. Default: false.
+    /// Requires a debug build. Also enabled by OPEN_BUILD_FPS=1 env var. Default: false.
     pub show_fps: bool,
 }
 
@@ -1640,7 +1640,7 @@ impl RawAppearanceConfig {
         let pager_path = crate::util::display_user_grok_path("pager.toml");
         let header = format!(
             "\
-# deepseek-build Pager Appearance Configuration ({pager_path})
+# open-build Pager Appearance Configuration ({pager_path})
 # Every value below is a commented-out built-in default: uncomment a line and
 # save to override it. Values left commented track future default changes.
 # Delete the file to regenerate this template.
@@ -1779,7 +1779,7 @@ pub fn persist_respect_manual_folds(enabled: bool) -> std::io::Result<()> {
     if xai_grok_config::user_grok_home().is_none() {
         return Err(Error::new(
             ErrorKind::NotFound,
-            "no user deepseek-build home resolved; refusing to write a cwd-relative pager.toml \
+            "no user open-build home resolved; refusing to write a cwd-relative pager.toml \
              that startup would never read",
         ));
     }
@@ -1865,8 +1865,7 @@ mod tests {
     #[serial_test::serial]
     fn persist_respect_manual_folds_writes_through_symlink() {
         let dir = tempfile::tempdir().unwrap();
-        let _home =
-            xai_grok_env::EnvVarGuard::set("DEEPSEEK_BUILD_HOME", dir.path().to_str().unwrap());
+        let _home = xai_grok_env::EnvVarGuard::set("OPEN_BUILD_HOME", dir.path().to_str().unwrap());
         let target = dir.path().join("dotfiles").join("pager.toml");
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();
         std::fs::write(&target, "[scrollback.scroll]\nanchor_on_fold = false\n").unwrap();

@@ -1,4 +1,4 @@
-//! Config-resolved automatic model routing for DeepSeek Build.
+//! Config-resolved automatic model routing for Open Build.
 //!
 //! DeepSeek exposes a small/fast model (`deepseek-flash`) and a stronger reasoning
 //! model (`deepseek-v4-pro`). This module turns a user-selected policy into a

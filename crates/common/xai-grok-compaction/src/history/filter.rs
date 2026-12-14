@@ -1,7 +1,7 @@
 //! Item filtering and user-query extraction for history compaction —
 //! generic over [`CompactionItem`] / [`CompactionItemBuilder`].
 //!
-//! Behavior is byte-for-byte identical for deepseek-build chat (`T = Arc<GrokTurn>`).
+//! Behavior is byte-for-byte identical for open-build chat (`T = Arc<GrokTurn>`).
 
 use tracing::info;
 

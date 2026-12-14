@@ -3,7 +3,7 @@ license = "Apache-2.0"
 name = "xai-grok-telemetry"
 version = "0.1.0"
 edition.workspace = true
-description = "Telemetry engine: local structured logging and event types for deepseek-build sessions"
+description = "Telemetry engine: local structured logging and event types for open-build sessions"
 authors = ["xAI"]
 
 [features]

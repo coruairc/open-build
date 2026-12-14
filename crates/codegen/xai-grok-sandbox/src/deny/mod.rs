@@ -203,7 +203,7 @@ pub(crate) fn apply_write_deny_paths_to_capability_set(
         let _ = caps.remove_exact_file_caps_for_paths(&rule_paths);
         tracing::info!(
             count = entries.len(),
-            "Applied Seatbelt write-deny for deepseek-build-owned direct hook sources"
+            "Applied Seatbelt write-deny for open-build-owned direct hook sources"
         );
     }
     #[cfg(target_os = "linux")]
@@ -344,11 +344,11 @@ mod tests {
         let pin = ancestors_within_writable_roots(&leaf, &roots);
         assert!(
             pin.iter().any(|p| p == &sessions),
-            "must pin sessions under DEEPSEEK_BUILD_HOME: {pin:?}"
+            "must pin sessions under OPEN_BUILD_HOME: {pin:?}"
         );
         assert!(
             pin.iter().any(|p| p == &grok),
-            "must pin DEEPSEEK_BUILD_HOME grant root: {pin:?}"
+            "must pin OPEN_BUILD_HOME grant root: {pin:?}"
         );
         assert!(
             !pin.iter().any(|p| p == &tmp),

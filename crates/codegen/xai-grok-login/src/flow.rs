@@ -73,7 +73,7 @@ impl LoginTransportOverride {
         }
     }
 }
-/// How login presents itself; sent to the TUI via `deepseek-build/auth/get_url`.
+/// How login presents itself; sent to the TUI via `open-build/auth/get_url`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuthUrlMode {
     /// Loopback-callback flow: the TUI shows a copyable URL and a paste box.
@@ -84,7 +84,7 @@ pub enum AuthUrlMode {
     Device,
 }
 impl AuthUrlMode {
-    /// Wire string for the `deepseek-build/auth/get_url` ACP response.
+    /// Wire string for the `open-build/auth/get_url` ACP response.
     pub fn as_wire_str(self) -> &'static str {
         match self {
             Self::Loopback => "loopback",
@@ -107,7 +107,7 @@ pub struct AuthChannels {
     pub url_tx: Option<oneshot::Sender<AuthUrlInfo>>,
     pub code_rx: mpsc::Receiver<String>,
 }
-/// Sets no `GROK_AUTH_EXPIRED`: operator binaries, which live outside this repo, read that variable as "headless, don't prompt" and decline the run.
+/// Sets no `OPEN_BUILD_AUTH_EXPIRED`: operator binaries, which live outside this repo, read that variable as "headless, don't prompt" and decline the run.
 pub async fn run_external_auth_provider(
     command: &str,
     auth_manager: &Arc<AuthManager>,
@@ -866,7 +866,7 @@ mod tests {
         let nested = abandoned.context("Login failed. Please try again.");
         assert!(login_failure_event(&nested).is_none());
     }
-    /// Run `f` with `GROK_LOGIN_DEVICE_FLOW` set to `value` (unset for `None`).
+    /// Run `f` with `OPEN_BUILD_LOGIN_DEVICE_FLOW` set to `value` (unset for `None`).
     /// `EnvVarGuard` serializes the process env and restores it on drop, so `resolve_device_flow` reads the env tier from a known state.
     fn oidc_session(key: &str, refresh: Option<&str>) -> GrokAuth {
         GrokAuth {
@@ -922,7 +922,7 @@ mod tests {
     }
     #[tokio::test]
     async fn interactive_login_carries_no_expired_flag_even_over_a_stale_credential() {
-        let echo_env = "printf '%s' \"e=${GROK_AUTH_EXPIRED:-unset}\"";
+        let echo_env = "printf '%s' \"e=${OPEN_BUILD_AUTH_EXPIRED:-unset}\"";
         let dir = tempfile::tempdir().unwrap();
         let mgr = Arc::new(
             AuthManager::new(dir.path(), GrokComConfig::default())
@@ -943,8 +943,7 @@ mod tests {
     /// The script is the one published in `README.md`, which operators copy.
     #[tokio::test]
     async fn a_provider_written_to_the_published_contract_can_sign_in_after_an_expiry() {
-        let conforming =
-            r#"if [ "$GROK_AUTH_EXPIRED" = "1" ]; then exit 1; else printf '%s' sso-token; fi"#;
+        let conforming = r#"if [ "$OPEN_BUILD_AUTH_EXPIRED" = "1" ]; then exit 1; else printf '%s' sso-token; fi"#;
         let dir = tempfile::tempdir().unwrap();
         let mgr = Arc::new(
             AuthManager::new(dir.path(), GrokComConfig::default())
@@ -1238,7 +1237,7 @@ mod tests {
         };
         assert_eq!(
             extract(
-                "Visit the following link to sign into deepseek-build: https://auth.example.com/login?code=abc"
+                "Visit the following link to sign into open-build: https://auth.example.com/login?code=abc"
             ),
             "https://auth.example.com/login?code=abc"
         );

@@ -40,7 +40,7 @@ pub use streaming_local_terminal::{
 pub const DEFAULT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 pub const DEFAULT_OUTPUT_BYTE_LIMIT: usize = 30_000;
 
-/// Resolved absolute path to bash. On Unix uses the `xai_grok_config` cascade (`$DEEPSEEK_BUILD_SHELL` > `$SHELL` > `which` > common dirs > `/bin/bash`), cached process-wide. On non-Unix returns `"/bin/bash"`.
+/// Resolved absolute path to bash. On Unix uses the `xai_grok_config` cascade (`$OPEN_BUILD_SHELL` > `$SHELL` > `which` > common dirs > `/bin/bash`), cached process-wide. On non-Unix returns `"/bin/bash"`.
 /// Every caller in this crate is gated behind `#[cfg(unix)]`, so the non-Unix value should not be observed in practice.
 pub(crate) fn default_shell_path() -> &'static str {
     #[cfg(unix)]
@@ -149,7 +149,7 @@ pub fn color_env() -> std::collections::HashMap<String, String> {
 }
 
 /// Returns environment variables that disable colors and ANSI escape codes in CLI tool output.
-/// Used when the client sets `deepseek-build/bashOutputNoColor: true` (e.g. xai-grok-pager which renders its own UI and doesn't need raw ANSI codes).
+/// Used when the client sets `open-build/bashOutputNoColor: true` (e.g. xai-grok-pager which renders its own UI and doesn't need raw ANSI codes).
 /// Follows the <https://no-color.org/> convention plus tool-specific overrides.
 pub fn no_color_env() -> std::collections::HashMap<String, String> {
     std::collections::HashMap::from([

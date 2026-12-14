@@ -105,7 +105,7 @@ pub fn has_xai_api_key_env() -> bool {
 /// credentials file.
 ///
 /// `load_saved` is injected so tests can exercise precedence without touching
-/// the process-wide deepseek-build home.
+/// the process-wide open-build home.
 pub fn resolve_xai_api_key_with(
     load_saved: impl FnOnce() -> Result<Option<String>, crate::credentials_store::CredentialsError>,
 ) -> Result<Option<String>, crate::credentials_store::CredentialsError> {

@@ -367,12 +367,12 @@ pub(crate) fn refusal_note(server_name: &str, refusal: ElicitationRefusal) -> St
         ElicitationRefusal::Withdrawn => {
             "the server stopped waiting before the user answered (it may have timed out)"
         }
-        ElicitationRefusal::Unshown => "deepseek-build could not show the request to the user",
+        ElicitationRefusal::Unshown => "open-build could not show the request to the user",
     };
     let server_name =
         xai_grok_tools::util::truncate_str_with_marker(server_name, MAX_NOTE_SERVER_NAME_BYTES);
     format!(
-        "[deepseek-build] MCP server \"{server_name}\" asked the user for input while this call was running and {outcome}. \
+        "[open-build] MCP server \"{server_name}\" asked the user for input while this call was running and {outcome}. \
          Do not assume the requested action was performed; tell the user and ask before retrying."
     )
 }
@@ -1033,7 +1033,7 @@ mod tests {
         assert_eq!(expected(&[]), annotated(call).await);
     }
 
-    /// An `deepseek-build/mcp/call` or resource read on the same client makes an untagged input request ambiguous.
+    /// An `open-build/mcp/call` or resource read on the same client makes an untagged input request ambiguous.
     #[tokio::test]
     async fn outbound_request_keeps_an_untagged_elicitation_off_the_tool_call() {
         let (inbox, bridge) = installed_bridge();

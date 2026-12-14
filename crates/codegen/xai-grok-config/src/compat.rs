@@ -90,7 +90,7 @@ impl CompatCell {
         self.remote_key
     }
 
-    /// Whether deepseek-build currently implements this compatibility surface. Codex non-session cells remain
+    /// Whether open-build currently implements this compatibility surface. Codex non-session cells remain
     /// reserved in the registry so their config shape is stable, but runtime discovery does not
     /// consume them.
     pub const fn is_runtime_supported(self) -> bool {
@@ -105,109 +105,109 @@ pub const COMPAT_CELLS: [CompatCell; 18] = [
     CompatCell::new(
         CompatVendor::Cursor,
         CompatSurface::Skills,
-        "DEEPSEEK_BUILD_CURSOR_SKILLS_ENABLED",
+        "OPEN_BUILD_CURSOR_SKILLS_ENABLED",
         Some(CompatRemoteKey::CursorSkills),
     ),
     CompatCell::new(
         CompatVendor::Cursor,
         CompatSurface::Rules,
-        "DEEPSEEK_BUILD_CURSOR_RULES_ENABLED",
+        "OPEN_BUILD_CURSOR_RULES_ENABLED",
         Some(CompatRemoteKey::CursorRules),
     ),
     CompatCell::new(
         CompatVendor::Cursor,
         CompatSurface::Agents,
-        "DEEPSEEK_BUILD_CURSOR_AGENTS_ENABLED",
+        "OPEN_BUILD_CURSOR_AGENTS_ENABLED",
         Some(CompatRemoteKey::CursorAgents),
     ),
     CompatCell::new(
         CompatVendor::Cursor,
         CompatSurface::Mcps,
-        "DEEPSEEK_BUILD_CURSOR_MCPS_ENABLED",
+        "OPEN_BUILD_CURSOR_MCPS_ENABLED",
         Some(CompatRemoteKey::CursorMcps),
     ),
     CompatCell::new(
         CompatVendor::Cursor,
         CompatSurface::Hooks,
-        "DEEPSEEK_BUILD_CURSOR_HOOKS_ENABLED",
+        "OPEN_BUILD_CURSOR_HOOKS_ENABLED",
         Some(CompatRemoteKey::CursorHooks),
     ),
     CompatCell::new(
         CompatVendor::Cursor,
         CompatSurface::Sessions,
-        "GROK_CURSOR_SESSIONS_ENABLED",
+        "OPEN_BUILD_CURSOR_SESSIONS_ENABLED",
         Some(CompatRemoteKey::CursorSessions),
     ),
     CompatCell::new(
         CompatVendor::Claude,
         CompatSurface::Skills,
-        "DEEPSEEK_BUILD_CLAUDE_SKILLS_ENABLED",
+        "OPEN_BUILD_CLAUDE_SKILLS_ENABLED",
         Some(CompatRemoteKey::ClaudeSkills),
     ),
     CompatCell::new(
         CompatVendor::Claude,
         CompatSurface::Rules,
-        "DEEPSEEK_BUILD_CLAUDE_RULES_ENABLED",
+        "OPEN_BUILD_CLAUDE_RULES_ENABLED",
         Some(CompatRemoteKey::ClaudeRules),
     ),
     CompatCell::new(
         CompatVendor::Claude,
         CompatSurface::Agents,
-        "DEEPSEEK_BUILD_CLAUDE_AGENTS_ENABLED",
+        "OPEN_BUILD_CLAUDE_AGENTS_ENABLED",
         Some(CompatRemoteKey::ClaudeAgents),
     ),
     CompatCell::new(
         CompatVendor::Claude,
         CompatSurface::Mcps,
-        "DEEPSEEK_BUILD_CLAUDE_MCPS_ENABLED",
+        "OPEN_BUILD_CLAUDE_MCPS_ENABLED",
         Some(CompatRemoteKey::ClaudeMcps),
     ),
     CompatCell::new(
         CompatVendor::Claude,
         CompatSurface::Hooks,
-        "DEEPSEEK_BUILD_CLAUDE_HOOKS_ENABLED",
+        "OPEN_BUILD_CLAUDE_HOOKS_ENABLED",
         Some(CompatRemoteKey::ClaudeHooks),
     ),
     CompatCell::new(
         CompatVendor::Claude,
         CompatSurface::Sessions,
-        "GROK_CLAUDE_SESSIONS_ENABLED",
+        "OPEN_BUILD_CLAUDE_SESSIONS_ENABLED",
         Some(CompatRemoteKey::ClaudeSessions),
     ),
     CompatCell::new(
         CompatVendor::Codex,
         CompatSurface::Skills,
-        "GROK_CODEX_SKILLS_ENABLED",
+        "OPEN_BUILD_CODEX_SKILLS_ENABLED",
         None,
     ),
     CompatCell::new(
         CompatVendor::Codex,
         CompatSurface::Rules,
-        "GROK_CODEX_RULES_ENABLED",
+        "OPEN_BUILD_CODEX_RULES_ENABLED",
         None,
     ),
     CompatCell::new(
         CompatVendor::Codex,
         CompatSurface::Agents,
-        "GROK_CODEX_AGENTS_ENABLED",
+        "OPEN_BUILD_CODEX_AGENTS_ENABLED",
         None,
     ),
     CompatCell::new(
         CompatVendor::Codex,
         CompatSurface::Mcps,
-        "GROK_CODEX_MCPS_ENABLED",
+        "OPEN_BUILD_CODEX_MCPS_ENABLED",
         None,
     ),
     CompatCell::new(
         CompatVendor::Codex,
         CompatSurface::Hooks,
-        "GROK_CODEX_HOOKS_ENABLED",
+        "OPEN_BUILD_CODEX_HOOKS_ENABLED",
         None,
     ),
     CompatCell::new(
         CompatVendor::Codex,
         CompatSurface::Sessions,
-        "GROK_CODEX_SESSIONS_ENABLED",
+        "OPEN_BUILD_CODEX_SESSIONS_ENABLED",
         Some(CompatRemoteKey::CodexSessions),
     ),
 ];
@@ -332,7 +332,7 @@ pub struct CompatSessions {
     pub codex: bool,
 }
 
-/// The `GROK_<VENDOR>_<SURFACE>_ENABLED` values set in the environment, which outrank every other
+/// The `OPEN_BUILD_<VENDOR>_<SURFACE>_ENABLED` values set in the environment, which outrank every other
 /// source of their cell.
 #[derive(Debug, Clone, Default)]
 pub struct CompatEnv {

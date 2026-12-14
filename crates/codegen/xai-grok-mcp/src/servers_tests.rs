@@ -121,7 +121,10 @@ fn is_figma_mcp_matches_name_and_host() {
     assert!(is_figma_mcp("figma", "https://example.com/mcp"));
     assert!(is_figma_mcp("Figma", "https://example.com/mcp"));
     assert!(is_figma_mcp("grok_com_figma", "https://example.com/mcp"));
-    assert!(is_figma_mcp("GROK_COM_FIGMA", "https://example.com/mcp"));
+    assert!(is_figma_mcp(
+        "OPEN_BUILD_COM_FIGMA",
+        "https://example.com/mcp"
+    ));
     assert!(is_figma_mcp("grok_com_FIGMA", "https://example.com/mcp"));
     assert!(is_figma_mcp("other", "https://mcp.figma.com/mcp"));
     assert!(is_figma_mcp("other", "https://figma.com/mcp"));
@@ -4903,16 +4906,13 @@ async fn session_spawn_sends_zero_network_requests() {
 #[test]
 fn apply_stdio_env_session_id_cannot_be_shadowed() {
     let mut cmd = Command::new("true");
-    let env = vec![acp::EnvVariable::new(
-        "DEEPSEEK_BUILD_SESSION_ID",
-        "spoofed",
-    )];
+    let env = vec![acp::EnvVariable::new("OPEN_BUILD_SESSION_ID", "spoofed")];
     apply_stdio_env(&mut cmd, &env, Some("sess-real"));
 
     let value = cmd
         .as_std()
         .get_envs()
-        .find(|(k, _)| *k == "DEEPSEEK_BUILD_SESSION_ID")
+        .find(|(k, _)| *k == "OPEN_BUILD_SESSION_ID")
         .and_then(|(_, v)| v)
         .map(|v| v.to_string_lossy().into_owned());
     assert_eq!(value.as_deref(), Some("sess-real"));
@@ -4939,7 +4939,7 @@ async fn grok_agent_id_header_rejects_invalid_session_id() {
     assert!(
         error
             .to_string()
-            .contains(&format!("invalid {GROK_AGENT_ID_HEADER} value"))
+            .contains(&format!("invalid {OPEN_BUILD_AGENT_ID_HEADER} value"))
     );
 }
 

@@ -570,7 +570,7 @@ struct ErrorBody {
     code: Option<String>,
 }
 
-/// Flat error from the deepseek-build proxy/gateway: `{"code": "...", "error": "..."}`. Flat bodies with a non-string code (e.g.
+/// Flat error from the open-build proxy/gateway: `{"code": "...", "error": "..."}`. Flat bodies with a non-string code (e.g.
 /// `{"code":429,"error":"... [WKE=...]"}`) must keep failing this parse so they reach the provider fallback. The fallback
 /// strips `[WKE=...]` markers and lifts slugs; routing them through the rigid path would leak raw markers to users.
 #[derive(Debug, Deserialize)]
@@ -647,24 +647,24 @@ pub fn status_user_message(status: StatusCode) -> String {
     match status.as_u16() {
         code @ 502..=504 => {
             format!(
-                "deepseek-build is temporarily unavailable. Please try again in a moment. (HTTP {code})."
+                "open-build is temporarily unavailable. Please try again in a moment. (HTTP {code})."
             )
         }
         // Upstream capacity, not an edge failure; see [`SamplingError::is_overloaded`]
         code @ 529 => {
             format!(
-                "deepseek-build is temporarily overloaded. Please try again in a moment. (HTTP {code})."
+                "open-build is temporarily overloaded. Please try again in a moment. (HTTP {code})."
             )
         }
         // Cloudflare edge: origin unreachable or timed out (520-524), or an edge-side 1xxx failure (530)
         code @ 520..=524 | code @ 530 => {
             format!(
-                "Connection to deepseek-build timed out or was interrupted. Please try again. (HTTP {code})."
+                "Connection to open-build timed out or was interrupted. Please try again. (HTTP {code})."
             )
         }
         // Cloudflare origin TLS (handshake / invalid certificate); not transient
         code @ 525 | code @ 526 => {
-            format!("Secure connection to deepseek-build failed. (HTTP {code}).")
+            format!("Secure connection to open-build failed. (HTTP {code}).")
         }
         code if status.is_server_error() => {
             format!("Something went wrong on the server (HTTP {code}).")

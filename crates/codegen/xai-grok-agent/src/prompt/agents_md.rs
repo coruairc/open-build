@@ -32,7 +32,7 @@ pub struct AgentConfigFile {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InstructionSource {
-    /// `$DEEPSEEK_BUILD_HOME` and the vendor homes.
+    /// `$OPEN_BUILD_HOME` and the vendor homes.
     Home,
     /// `[paths] extra_rule_dirs`: user-listed, so neither trust-gated nor gitignore-filtered.
     Configured,
@@ -371,7 +371,7 @@ pub fn format_agents_md_section(configs: &[AgentConfigFile]) -> Option<String> {
 pub const LEGACY_AGENTS_MD_REMINDER_PREFIX: &str =
     "\n\n<system-reminder>\nAs you answer the user's questions, you can use the following context";
 
-/// Open/close `system-reminder` (deepseek-build) or `system_reminder` (Cursor/IDE), case-insensitive.
+/// Open/close `system-reminder` (open-build) or `system_reminder` (Cursor/IDE), case-insensitive.
 /// Shared with unit tests so CI fails if the pattern is ever invalid or too narrow.
 const SYSTEM_REMINDER_TAG_PATTERN: &str = r"(?i)<(\s*/?\s*system[-_]reminder)";
 
