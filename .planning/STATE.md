@@ -5,16 +5,16 @@ milestone_name: Open Build
 current_phase: 8
 current_phase_name: Rename Foundation + Internal GROK_* Codemod
 status: in progress
-stopped_at: "08-03 committed (6a47effa, 848b73bb); 08-01..08-03 complete; next execute 08-04 runtime/internal GROK_* wave"
-last_updated: "2026-12-14T20:15:00.000Z"
+stopped_at: "Paused at 8/5: 08-05 mostly committed (HEAD 42e45c87); full gate step 1 failed ~6 stale rename expectations, rerun/fix gate, commit expected + 08-05 summary, then apply 08-02/08-03 review cleanup warnings"
+last_updated: "2026-12-14T21:44:32.708Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 8 08-02 codemod + release identity and 08-03 installers/container/Homebrew committed; next 08-04
-state_head: 848b73bb
+state_head: 42e45c877a309341b0fbe1d983d80f114b41a727
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 15
-  completed_plans: 8
+  completed_plans: 9
 ---
 
 # Project State
@@ -119,8 +119,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-14T20:15:00.000Z
-Stopped at: 08-01..08-03 committed; execute 08-04 (dual-read persisted sessions + internal GROK_* runtime wave) next; 1015 codemod paths remain uncommitted
+Last session: 2026-12-14T21:44:32.566Z
+Stopped at: Paused at 8/5: 08-05 mostly committed (HEAD 42e45c87); full gate step 1 failed ~6 stale rename expectations, rerun/fix gate, commit expected + 08-05 summary, then apply 08-02/08-03 review cleanup warnings
 Resume file: None
 
 ## Operator Next Steps
