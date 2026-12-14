@@ -170,7 +170,7 @@ class ProcessMetricTests(unittest.TestCase):
                 toolCallId="1",
                 title="search_replace",
                 rawInput={"file_path": "src/lib.rs"},
-                _meta={"deepseek-build/tool": {"name": "search_replace"}},
+                _meta={"open-build/tool": {"name": "search_replace"}},
             ),
             self.update(sessionUpdate="tool_call_update", toolCallId="1", status="failed"),
             self.update(
@@ -178,7 +178,7 @@ class ProcessMetricTests(unittest.TestCase):
                 toolCallId="2",
                 title="search_replace",
                 rawInput={"file_path": "src/lib.rs"},
-                _meta={"deepseek-build/tool": {"name": "search_replace"}},
+                _meta={"open-build/tool": {"name": "search_replace"}},
             ),
             self.update(sessionUpdate="tool_call_update", toolCallId="2", status="completed"),
             self.update(
@@ -186,7 +186,7 @@ class ProcessMetricTests(unittest.TestCase):
                 toolCallId="3",
                 title="bash",
                 rawInput={"command": "cargo test --offline --quiet"},
-                _meta={"deepseek-build/tool": {"name": "bash"}},
+                _meta={"open-build/tool": {"name": "bash"}},
             ),
             self.update(
                 sessionUpdate="tool_call_update",
@@ -216,7 +216,7 @@ class ProcessMetricTests(unittest.TestCase):
                 toolCallId="1",
                 title="bash",
                 rawInput={"command": "cargo test"},
-                _meta={"deepseek-build/tool": {"name": "bash"}},
+                _meta={"open-build/tool": {"name": "bash"}},
             ),
             self.update(sessionUpdate="tool_call_update", toolCallId="1", status="completed"),
             self.update(
@@ -224,7 +224,7 @@ class ProcessMetricTests(unittest.TestCase):
                 toolCallId="2",
                 title="search_replace",
                 rawInput={"file_path": "src/lib.rs"},
-                _meta={"deepseek-build/tool": {"name": "search_replace"}},
+                _meta={"open-build/tool": {"name": "search_replace"}},
             ),
             self.update(sessionUpdate="tool_call_update", toolCallId="2", status="completed"),
         ]

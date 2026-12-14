@@ -34,7 +34,7 @@ import report  # noqa: E402
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--name", required=True, help="variant label (results filename and table row)")
-    parser.add_argument("--bin", type=Path, default=EVALS.parents[1] / "target" / "release" / "deepseek-build")
+    parser.add_argument("--bin", type=Path, default=EVALS.parents[1] / "target" / "release" / "open-build")
     parser.add_argument("--model", default="deepseek-v4-pro")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=420)

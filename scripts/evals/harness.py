@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DeepSeek tuning eval harness (Phase E1; QUAL-01 process/trajectory upgrade).
 
-Runs self-contained coding tasks against a `deepseek-build` binary and records
+Runs self-contained coding tasks against a `open-build` binary and records
 an automatic pass/fail verdict plus cost and process metrics for each run.
 
 Task format (JSON, one file per task):
@@ -82,7 +82,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_BIN = REPO_ROOT / "target" / "release" / "deepseek-build"
+DEFAULT_BIN = REPO_ROOT / "target" / "release" / "open-build"
 DEFAULT_TASKS_DIR = Path(__file__).resolve().parent / "tasks"
 DEFAULT_RESULTS_DIR = Path(__file__).resolve().parent / "results"
 DEFAULT_TRAJECTORY_DIR = DEFAULT_RESULTS_DIR / "trajectories"
@@ -433,7 +433,7 @@ def _update_of(event: dict) -> dict:
 
 def _tool_name(update: dict) -> str:
     meta = update.get("_meta")
-    tool = meta.get("deepseek-build/tool") if isinstance(meta, dict) else None
+    tool = meta.get("open-build/tool") if isinstance(meta, dict) else None
     if isinstance(tool, dict) and tool.get("name"):
         return str(tool["name"])
     title = update.get("title")

@@ -1,7 +1,7 @@
 # scripts/evals — DeepSeek eval harness (Phase E, QUAL-01)
 
 Self-contained coding tasks with **automatic pass/fail**, run against a
-`deepseek-build` binary, recording pass/fail, wall time, tokens, cache hit rate,
+`open-build` binary, recording pass/fail, wall time, tokens, cache hit rate,
 reasoning tokens, estimated cost, process metrics, and a per-run trajectory.
 
 Nothing here talks to the network itself; it only launches the binary, which
@@ -193,7 +193,7 @@ so prompt experiments mean rebuilding:
 # edit the template, then regenerate the embedded ciphertext
 python3 scripts/encrypt_templates.py
 cargo build --release -p xai-grok-pager-bin
-BIN=target/release/deepseek-build python3 scripts/evals/harness.py --model deepseek-v4-pro --config short-prompt --runs 3
+BIN=target/release/open-build python3 scripts/evals/harness.py --model deepseek-v4-pro --config short-prompt --runs 3
 ```
 
 `--config-file` copies a TOML file into the run's `config.toml` under the per-run

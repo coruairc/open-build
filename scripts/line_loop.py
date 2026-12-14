@@ -18,7 +18,7 @@ from collections import defaultdict
 from pathlib import Path
 
 SS = "/tmp/opencode/synstrip/target/debug/synstrip"
-REPO = Path("/home/cein_orourke/Projects/deepseek-build")
+REPO = Path("/home/cein_orourke/Projects/open-build")
 
 
 def run(cmd, **kw):

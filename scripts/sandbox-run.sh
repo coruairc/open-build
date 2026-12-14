@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# sandbox-run.sh — run deepseek-build with outbound network restricted to the
+# sandbox-run.sh — run open-build with outbound network restricted to the
 # configured model provider (default api.deepseek.com) plus loopback.
 #
 # Preferred: a network namespace (unshare -rn) that drops all external routes.
@@ -8,13 +8,13 @@
 #   "does it try anything else?" runs but not for real prompts.
 # Fallback (used here): an LD_PRELOAD shim (scripts/egress_guard.c) that permits
 #   connect() only to loopback, AF_UNIX, and the resolved addresses of
-#   $DEEPSEEK_BUILD_EGRESS_HOST (default api.deepseek.com); everything else is
+#   $OPEN_BUILD_EGRESS_HOST (default api.deepseek.com); everything else is
 #   refused with ECONNREFUSED and named on stderr. The host is resolved over
 #   both families (A and AAAA), so an IPv6 provider address is allowlisted too.
 #
 # Usage:
-#   scripts/sandbox-run.sh [deepseek-build args...]
-#   DEEPSEEK_BUILD_EGRESS_HOST=my.proxy.example scripts/sandbox-run.sh -p "hi"
+#   scripts/sandbox-run.sh [open-build args...]
+#   OPEN_BUILD_EGRESS_HOST=my.proxy.example scripts/sandbox-run.sh -p "hi"
 #
 # EGRESS_ALLOW_DEBUG=1 prints the resolved allowlist (one line per address).
 #
@@ -25,8 +25,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-BIN="${BIN:-target/release/deepseek-build}"
-HOST="${DEEPSEEK_BUILD_EGRESS_HOST:-api.deepseek.com}"
+BIN="${BIN:-target/release/open-build}"
+HOST="${OPEN_BUILD_EGRESS_HOST:-api.deepseek.com}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 

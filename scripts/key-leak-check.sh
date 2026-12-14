@@ -6,7 +6,7 @@
 #
 # Usage:
 #   scripts/key-leak-check.sh
-#   BIN=target/debug/deepseek-build scripts/key-leak-check.sh
+#   BIN=target/debug/open-build scripts/key-leak-check.sh
 #   scripts/key-leak-check.sh --scan docs/evidence [path...]
 #
 # `--scan <path>...` is an additive mode for committed evidence: it skips the
@@ -22,7 +22,7 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${BIN:-$REPO_ROOT/target/release/deepseek-build}"
+BIN="${BIN:-$REPO_ROOT/target/release/open-build}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 HOME_DIR="$WORK/home"; mkdir -p "$HOME_DIR"

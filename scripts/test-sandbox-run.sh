@@ -204,7 +204,7 @@ assert_contains "$OUT" "sandbox-run: BLOCKED connect to 203.0.113.9" \
 # would turn this offline harness into a live DNS lookup.
 # ---------------------------------------------------------------------------
 
-OUT=$(env DEEPSEEK_BUILD_EGRESS_HOST=localhost BIN=/bin/echo \
+OUT=$(env OPEN_BUILD_EGRESS_HOST=localhost BIN=/bin/echo \
     bash "$SANDBOX_SH" --version 2>&1) && RC=0 || RC=$?
 if [ "$RC" -eq 0 ] && has "$OUT" "sandbox-run: allowing only localhost:443"; then
     pass "script: sandbox-run.sh runs end to end (BIN=/bin/echo)"

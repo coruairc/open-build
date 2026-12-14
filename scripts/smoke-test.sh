@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# smoke-test.sh — live DeepSeek smoke test for deepseek-build.
+# smoke-test.sh — live DeepSeek smoke test for open-build.
 #
 # Repeats the required adapter checks against the real API through the built
 # binary and reports PASS/FAIL per check. It NEVER prints the API key.
 #
 # Usage:
-#   export DEEPSEEK_API_KEY=...        # or DEEPSEEK_BUILD_API_KEY
+#   export OPEN_BUILD_API_KEY=...      # legacy/vendor aliases are accepted
 #   scripts/smoke-test.sh
-#   BIN=target/debug/deepseek-build scripts/smoke-test.sh
+#   BIN=target/debug/open-build scripts/smoke-test.sh
 #
 # Checks:
-#   1. key present (DEEPSEEK_API_KEY or DEEPSEEK_BUILD_API_KEY)
+#   1. key present (OPEN_BUILD_API_KEY or a legacy alias)
 #   2. GET /models returns deepseek-v4-pro and deepseek-flash
 #   3. plain headless chat returns a reply, exit 0
 #   4. streamed headless chat emits stream events
@@ -27,24 +27,25 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${BIN:-$REPO_ROOT/target/release/deepseek-build}"
+BIN="${BIN:-$REPO_ROOT/target/release/open-build}"
 BASE_URL="${DEEPSEEK_BASE_URL:-https://api.deepseek.com}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 HOME_DIR="$WORK/home"; mkdir -p "$HOME_DIR"
 SCRATCH="$WORK/scratch"; mkdir -p "$SCRATCH"
 
-KEY="${DEEPSEEK_API_KEY:-${DEEPSEEK_BUILD_API_KEY:-}}"
+# egress-allow: legacy-branding one-release credential aliases, read-only fallback.
+KEY="${OPEN_BUILD_API_KEY:-${DEEPSEEK_BUILD_API_KEY:-${DEEPSEEK_API_KEY:-}}}"
 PASS=0; FAIL=0
 ok()   { PASS=$((PASS+1)); printf 'PASS  %s\n' "$1"; }
 bad()  { FAIL=$((FAIL+1)); printf 'FAIL  %s\n' "$1"; }
 
 if [ -z "$KEY" ]; then
-  bad "API key present — set DEEPSEEK_API_KEY or DEEPSEEK_BUILD_API_KEY"
+  bad "API key present — set OPEN_BUILD_API_KEY (legacy aliases accepted)"
   printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
   exit 1
 fi
-ok "API key present (DEEPSEEK_API_KEY or DEEPSEEK_BUILD_API_KEY)"
+ok "API key present (OPEN_BUILD_API_KEY or a legacy alias)"
 
 if [ ! -x "$BIN" ]; then
   bad "binary at $BIN (build with: cargo build --release -p xai-grok-pager-bin)"
@@ -59,13 +60,14 @@ case "$BIN" in
 esac
 
 export HOME="$HOME_DIR"
-export DEEPSEEK_API_KEY="$KEY"
+export OPEN_BUILD_HOME="$HOME_DIR/.open-build"
+export OPEN_BUILD_API_KEY="$KEY"
 
 # --- 2. /models -----------------------------------------------------------
 if api_check_out="$(BASE_URL="$BASE_URL" python3 - <<'PY' 2>&1
 import json,os,urllib.request
 base=os.environ["BASE_URL"]
-key=os.environ["DEEPSEEK_API_KEY"]
+key=os.environ["OPEN_BUILD_API_KEY"]
 req=urllib.request.Request(base+"/models",headers={"Authorization":"Bearer "+key})
 try:
     with urllib.request.urlopen(req,timeout=30) as r:
@@ -153,7 +155,7 @@ fi
 # --- 8. cached_tokens == prompt_cache_hit_tokens --------------------------
 if BASE_URL="$BASE_URL" python3 - <<'PY' 2>&1
 import json,os,urllib.request
-base=os.environ["BASE_URL"]; key=os.environ["DEEPSEEK_API_KEY"]
+base=os.environ["BASE_URL"]; key=os.environ["OPEN_BUILD_API_KEY"]
 prefix="You are a helpful assistant. "*400
 def call(n):
     body={"model":"deepseek-v4-pro","thinking":{"type":"enabled"},

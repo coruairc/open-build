@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# egress-check.sh — repeatable, REAL-session egress audit for deepseek-build.
+# egress-check.sh — repeatable, REAL-session egress audit for open-build.
 #
 # It runs an actual model-driven headless session (not a mock), with an
 # LD_PRELOAD shim that ALLOWS and LOGS every connect(), sendto(), sendmsg(),
@@ -18,8 +18,9 @@
 # same session (shell + web_fetch) through scripts/sandbox-run.sh and reports
 # exactly which destinations that guard refuses.
 #
-# The API key is read from DEEPSEEK_API_KEY / DEEPSEEK_BUILD_API_KEY and is
-# never printed, logged, or written to disk by this script.
+# The API key is read from OPEN_BUILD_API_KEY, then the legacy branded name and
+# the DeepSeek vendor name, and is never printed, logged, or written to disk by
+# this script.
 #
 # Coverage & limitations (LD_PRELOAD cannot intercept everything):
 #   * Covered: libc connect()/sendto()/sendmsg()/sendmmsg() in the binary and
@@ -32,11 +33,11 @@
 #     where available for kernel-level ground truth.
 #
 # Usage:
-#   export DEEPSEEK_API_KEY=...
+#   export OPEN_BUILD_API_KEY=...
 #   scripts/egress-check.sh
 #
 # Env:
-#   BIN                     binary to run    (default target/release/deepseek-build)
+#   BIN                     binary to run    (default target/release/open-build)
 #   API_HOST                provider host    (default api.deepseek.com)
 #   WEB_FETCH_URL           web_fetch URL    (default https://example.com/)
 #   EGRESS_WORKDIR          keep artifacts here (default: a fresh mktemp dir)
@@ -49,7 +50,7 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${BIN:-$REPO_ROOT/target/release/deepseek-build}"
+BIN="${BIN:-$REPO_ROOT/target/release/open-build}"
 API_HOST="${API_HOST:-api.deepseek.com}"
 WEB_FETCH_URL="${WEB_FETCH_URL:-https://example.com/}"
 WEB_HOST="$(python3 - "$WEB_FETCH_URL" <<'PY'
@@ -59,13 +60,16 @@ print(u.hostname or "")
 PY
 )"
 
-KEY="${DEEPSEEK_API_KEY:-${DEEPSEEK_BUILD_API_KEY:-}}"
+# egress-allow: legacy-branding one-release credential aliases, read-only fallback.
+# The marker is on the line above because shell continuations cannot take comments.
+KEY="${OPEN_BUILD_API_KEY:-${DEEPSEEK_BUILD_API_KEY:-${DEEPSEEK_API_KEY:-}}}"
 # Keep the key in the process environment only (never on a command line, so it
 # cannot appear in `ps`/cmdline), and drop any ambient proxy configuration so
 # the audit cannot be steered through a proxy.
-export DEEPSEEK_API_KEY="$KEY"
-unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy \
-      DEEPSEEK_BUILD_API_KEY GROK_API_KEY
+# egress-allow: legacy-branding scrub every key name before the isolated run
+unset OPEN_BUILD_API_KEY DEEPSEEK_BUILD_API_KEY DEEPSEEK_API_KEY GROK_API_KEY \
+      XAI_API_KEY http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
+export OPEN_BUILD_API_KEY="$KEY"
 SESSION_TIMEOUT="${SESSION_TIMEOUT:-360}"
 RESUME_TIMEOUT="${RESUME_TIMEOUT:-240}"
 SANDBOX_TIMEOUT="${SANDBOX_TIMEOUT:-180}"
@@ -77,7 +81,7 @@ ok()    { printf 'PASS  %s\n' "$*"; }
 bad()   { printf 'FAIL  %s\n' "$*"; FAILED=1; }
 
 if [ -z "$KEY" ]; then
-  printf 'FAIL  API key missing: set DEEPSEEK_API_KEY or DEEPSEEK_BUILD_API_KEY\n' >&2
+  printf 'FAIL  API key missing: set OPEN_BUILD_API_KEY (legacy aliases accepted)\n' >&2
   exit 2
 fi
 if [ ! -x "$BIN" ]; then
@@ -101,7 +105,7 @@ cleanup() { [ "${KEEP:-0}" = "1" ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 
 HOME_DIR="$WORK/home"
-DSH="$HOME_DIR/.deepseek-build"
+DSH="$HOME_DIR/.open-build"
 SCRATCH="$WORK/scratch"
 EGRESS_LOG="$WORK/egress.log"
 MARKER="$WORK/mcp_called.txt"
@@ -247,13 +251,13 @@ ok "scratch git repo ready at $SCRATCH"
 # ---------------------------------------------------------------------------
 run_dsb() {
   # All args are passed to the binary. Per-command VAR=value assignments land in
-  # the child's environment (not its argv); DEEPSEEK_API_KEY is inherited from
+  # the child's environment (not its argv); OPEN_BUILD_API_KEY is inherited from
   # the exported script environment. A clean-ish environment keeps the
   # observation deterministic; ambient proxies were unset above.
   HOME="$HOME_DIR" \
-  DEEPSEEK_BUILD_HOME="$DSH" \
-  GROK_AUTO_COMPACT_THRESHOLD_PERCENT=1 \
-  DEEPSEEK_BUILD_WEB_FETCH=1 \
+  OPEN_BUILD_HOME="$DSH" \
+  OPEN_BUILD_AUTO_COMPACT_THRESHOLD_PERCENT=1 \
+  OPEN_BUILD_WEB_FETCH=1 \
   EGRESS_LOG="$EGRESS_LOG" \
   LD_PRELOAD="$WORK/egress_log.so" \
   TERM=dumb \
@@ -513,9 +517,9 @@ fi
 hdr "sandbox-run.sh (blocking guard) comparison"
 SB_PROMPT="Use the shell tool (run_terminal_cmd) to run: echo sandbox-probe. Then use web_fetch to fetch $WEB_FETCH_URL. Then reply with one short line."
 HOME="$HOME_DIR" \
-DEEPSEEK_BUILD_HOME="$DSH" \
-GROK_AUTO_COMPACT_THRESHOLD_PERCENT=1 \
-DEEPSEEK_BUILD_WEB_FETCH=1 \
+OPEN_BUILD_HOME="$DSH" \
+OPEN_BUILD_AUTO_COMPACT_THRESHOLD_PERCENT=1 \
+OPEN_BUILD_WEB_FETCH=1 \
 BIN="$BIN" \
 TERM=dumb \
 timeout "$SANDBOX_TIMEOUT" "$REPO_ROOT/scripts/sandbox-run.sh" \

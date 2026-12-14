@@ -2,7 +2,7 @@
 #
 # run-baseline.sh — baseline: both models, N runs per task, over a tier/split.
 #
-# Requires a working DEEPSEEK_API_KEY (read from the environment; never printed).
+# Requires a working OPEN_BUILD_API_KEY (read from the environment; never printed).
 # Results land in scripts/evals/results/ and a comparison table is printed at
 # the end (also written to scripts/evals/results/baseline-report.md).
 #
@@ -13,11 +13,11 @@
 # for the final, untuned report (SPLIT=heldout).
 #
 # Usage:
-#   DEEPSEEK_API_KEY=... scripts/evals/run-baseline.sh
+#   OPEN_BUILD_API_KEY=... scripts/evals/run-baseline.sh
 #   RUNS=1 scripts/evals/run-baseline.sh          # quick pass
 #   RUNS=5 TIER=L2,L3 scripts/evals/run-baseline.sh   # five-run L2/L3 baseline
 #   TIER=L4 SPLIT=heldout RUNS=5 scripts/evals/run-baseline.sh
-#   BIN=target/debug/deepseek-build scripts/evals/run-baseline.sh
+#   BIN=target/debug/open-build scripts/evals/run-baseline.sh
 #
 # This is a bash script (see the shebang); pipefail is intentional. The repo
 # also lints scripts with `shellcheck --shell=sh` for consistency, so declare
@@ -26,7 +26,7 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 1
-BIN="${BIN:-target/release/deepseek-build}"
+BIN="${BIN:-target/release/open-build}"
 RUNS="${RUNS:-3}"
 CONFIG="${CONFIG:-baseline}"
 TIER="${TIER:-L1}"
@@ -42,8 +42,9 @@ if [ "$SPLIT" != "all" ]; then
   SPLIT_ARGS="--split $SPLIT"
 fi
 
-if [ -z "${DEEPSEEK_API_KEY:-${DEEPSEEK_BUILD_API_KEY:-}}" ]; then
-  echo "run-baseline: DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) is not set" >&2
+# egress-allow: legacy-branding one-release credential aliases, read-only fallback.
+if [ -z "${OPEN_BUILD_API_KEY:-${DEEPSEEK_BUILD_API_KEY:-${DEEPSEEK_API_KEY:-}}}" ]; then
+  echo "run-baseline: OPEN_BUILD_API_KEY (or a legacy alias) is not set" >&2
   exit 1
 fi
 if [ ! -x "$BIN" ]; then
