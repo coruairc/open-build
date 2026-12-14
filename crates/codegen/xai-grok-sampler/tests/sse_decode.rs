@@ -1047,6 +1047,28 @@ async fn assert_fixture_byte_boundary(backend: FixtureBackend, name: &str, body:
     );
 }
 
+/// A refusal-bearing Responses fixture completes as a refusal-class stop with the
+/// refusal text visible, never as an empty turn the caller would resample.
+#[tokio::test]
+async fn responses_refusal_fixture_reports_refusal_text() {
+    let body = include_str!("fixtures/responses/refusal.sse");
+    let (addr, shutdown) = spawn_fixture_server(FixtureBackend::Responses, body).await;
+    let outcome = run_fixture(addr, FixtureBackend::Responses, "whole").await;
+    let _ = shutdown.send(());
+    let Outcome::Completed(projection) = outcome else {
+        panic!("the refusal fixture must complete, got {outcome:?}");
+    };
+    assert_eq!(
+        projection.stop_reason,
+        Some(StopReason::ContentFilter),
+        "an incomplete content_filter response is a refusal-class stop"
+    );
+    assert_eq!(
+        projection.text, "I can't help with that.",
+        "the refusal content part must reach the assistant text"
+    );
+}
+
 /// The byte-boundary property: every raw provider fixture decodes identically
 /// whether it arrives whole or one byte at a time.
 #[tokio::test]

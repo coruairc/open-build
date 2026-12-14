@@ -263,6 +263,9 @@ pub(crate) fn stream_responses_tracked<'a>(
         let mut reasoning_acc = String::new();
         // Streamed text, kept so a terminal frame that omits the message body cannot discard it.
         let mut text_acc = String::new();
+        // Streamed refusal text; a refusal is assistant-authored output and a
+        // deterministic stop, so it must reach the response instead of an empty turn.
+        let mut refusal_acc = String::new();
         // Unknown terminal output items, retained raw in `output_index` order for replay.
         let mut opaque_items: Vec<(Option<u32>, serde_json::Value)> = Vec::new();
         let mut last_content_chunk_at = Instant::now();
@@ -388,6 +391,66 @@ pub(crate) fn stream_responses_tracked<'a>(
                             text: delta,
                             chunk_index,
                         };
+                    }
+                }
+
+                // A refusal is user-visible assistant output; stream it on the text
+                // channel like `output_text` so the user sees the model's refusal.
+                ResponseStreamEvent::ResponseRefusalDelta(refusal_delta_event) => {
+                    let delta = refusal_delta_event.delta;
+                    if !delta.is_empty() {
+                        if !first_token_emitted {
+                            first_token_emitted = true;
+                            yield SamplingEvent::FirstToken {
+                                request_id: request_id.clone(),
+                            };
+                        }
+                        chunk_timestamps.push(Instant::now());
+                        chunk_index += 1;
+                        message_chunk_count += 1;
+                        text_acc.push_str(&delta);
+                        refusal_acc.push_str(&delta);
+                        yield SamplingEvent::ChannelToken {
+                            request_id: request_id.clone(),
+                            channel: SamplingChannel::Text,
+                            text: delta,
+                            chunk_index,
+                        };
+                    }
+                }
+
+                // The finalizer carries the full refusal. Stream any suffix the
+                // deltas did not cover, then adopt the final text so the live
+                // stream and the completed response agree.
+                ResponseStreamEvent::ResponseRefusalDone(done_event) => {
+                    let done_refusal = done_event.refusal;
+                    if !done_refusal.is_empty() && done_refusal.len() >= refusal_acc.len() {
+                        if let Some(suffix) = done_refusal.strip_prefix(refusal_acc.as_str())
+                            && !suffix.is_empty()
+                        {
+                            let suffix = suffix.to_string();
+                            if !first_token_emitted {
+                                first_token_emitted = true;
+                                yield SamplingEvent::FirstToken {
+                                    request_id: request_id.clone(),
+                                };
+                            }
+                            chunk_timestamps.push(Instant::now());
+                            chunk_index += 1;
+                            message_chunk_count += 1;
+                            text_acc.push_str(&suffix);
+                            yield SamplingEvent::ChannelToken {
+                                request_id: request_id.clone(),
+                                channel: SamplingChannel::Text,
+                                text: suffix,
+                                chunk_index,
+                            };
+                        } else if text_acc == refusal_acc {
+                            // Divergent final text: replace the accumulator so the
+                            // completed response carries the authoritative refusal.
+                            text_acc.clone_from(&done_refusal);
+                        }
+                        refusal_acc = done_refusal;
                     }
                 }
 
@@ -733,6 +796,28 @@ pub(crate) fn stream_responses_tracked<'a>(
             .as_ref()
             .map(|d| d.reason.clone());
 
+        // A refusal is assistant-authored text, not an empty turn. The terminal output
+        // is authoritative; the streamed refusal text is the fallback when the terminal
+        // frame omits the message body. It doubles as `stop_message`, mirroring the
+        // Messages backend's `stop_details.explanation`.
+        let refusal_text = response
+            .output
+            .iter()
+            .find_map(|item| match item {
+                rs::OutputItem::Message(message) => {
+                    message.content.iter().find_map(|part| match part {
+                        rs::OutputMessageContent::Refusal(refusal)
+                            if !refusal.refusal.is_empty() =>
+                        {
+                            Some(refusal.refusal.clone())
+                        }
+                        _ => None,
+                    })
+                }
+                _ => None,
+            })
+            .or_else(|| (!refusal_acc.is_empty()).then(|| refusal_acc.clone()));
+
         // Convert to ConversationItem(s); patch in accumulated reasoning text as a fallback when the final response lacks `content` or `summary`
         // The streaming deltas may have arrived out of band
         // Splice policy lives in `inject_streaming_reasoning_fallback`.
@@ -817,8 +902,11 @@ pub(crate) fn stream_responses_tracked<'a>(
         // Precedence: a truncation, filter, or incomplete stop beats tool intent.
         // Truncation-class stops keep the variant (and the calls) so `LengthPolicy` may
         // salvage JSON-complete arguments; filter/refusal-class stops drop the calls so a
-        // filtered call can never execute. A completed response with calls reports ToolCalls.
+        // filtered call can never execute. A completed refusal is a refusal stop, never
+        // `Stop`/`ToolCalls`, so the caller cannot mistake it for output it may resample.
+        let refused = refusal_text.is_some();
         let (stop_reason, raw_stop_reason) = match status {
+            Status::Completed if refused => (Some(StopReason::Refusal), None),
             Status::Completed => (
                 if has_tool_calls {
                     Some(StopReason::ToolCalls)
@@ -847,6 +935,15 @@ pub(crate) fn stream_responses_tracked<'a>(
             },
             _ => (None, None),
         };
+
+        // A refused call must never execute (mirrors the Messages refusal path).
+        if refused {
+            for item in &mut items {
+                if let ConversationItem::Assistant(assistant) = item {
+                    assistant.tool_calls.clear();
+                }
+            }
+        }
 
         let stream_end = Instant::now();
         let metrics =
@@ -888,8 +985,8 @@ pub(crate) fn stream_responses_tracked<'a>(
             cost_usd_ticks,
             message_chunks_emitted: message_chunk_count,
             doom_loop_signals,
-            stop_message: None, // not reported on the Responses API
-            message_id: None,   // no provider message id on the Responses API
+            stop_message: refusal_text, // the refusal text, the Responses analogue of Messages `stop_details.explanation`
+            message_id: None,           // no provider message id on the Responses API
             raw_stop_reason,
             stop_sequence: None,
         };
@@ -1629,6 +1726,212 @@ mod tests {
             },
         );
         assert!(responses_event_may_have_output(&backend_progress));
+    }
+
+    fn refusal_delta_event(delta: &str) -> rs::ResponseStreamEvent {
+        rs::ResponseStreamEvent::ResponseRefusalDelta(rs_types::ResponseRefusalDeltaEvent {
+            sequence_number: 0,
+            item_id: "item-refusal".into(),
+            output_index: 0,
+            content_index: 0,
+            delta: delta.into(),
+        })
+    }
+
+    fn refusal_done_event(refusal: &str) -> rs::ResponseStreamEvent {
+        rs::ResponseStreamEvent::ResponseRefusalDone(rs_types::ResponseRefusalDoneEvent {
+            sequence_number: 0,
+            item_id: "item-refusal".into(),
+            output_index: 0,
+            content_index: 0,
+            refusal: refusal.into(),
+        })
+    }
+
+    fn completed_refusal_response(refusal: &str, with_call: bool) -> rs_types::Response {
+        let mut response = build_response(rs_types::Status::Completed);
+        response.output = vec![rs_types::OutputItem::Message(rs_types::OutputMessage {
+            content: vec![rs_types::OutputMessageContent::Refusal(
+                rs_types::RefusalContent {
+                    refusal: refusal.into(),
+                },
+            )],
+            id: "msg-refusal".into(),
+            role: rs_types::AssistantRole::Assistant,
+            status: rs_types::OutputStatus::Completed,
+        })];
+        if with_call {
+            response.output.push(rs_types::OutputItem::FunctionCall(
+                rs_types::FunctionToolCall {
+                    arguments: "{}".into(),
+                    call_id: "call_refused".into(),
+                    name: "do_thing".into(),
+                    id: None,
+                    status: None,
+                },
+            ));
+        }
+        response
+    }
+
+    /// A refusal streams as visible text and completes as a `Refusal` stop carrying the
+    /// refusal text, so it is never mistaken for an empty response and resampled.
+    #[tokio::test]
+    async fn completed_refusal_streams_text_and_reports_refusal_stop() {
+        let refusal = "I can't help with that.";
+        let raw = stream::iter(vec![
+            Ok(refusal_delta_event("I can't help")),
+            Ok(refusal_done_event(refusal)),
+            Ok(rs::ResponseStreamEvent::ResponseCompleted(
+                rs_types::ResponseCompletedEvent {
+                    response: completed_refusal_response(refusal, false),
+                    sequence_number: 3,
+                },
+            )),
+        ])
+        .boxed();
+        let events = collect(stream_responses(
+            raw,
+            None,
+            rid(),
+            Duration::from_secs(60),
+            None,
+        ))
+        .await;
+
+        let text: String = events
+            .iter()
+            .filter_map(|event| match event {
+                SamplingEvent::ChannelToken {
+                    channel: SamplingChannel::Text,
+                    text,
+                    ..
+                } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            text, refusal,
+            "refusal deltas plus the done suffix stream the complete refusal"
+        );
+
+        match events.last() {
+            Some(SamplingEvent::Completed { response, .. }) => {
+                assert_eq!(response.stop_reason, Some(StopReason::Refusal));
+                assert_eq!(response.stop_message.as_deref(), Some(refusal));
+                assert_eq!(response.assistant_text(), refusal);
+                assert!(
+                    response.empty_reason().is_none(),
+                    "a refusal is output, never an empty turn"
+                );
+            }
+            other => panic!("expected Completed, got {other:?}"),
+        }
+    }
+
+    /// A partial refusal delta stream followed by the full refusal in the done
+    /// event keeps the complete refusal, even when the completed event carries
+    /// no message text.
+    #[tokio::test]
+    async fn refusal_done_replaces_a_partial_delta_stream() {
+        let refusal = "I can't help with that.";
+        let raw = stream::iter(vec![
+            Ok(refusal_delta_event("I can't help")),
+            Ok(refusal_done_event(refusal)),
+            Ok(completed_event()),
+        ])
+        .boxed();
+        let events = collect(stream_responses(
+            raw,
+            None,
+            rid(),
+            Duration::from_secs(60),
+            None,
+        ))
+        .await;
+
+        let text: String = events
+            .iter()
+            .filter_map(|event| match event {
+                SamplingEvent::ChannelToken {
+                    channel: SamplingChannel::Text,
+                    text,
+                    ..
+                } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            text, refusal,
+            "the done suffix must stream so the live text matches the final content"
+        );
+
+        match events.last() {
+            Some(SamplingEvent::Completed { response, .. }) => {
+                assert_eq!(response.stop_reason, Some(StopReason::Refusal));
+                assert_eq!(response.stop_message.as_deref(), Some(refusal));
+                assert_eq!(response.assistant_text(), refusal);
+            }
+            other => panic!("expected Completed, got {other:?}"),
+        }
+    }
+
+    /// A provider that sends only `refusal.done` still gets the refusal into the
+    /// assistant text and the stop message.
+    #[tokio::test]
+    async fn refusal_done_without_deltas_reaches_assistant_text() {
+        let refusal = "I can't help with that.";
+        let raw =
+            stream::iter(vec![Ok(refusal_done_event(refusal)), Ok(completed_event())]).boxed();
+        let events = collect(stream_responses(
+            raw,
+            None,
+            rid(),
+            Duration::from_secs(60),
+            None,
+        ))
+        .await;
+
+        match events.last() {
+            Some(SamplingEvent::Completed { response, .. }) => {
+                assert_eq!(response.stop_reason, Some(StopReason::Refusal));
+                assert_eq!(response.stop_message.as_deref(), Some(refusal));
+                assert_eq!(response.assistant_text(), refusal);
+            }
+            other => panic!("expected Completed, got {other:?}"),
+        }
+    }
+
+    /// A refusal stop drops any accompanying tool call: a refused call must never run.
+    #[tokio::test]
+    async fn completed_refusal_drops_tool_calls() {
+        let refusal = "I can't help with that.";
+        let raw = stream::iter(vec![Ok(rs::ResponseStreamEvent::ResponseCompleted(
+            rs_types::ResponseCompletedEvent {
+                response: completed_refusal_response(refusal, true),
+                sequence_number: 0,
+            },
+        ))])
+        .boxed();
+        let events = collect(stream_responses(
+            raw,
+            None,
+            rid(),
+            Duration::from_secs(60),
+            None,
+        ))
+        .await;
+
+        match events.last() {
+            Some(SamplingEvent::Completed { response, .. }) => {
+                assert_eq!(response.stop_reason, Some(StopReason::Refusal));
+                assert!(
+                    response.tool_calls().is_empty(),
+                    "a refused call must be dropped: {response:?}"
+                );
+            }
+            other => panic!("expected Completed, got {other:?}"),
+        }
     }
 
     #[tokio::test]

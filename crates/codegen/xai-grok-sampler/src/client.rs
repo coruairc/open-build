@@ -6,12 +6,13 @@
 //! All trace-upload and URL-based header injection is intentionally *not* here.
 //! The session puts per-request headers (proxy auth, OTel context, etc.) into [`SamplerConfig::extra_headers`] before constructing the client.
 
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use eventsource_stream::Eventsource;
-use futures_util::StreamExt;
-use futures_util::stream::BoxStream;
+use futures_util::stream::{self, BoxStream};
+use futures_util::{Stream, StreamExt};
 use indexmap::IndexMap;
 use reqwest::header::{
     ACCEPT, AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue,
@@ -371,6 +372,13 @@ const DEEPSEEK_ALLOWED_HEADERS: [HeaderName; 5] = [
     CONTENT_ENCODING,
 ];
 
+/// Extra headers a Messages-backend request to [`DEEPSEEK_API_HOST`] may carry.
+/// The Messages API authenticates with `x-api-key` under [`AuthScheme::XApiKey`]
+/// and version-gates with `anthropic-version` / `anthropic-beta`; stripping them
+/// would make a Messages model on the DeepSeek host unusable.
+const DEEPSEEK_MESSAGES_ALLOWED_HEADERS: [&str; 3] =
+    ["x-api-key", "anthropic-version", "anthropic-beta"];
+
 /// `deepseek-build/<version>`, the only User-Agent sent to DeepSeek.
 fn deepseek_user_agent() -> String {
     format!("{}/{}", xai_grok_brand::NAME, xai_grok_version::VERSION)
@@ -378,23 +386,105 @@ fn deepseek_user_agent() -> String {
 
 /// For requests to `api.deepseek.com`, drop every header outside
 /// [`DEEPSEEK_ALLOWED_HEADERS`] (client/session/telemetry ids, traceparent, extra and
-/// env headers) and pin the User-Agent. Other hosts are left untouched.
-fn restrict_deepseek_headers(url: &reqwest::Url, headers: &mut HeaderMap) {
+/// env headers) and pin the User-Agent. Messages requests also keep
+/// [`DEEPSEEK_MESSAGES_ALLOWED_HEADERS`], which their protocol requires. Other hosts
+/// are left untouched.
+fn restrict_deepseek_headers(
+    url: &reqwest::Url,
+    headers: &mut HeaderMap,
+    api_backend: &ApiBackend,
+) {
     if !url
         .host_str()
         .is_some_and(|h| h.eq_ignore_ascii_case(DEEPSEEK_API_HOST))
     {
         return;
     }
+    let keep_messages_headers = *api_backend == ApiBackend::Messages;
     let names: Vec<HeaderName> = headers.keys().cloned().collect();
     for name in names {
-        if !DEEPSEEK_ALLOWED_HEADERS.contains(&name) {
+        let allowed = DEEPSEEK_ALLOWED_HEADERS.contains(&name)
+            || (keep_messages_headers
+                && DEEPSEEK_MESSAGES_ALLOWED_HEADERS.contains(&name.as_str()));
+        if !allowed {
             headers.remove(&name);
         }
     }
     if let Ok(v) = HeaderValue::from_str(&deepseek_user_agent()) {
         headers.insert(USER_AGENT, v);
     }
+}
+
+/// UTF-8 byte-order mark. `eventsource-stream` 0.2.3 strips a leading BOM with
+/// `&string[1..]`, which panics because byte 1 is not a char boundary, so the
+/// BOM must be removed before the decoder sees it.
+const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+
+/// Strip a leading UTF-8 BOM from `stream` before it reaches the SSE decoder.
+///
+/// Buffers only the first bytes that could still be a BOM prefix, so a BOM split
+/// across HTTP chunks (or preceded by empty chunks) is stripped exactly once even
+/// though the decoder cannot handle it. Everything after the decision point is
+/// forwarded unchanged.
+fn strip_utf8_bom<S, B, E>(stream: S) -> impl Stream<Item = std::result::Result<B, E>>
+where
+    S: Stream<Item = std::result::Result<B, E>>,
+    B: AsRef<[u8]> + From<Vec<u8>>,
+{
+    enum State<S> {
+        /// Holding the first bytes until they provably are not a BOM prefix.
+        Buffering { stream: Pin<Box<S>>, buf: Vec<u8> },
+        /// The BOM decision is made; forward every chunk unchanged.
+        Forwarding { stream: Pin<Box<S>> },
+    }
+
+    stream::unfold(
+        State::Buffering {
+            stream: Box::pin(stream),
+            buf: Vec::new(),
+        },
+        |state| async move {
+            match state {
+                State::Buffering {
+                    mut stream,
+                    mut buf,
+                } => loop {
+                    match stream.next().await {
+                        Some(Ok(chunk)) => {
+                            buf.extend_from_slice(chunk.as_ref());
+                            let head = if buf.starts_with(UTF8_BOM) {
+                                // Full BOM: drop it and forward whatever follows.
+                                Some(buf.split_off(UTF8_BOM.len()))
+                            } else if UTF8_BOM.starts_with(&buf) {
+                                // A prefix of the BOM (empty included): wait for more.
+                                None
+                            } else {
+                                Some(std::mem::take(&mut buf))
+                            };
+                            if let Some(head) = head {
+                                return Some((Ok(B::from(head)), State::Forwarding { stream }));
+                            }
+                        }
+                        Some(Err(err)) => {
+                            return Some((Err(err), State::Forwarding { stream }));
+                        }
+                        None => {
+                            // Truncated stream: forward the buffered tail if any.
+                            return if buf.is_empty() {
+                                None
+                            } else {
+                                Some((Ok(B::from(buf)), State::Forwarding { stream }))
+                            };
+                        }
+                    }
+                },
+                State::Forwarding { mut stream } => stream
+                    .next()
+                    .await
+                    .map(|item| (item, State::Forwarding { stream })),
+            }
+        },
+    )
 }
 
 /// HTTP client for sampling. Cheap to clone.
@@ -1138,7 +1228,7 @@ impl SamplingClient {
         };
         *request.body_mut() = Some(reqwest::Body::from(body));
         let url = request.url().clone();
-        restrict_deepseek_headers(&url, request.headers_mut());
+        restrict_deepseek_headers(&url, request.headers_mut(), &self.defaults.api_backend);
         Ok(request)
     }
 
@@ -1289,22 +1379,9 @@ impl SamplingClient {
             });
         }
 
-        // Strip UTF-8 BOM if present: eventsource-stream 0.2.3 incorrectly slices BOM at byte 1 instead of 3.
-        const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
-        let mut is_first = true;
-        let byte_stream = response.bytes_stream().map(move |result| {
-            result.map(|bytes| {
-                if is_first {
-                    is_first = false;
-                    if bytes.starts_with(UTF8_BOM) {
-                        return bytes.slice(UTF8_BOM.len()..);
-                    }
-                }
-                bytes
-            })
-        });
-
-        let event_stream = byte_stream.eventsource();
+        // Strip a leading UTF-8 BOM before the SSE decoder sees it; it may arrive
+        // split across HTTP chunks (see `strip_utf8_bom`).
+        let event_stream = strip_utf8_bom(response.bytes_stream()).eventsource();
 
         // Map SSE events into ChatCompletionChunk.
         // Uses `scan` so that `[DONE]` and transport errors both terminate the stream (`None`)
@@ -1680,22 +1757,9 @@ impl SamplingClient {
 
         let model_metadata = extract_model_metadata(response.headers());
 
-        // Strip UTF-8 BOM if present
-        const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
-        let mut is_first = true;
-        let byte_stream = response.bytes_stream().map(move |result| {
-            result.map(|bytes| {
-                if is_first {
-                    is_first = false;
-                    if bytes.starts_with(UTF8_BOM) {
-                        return bytes.slice(UTF8_BOM.len()..);
-                    }
-                }
-                bytes
-            })
-        });
-
-        let event_stream = byte_stream.eventsource();
+        // Strip a leading UTF-8 BOM before the SSE decoder sees it; it may arrive
+        // split across HTTP chunks (see `strip_utf8_bom`).
+        let event_stream = strip_utf8_bom(response.bytes_stream()).eventsource();
 
         let doom_loop_for_stream = doom_loop.clone();
 
@@ -2034,22 +2098,9 @@ impl SamplingClient {
 
         let model_metadata = extract_model_metadata(response.headers());
 
-        // Strip UTF-8 BOM if present
-        const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
-        let mut is_first = true;
-        let byte_stream = response.bytes_stream().map(move |result| {
-            result.map(|bytes| {
-                if is_first {
-                    is_first = false;
-                    if bytes.starts_with(UTF8_BOM) {
-                        return bytes.slice(UTF8_BOM.len()..);
-                    }
-                }
-                bytes
-            })
-        });
-
-        let event_stream = byte_stream.eventsource();
+        // Strip a leading UTF-8 BOM before the SSE decoder sees it; it may arrive
+        // split across HTTP chunks (see `strip_utf8_bom`).
+        let event_stream = strip_utf8_bom(response.bytes_stream()).eventsource();
 
         // Map SSE events into MessageStreamEvent through the tolerant decoder.
         // Uses `scan` so transport errors terminate the stream after the first error (same pattern as `chat_completion_stream`)
@@ -3057,6 +3108,7 @@ mod tests {
         restrict_deepseek_headers(
             &reqwest::Url::parse("https://api.deepseek.com/v1/chat/completions").unwrap(),
             &mut deepseek,
+            &ApiBackend::ChatCompletions,
         );
         let mut names: Vec<&str> = deepseek.keys().map(|k| k.as_str()).collect();
         names.sort_unstable();
@@ -3070,7 +3122,182 @@ mod tests {
         restrict_deepseek_headers(
             &reqwest::Url::parse("http://localhost/v1").unwrap(),
             &mut other,
+            &ApiBackend::ChatCompletions,
         );
         assert_eq!(other.len(), h.len());
+    }
+
+    /// The Messages protocol authenticates with `x-api-key` and requires
+    /// `anthropic-version`; a Messages model served by `api.deepseek.com` must keep
+    /// those (and `anthropic-beta`) while still losing the identifying headers.
+    #[test]
+    fn deepseek_messages_requests_keep_auth_and_version_headers() {
+        let mut h = HeaderMap::new();
+        for (name, value) in [
+            ("x-api-key", "sk-test"),
+            ("anthropic-version", "2023-06-01"),
+            ("anthropic-beta", "some-beta"),
+            ("traceparent", "00-test-00"),
+        ] {
+            h.insert(
+                HeaderName::from_static(name),
+                HeaderValue::from_static(value),
+            );
+        }
+        let session_id_header = format!("{}-session-id", xai_grok_brand::HEADER_PREFIX);
+        h.insert(
+            HeaderName::from_bytes(session_id_header.as_bytes()).expect("valid header name"),
+            HeaderValue::from_static("session"),
+        );
+
+        let mut messages = h.clone();
+        restrict_deepseek_headers(
+            &reqwest::Url::parse("https://api.deepseek.com/v1/messages").unwrap(),
+            &mut messages,
+            &ApiBackend::Messages,
+        );
+        let mut names: Vec<&str> = messages.keys().map(|k| k.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "anthropic-beta",
+                "anthropic-version",
+                "user-agent",
+                "x-api-key"
+            ]
+        );
+
+        // The same headers on a Chat Completions request are still dropped.
+        let mut chat = h.clone();
+        restrict_deepseek_headers(
+            &reqwest::Url::parse("https://api.deepseek.com/v1/chat/completions").unwrap(),
+            &mut chat,
+            &ApiBackend::ChatCompletions,
+        );
+        assert!(!chat.contains_key("x-api-key"));
+        assert!(!chat.contains_key("anthropic-version"));
+        assert!(!chat.contains_key("anthropic-beta"));
+    }
+
+    /// End to end through request building: a Messages client against the DeepSeek
+    /// host keeps its `x-api-key` and default `anthropic-version`, and still drops
+    /// the client-identifier headers.
+    #[tokio::test]
+    async fn deepseek_messages_request_keeps_configured_auth_headers() {
+        let mut config = minimal_config();
+        config.base_url = "https://api.deepseek.com".to_string();
+        config.api_backend = ApiBackend::Messages;
+        config.auth_scheme = AuthScheme::XApiKey;
+        let session_id_header = format!("{}-session-id", xai_grok_brand::HEADER_PREFIX);
+        config
+            .extra_headers
+            .insert(session_id_header.clone(), "session".to_string());
+        config
+            .extra_headers
+            .insert("traceparent".to_string(), "00-test-00".to_string());
+        let client = SamplingClient::new(config).expect("client should build");
+
+        let sent = client.post("https://api.deepseek.com/v1/messages");
+        let request = client
+            .build_json_request(sent.builder, &serde_json::json!({"model": "test-model"}))
+            .await
+            .expect("request should build");
+
+        let client_identifier_header =
+            format!("{}-client-identifier", xai_grok_brand::HEADER_PREFIX);
+        let headers = request.headers();
+        assert_eq!(headers.get("x-api-key").unwrap(), "test-key");
+        assert_eq!(
+            headers.get("anthropic-version").unwrap(),
+            DEFAULT_ANTHROPIC_VERSION
+        );
+        assert!(!headers.contains_key(client_identifier_header.as_str()));
+        assert!(!headers.contains_key(session_id_header.as_str()));
+        assert!(!headers.contains_key("traceparent"));
+    }
+
+    /// Concatenate everything `strip_utf8_bom` forwards for the given chunks.
+    async fn stripped_chunks(chunks: Vec<Vec<u8>>) -> Vec<u8> {
+        let stream = futures_util::stream::iter(
+            chunks
+                .into_iter()
+                .map(Ok::<_, std::io::Error>)
+                .collect::<Vec<_>>(),
+        );
+        strip_utf8_bom(stream)
+            .map(|chunk| chunk.expect("no transport errors in this test"))
+            .collect::<Vec<Vec<u8>>>()
+            .await
+            .concat()
+    }
+
+    #[tokio::test]
+    async fn bom_split_across_chunks_is_stripped() {
+        let mut third = vec![0xBF];
+        third.extend_from_slice(b"data: hello\n\n");
+        assert_eq!(
+            stripped_chunks(vec![vec![0xEF], vec![0xBB], third]).await,
+            b"data: hello\n\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn bom_after_empty_chunks_is_stripped() {
+        assert_eq!(
+            stripped_chunks(vec![
+                Vec::new(),
+                Vec::new(),
+                vec![0xEF, 0xBB, 0xBF],
+                b"data: hello\n\n".to_vec(),
+            ])
+            .await,
+            b"data: hello\n\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn bom_whole_and_alone_is_stripped() {
+        assert_eq!(
+            stripped_chunks(vec![vec![0xEF, 0xBB, 0xBF]]).await,
+            Vec::<u8>::new()
+        );
+    }
+
+    #[tokio::test]
+    async fn stream_without_bom_is_forwarded_unchanged() {
+        assert_eq!(
+            stripped_chunks(vec![b"data: hello\n\n".to_vec(), b"data: bye\n\n".to_vec()]).await,
+            b"data: hello\n\ndata: bye\n\n"
+        );
+        // A byte sequence that starts like the BOM but diverges is not stripped.
+        assert_eq!(
+            stripped_chunks(vec![vec![0xEF], vec![0x41, 0x42]]).await,
+            vec![0xEF, 0x41, 0x42]
+        );
+        // A partial BOM at EOF is forwarded rather than swallowed.
+        assert_eq!(
+            stripped_chunks(vec![vec![0xEF, 0xBB]]).await,
+            vec![0xEF, 0xBB]
+        );
+    }
+
+    /// Regression for the panic in `eventsource-stream` 0.2.3: it slices a
+    /// leading BOM at byte 1, which is not a char boundary. The BOM must be gone
+    /// before the decoder sees it, even when HTTP splits it across chunks.
+    #[tokio::test]
+    async fn split_bom_does_not_panic_the_sse_decoder() {
+        let stream = futures_util::stream::iter(vec![
+            Ok::<_, std::io::Error>(vec![0xEF]),
+            Ok(vec![0xBB]),
+            Ok(vec![0xBF]),
+            Ok(b"data: hello\n\n".to_vec()),
+        ]);
+        let events = strip_utf8_bom(stream)
+            .eventsource()
+            .collect::<Vec<_>>()
+            .await;
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].as_ref().expect("one event").data, "hello");
     }
 }
