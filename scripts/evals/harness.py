@@ -49,7 +49,7 @@ Process metrics (added to every record when the binary persists a session):
   trajectory_path, trajectory_lines
 
 They are derived from the session's `updates.jsonl` under the run's scratch
-$DEEPSEEK_BUILD_HOME and from per-turn working-tree snapshots. A per-run
+$OPEN_BUILD_HOME and from per-turn working-tree snapshots. A per-run
 trajectory (the native ACP session-update stream, one JSON object per line) is
 written to `results/trajectories/` unless `--no-trajectory` is passed.
 
@@ -451,7 +451,7 @@ def _edit_path(raw_input: dict) -> str:
 def analyze_updates(events: list[dict]) -> dict:
     """Derive process metrics from the persisted ACP session-update stream.
 
-    The stream is `$DEEPSEEK_BUILD_HOME/sessions/<cwd>/<session>/updates.jsonl`:
+    The stream is `$OPEN_BUILD_HOME/sessions/<cwd>/<session>/updates.jsonl`:
     `tool_call` carries the tool wire name and raw input; `tool_call_update`
     carries status/exit code; `turn_completed` and `compaction_checkpoint` count
     turns and compactions. Unknown shapes are ignored rather than fatal.
@@ -592,7 +592,7 @@ class TrajectoryWatcher(threading.Thread):
 
     def _update_paths(self) -> list[Path]:
         try:
-            return sorted(self.home.glob(".deepseek-build/sessions/**/updates.jsonl"))
+            return sorted(self.home.glob("sessions/**/updates.jsonl"))
         except OSError:
             return []
 
@@ -650,7 +650,7 @@ class TrajectoryWatcher(threading.Thread):
 
 def _read_session_events(home: Path) -> tuple[list[dict], list[str]]:
     """Return the primary session's update events and every update-file path."""
-    paths = sorted(home.glob(".deepseek-build/sessions/**/updates.jsonl"))
+    paths = sorted(home.glob("sessions/**/updates.jsonl"))
     best: tuple[int, list[dict], Path] | None = None
     for path in paths:
         events: list[dict] = []
@@ -776,9 +776,11 @@ def run_agent(
     scratch = run_dir / "repo"
     home = run_dir / "home"
     build_fixture(task, scratch)
-    (home / ".deepseek-build").mkdir(parents=True, exist_ok=True)
+    # OPEN_BUILD_HOME is the binary's config home verbatim: config.toml and
+    # sessions/ both resolve directly under it, so the run stays isolated.
+    home.mkdir(parents=True, exist_ok=True)
 
-    conf = home / ".deepseek-build" / "config.toml"
+    conf = home / "config.toml"
     if config_file:
         conf.write_text(config_file.read_text())
     if base_url:
@@ -787,7 +789,19 @@ def run_agent(
 
     env = dict(os.environ)
     env["HOME"] = str(home)
-    env["DEEPSEEK_BUILD_HOME"] = str(home / ".deepseek-build")
+    env["OPEN_BUILD_HOME"] = str(home)
+    # An inherited config overlay would merge the caller's settings into every
+    # task; drop both the current and the legacy fallback spellings.
+    for name in (
+        "OPEN_BUILD_CONFIG",
+        "OPEN_BUILD_CONFIG_PATH",
+        # Legacy branded fallbacks: the binary still reads these when the new
+        # name is absent, so remove them too.
+        "DEEPSEEK_BUILD_CONFIG",  # egress-allow: legacy-branding config-overlay fallback scrub
+        "DEEPSEEK_BUILD_CONFIG_PATH",  # egress-allow: legacy-branding config-overlay fallback scrub
+        "DEEPSEEK_BUILD_HOME",  # egress-allow: legacy-branding home-override fallback scrub
+    ):
+        env.pop(name, None)
     env["NO_COLOR"] = "1"
 
     cmd = [
@@ -1065,7 +1079,28 @@ def main(argv: list[str] | None = None) -> int:
         if not args.rules_file.exists():
             parser.error(f"no such rules file: {args.rules_file}")
         extra_args = ["--rules", args.rules_file.read_text(), *extra_args]
-    secrets = [os.environ.get("DEEPSEEK_API_KEY", ""), os.environ.get("DEEPSEEK_BUILD_API_KEY", "")]
+    # Keep in sync with FIRST_PARTY_CREDENTIAL_ENV_VARS in
+    # crates/codegen/xai-grok-env/src/registry.rs. Legacy rows stay so an old
+    # deployment's exported credentials are still scrubbed.
+    secrets = [
+        os.environ.get(name, "")
+        for name in (
+            "OPEN_BUILD_API_KEY",
+            "OPEN_BUILD_AUTH",
+            "OPEN_BUILD_DEPLOYMENT_KEY",
+            "OPEN_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE",
+            "DEEPSEEK_BUILD_API_KEY",  # egress-allow: legacy-branding credential-redaction-list
+            "DEEPSEEK_BUILD_AUTH",  # egress-allow: legacy-branding credential-redaction-list
+            "DEEPSEEK_BUILD_DEPLOYMENT_KEY",  # egress-allow: legacy-branding credential-redaction-list
+            "DEEPSEEK_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE",  # egress-allow: legacy-branding credential-redaction-list
+            "DEEPSEEK_API_KEY",
+            "XAI_API_KEY",
+            "GROK_AUTH_PATH",
+            "GROK_CODE_XAI_API_KEY",
+            "GROK_EXTRA_AUTH_KEY",
+            "OTEL_EXPORTER_OTLP_HEADERS",
+        )
+    ]
     workdir = args.workdir or Path(tempfile.mkdtemp(prefix="deepseek-eval-"))
     workdir.mkdir(parents=True, exist_ok=True)
 

@@ -146,7 +146,7 @@ Every record keeps its existing fields and adds:
 | `trajectory_path`, `trajectory_lines` | per-run trajectory file |
 
 The source is the session's native `updates.jsonl` under the run's scratch
-`$DEEPSEEK_BUILD_HOME/sessions/`, plus per-turn working-tree snapshots taken by
+`$OPEN_BUILD_HOME/sessions/`, plus per-turn working-tree snapshots taken by
 a watcher thread. Snapshots and the session store are best-effort: if the
 binary does not persist a session, the process fields are `null` with
 `process_metrics_available: false` and the run still scores normally.
@@ -196,8 +196,9 @@ cargo build --release -p xai-grok-pager-bin
 BIN=target/release/deepseek-build python3 scripts/evals/harness.py --model deepseek-v4-pro --config short-prompt --runs 3
 ```
 
-`--config-file` copies a TOML file into the scratch `$HOME/.deepseek-build/config.toml`,
-which is how to vary reasoning effort, status-line pricing overrides, and so on.
+`--config-file` copies a TOML file into the run's `config.toml` under the per-run
+`home/` directory (exported as `OPEN_BUILD_HOME`), which is how to vary reasoning effort,
+status-line pricing overrides, and so on.
 `--extra-args` passes further binary flags (e.g. `--effort low`).
 `--system-prompt-file` replaces the whole system prompt via the binary's
 `--system-prompt-override`, which is the no-rebuild path for the E3a prompt

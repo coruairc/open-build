@@ -68,3 +68,38 @@ pub fn default_session_summary_model() -> &'static str {
         .as_deref()
         .unwrap_or(&DEFAULTS.default)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::DEFAULT_MODELS_JSON;
+
+    /// The catalog's `env_key` order must mirror the credential precedence in
+    /// `xai-grok-login` (`OPEN_BUILD_API_KEY` > legacy branded > vendor), because
+    /// resolution walks the list in order.
+    #[test]
+    fn catalog_env_keys_prefer_the_documented_credential_order() {
+        let parsed: serde_json::Value = serde_json::from_str(DEFAULT_MODELS_JSON).unwrap();
+        let models = parsed["models"].as_array().expect("models array");
+        assert!(!models.is_empty());
+        for model in models {
+            let id = model["id"].as_str().unwrap_or("<unknown>");
+            let keys: Vec<&str> = model["env_key"]
+                .as_array()
+                .expect("env_key array")
+                .iter()
+                .map(|value| value.as_str().expect("env_key string"))
+                .collect();
+            assert_eq!(
+                keys.first().copied(),
+                Some("OPEN_BUILD_API_KEY"),
+                "model {id}: the new key must be first: {keys:?}"
+            );
+            let legacy = keys.iter().position(|key| *key == "DEEPSEEK_BUILD_API_KEY");
+            let vendor = keys.iter().position(|key| *key == "DEEPSEEK_API_KEY");
+            assert!(
+                matches!((legacy, vendor), (Some(legacy), Some(vendor)) if legacy < vendor),
+                "model {id}: the legacy branded key must precede the vendor key: {keys:?}"
+            );
+        }
+    }
+}
