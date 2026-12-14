@@ -1,4 +1,4 @@
-# cargo-deny configuration for deepseek-build (Apache-2.0 first-party code).
+# cargo-deny configuration for open-build (Apache-2.0 first-party code).
 # Tool: cargo-deny 0.20.2. Schema: https://embarkstudios.github.io/cargo-deny/
 
 [graph]

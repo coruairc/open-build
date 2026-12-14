@@ -1,4 +1,4 @@
-//! Signed upload URL types shared between model-proxy (server) and deepseek-build (client).
+//! Signed upload URL types shared between model-proxy (server) and open-build (client).
 
 use serde::{Deserialize, Serialize};
 
