@@ -5,11 +5,11 @@ milestone_name: Open Build
 current_phase: 8
 current_phase_name: Rename Foundation + Internal GROK_* Codemod
 status: in progress
-stopped_at: "Paused at 8/1 (08-01): pass-3 review FAIL fixed and verified; run review pass 4, commit 54 paths in 8 stage-by-name commits, then execute 08-02"
-last_updated: "2026-12-14T15:53:59.348Z"
+stopped_at: "08-01 committed (758e9deb..4b4bb9e6) after review pass-5 PASS_WITH_NOTES; execute 08-02 from the clean tree"
+last_updated: "2026-12-14T18:34:00.000Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 8 08-01 executed; review pass-2 fixes applied and verified on targeted suites, re-review pending
-state_head: f48640b2b32eda86058753c01a77b86b9e79b120
+last_activity_desc: Phase 8 08-01 committed in 8 stage-by-name commits after review pass-5 PASS_WITH_NOTES; next execute 08-02 codemod
+state_head: 6745753f22f978ffc3585936f5d6e19c91315061
 progress:
   total_phases: 8
   completed_phases: 1
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 8 (Rename Foundation + Internal GROK_* Codemod) — IN PROGRESS
-Plan: 08-01 of 5 executed (two review-fix passes), uncommitted
-Status: Review pass-2 fixes applied and verified on targeted suites; second review pass pending (API rate-limited), then commit by name and 08-02
-Last activity: 2026-12-14 — review pass-2 fixes applied and verified
+Plan: 08-01 of 5 complete (committed after review pass-5 PASS_WITH_NOTES); 08-02..08-05 pending
+Status: Clean-tree ready for 08-02 (codemod runs once from a clean tree)
+Last activity: 2026-12-14 — 08-01 committed in 8 stage-by-name commits
 
-Progress: [█░░░░░░░░] 08-01 executed, uncommitted
+Progress: [█░░░░░░░░] 08-01 committed; 08-02 next
 
 ## Performance Metrics
 
@@ -119,8 +119,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-14T15:53:59.121Z
-Stopped at: Paused at 8/1 (08-01): pass-3 review FAIL fixed and verified; run review pass 4, commit 54 paths in 8 stage-by-name commits, then execute 08-02
+Last session: 2026-12-14T18:34:00.000Z
+Stopped at: 08-01 committed; execute 08-02 (Wave 2 codemod + binary/release rename) from the clean tree
 Resume file: None
 
 ## Operator Next Steps
