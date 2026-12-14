@@ -1430,7 +1430,7 @@ fn rewind_metric_helpers_record_observable_effects() {
 async fn client_ext_sink_receives_emitted_notification() {
     let handle = make_handle();
     assert!(!handle.has_client_ext_sink());
-    handle.emit_client_ext("deepseek-build/noop".to_string(), serde_json::json!({}));
+    handle.emit_client_ext("open-build/noop".to_string(), serde_json::json!({}));
     let captured = Arc::new(parking_lot::Mutex::new(Vec::new()));
     let sink_captured = captured.clone();
     handle.set_client_ext_sink(Arc::new(move |method, params| {
@@ -1438,7 +1438,7 @@ async fn client_ext_sink_receives_emitted_notification() {
     }));
     assert!(handle.has_client_ext_sink());
     handle.emit_client_ext(
-        "deepseek-build/search/fuzzy/status".to_string(),
+        "open-build/search/fuzzy/status".to_string(),
         serde_json::json!({"a": 1}),
     );
     let got = captured.lock();
@@ -1446,11 +1446,11 @@ async fn client_ext_sink_receives_emitted_notification() {
     let Some(first) = got.first() else {
         panic!("expected one captured emit: {got:?}");
     };
-    assert_eq!(first.0, "deepseek-build/search/fuzzy/status");
+    assert_eq!(first.0, "open-build/search/fuzzy/status");
     assert_eq!(first.1, serde_json::json!({"a": 1}));
 }
 /// End-to-end local streaming: open and change a fuzzy search over real files, then run the notification driver.
-/// A correctly-shaped `deepseek-build/search/fuzzy/status` must be delivered through the sink with the match.
+/// A correctly-shaped `open-build/search/fuzzy/status` must be delivered through the sink with the match.
 #[tokio::test]
 async fn fuzzy_change_streams_status_through_sink() {
     use crate::file_system::TargetClientId;
@@ -1461,7 +1461,7 @@ async fn fuzzy_change_streams_status_through_sink() {
     let captured = Arc::new(parking_lot::Mutex::new(Vec::<serde_json::Value>::new()));
     let sink_captured = captured.clone();
     handle.set_client_ext_sink(Arc::new(move |method, params| {
-        if method == "deepseek-build/search/fuzzy/status" {
+        if method == "open-build/search/fuzzy/status" {
             sink_captured.lock().push(params);
         }
     }));
@@ -1994,7 +1994,7 @@ pub(crate) fn fork_cfg_with(
     c
 }
 /// `WorkspaceHandle::new` (the test/default path, not `connect_local_workspace`) must use an ephemeral temp `workspace_home`.
-/// It must never use the real `$GROK_WORKSPACE_HOME`, so tests stay hermetic.
+/// It must never use the real `$OPEN_BUILD_WORKSPACE_HOME`, so tests stay hermetic.
 #[tokio::test]
 async fn new_defaults_to_ephemeral_home() {
     let handle = make_handle();
@@ -2008,7 +2008,7 @@ async fn new_defaults_to_ephemeral_home() {
     assert_ne!(
         home,
         resolve_workspace_home(),
-        "default construction must NOT use the real $GROK_WORKSPACE_HOME"
+        "default construction must NOT use the real $OPEN_BUILD_WORKSPACE_HOME"
     );
 }
 #[tokio::test]
@@ -3198,7 +3198,7 @@ async fn bind_mcp_post(
     axum::Json(request): axum::Json<serde_json::Value>,
 ) -> axum::response::Response {
     if let Some(session_id) = headers
-        .get(xai_grok_mcp::servers::GROK_AGENT_ID_HEADER)
+        .get(xai_grok_mcp::servers::OPEN_BUILD_AGENT_ID_HEADER)
         .and_then(|value| value.to_str().ok())
     {
         state.session_ids.lock().push(session_id.to_owned());

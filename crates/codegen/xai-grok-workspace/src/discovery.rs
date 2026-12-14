@@ -134,7 +134,7 @@ pub fn discover_plugins(
         .collect()
 }
 
-/// Load project config from `<root_cwd>/.deepseek/config.toml` (legacy `.grok/config.toml`).
+/// Load project config from `<root_cwd>/.ob/config.toml` (legacy `.grok/config.toml`).
 /// Missing or unparseable files return `Value::Null`; non-fatal errors are logged.
 pub fn load_project_config(root_cwd: &Path) -> Value {
     let config_path = xai_grok_brand::project_dir_names()

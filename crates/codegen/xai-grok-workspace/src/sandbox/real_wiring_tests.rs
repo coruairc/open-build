@@ -178,7 +178,7 @@ impl Fixture {
         let root = tmp.path().join("ws");
         let grok_home = tmp.path().join("grok-home");
         // Create the parent of the resolved config path: the resolver prefers an existing
-        // legacy .grok file, otherwise .deepseek, so hardcoding either would rot.
+        // legacy .grok file, otherwise .ob, so hardcoding either would rot.
         let config_path = crate::sandbox_mode::workspace_config_path(&root);
         std::fs::create_dir_all(config_path.parent().expect("config path has a parent")).unwrap();
         std::fs::create_dir_all(&grok_home).unwrap();
@@ -566,7 +566,7 @@ async fn off_starts_no_proxy_and_the_real_child_sees_no_sandbox() {
         "http_proxy=",
         "https_proxy=",
         "ALL_PROXY=",
-        "DEEPSEEK_BUILD_SANDBOX",
+        "OPEN_BUILD_SANDBOX",
     ] {
         assert!(
             !text.contains(var),

@@ -83,14 +83,14 @@ pub struct RewindCheckpoint {
     #[serde(default)]
     pub hunks: Option<HunkTurnDelta>,
 }
-/// Resolve `workspace_rewind_hunks` from `GROK_WORKSPACE_REWIND_HUNKS` (default off).
+/// Resolve `workspace_rewind_hunks` from `OPEN_BUILD_WORKSPACE_REWIND_HUNKS` (default off).
 pub(crate) fn rewind_hunks_enabled() -> bool {
-    xai_grok_config::env_bool("GROK_WORKSPACE_REWIND_HUNKS").unwrap_or(false)
+    xai_grok_config::env_bool("OPEN_BUILD_WORKSPACE_REWIND_HUNKS").unwrap_or(false)
 }
-/// Resolve `workspace_rewind_durable` from `GROK_WORKSPACE_REWIND_DURABLE` (default off).
+/// Resolve `workspace_rewind_durable` from `OPEN_BUILD_WORKSPACE_REWIND_DURABLE` (default off).
 /// Off keeps the legacy in-memory-only path with no disk I/O.
 pub(crate) fn rewind_durable_enabled() -> bool {
-    xai_grok_config::env_bool("GROK_WORKSPACE_REWIND_DURABLE").unwrap_or(false)
+    xai_grok_config::env_bool("OPEN_BUILD_WORKSPACE_REWIND_DURABLE").unwrap_or(false)
 }
 impl WorkspaceSession {
     /// Capture the hunk delta for `prompt_index`. Last-write-wins, so repeated finalizes are idempotent.

@@ -214,7 +214,7 @@ fn a_malformed_workspace_file_is_the_strictest_mode() {
     let home = tmp.path().join("home");
     let ws = tmp.path().join("ws");
     write_sandbox_table(&home, "workspaced.toml", "observe");
-    let broken = ws.join(".deepseek").join("workspaced.toml");
+    let broken = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(broken.parent().unwrap()).unwrap();
     std::fs::write(&broken, "[sandbox\nmode = ").unwrap();
     assert_eq!(
@@ -269,7 +269,7 @@ fn the_layer_files_are_workspaced_toml_under_the_home_and_the_folder() {
         super::user_config_path(Path::new("/opt/ws-fixture/me/.grok"))
     );
     assert_eq!(
-        Path::new("/opt/ws-fixture/me/proj/.deepseek/workspaced.toml"),
+        Path::new("/opt/ws-fixture/me/proj/.ob/workspaced.toml"),
         super::workspace_config_path(Path::new("/opt/ws-fixture/me/proj"))
     );
 }
@@ -287,10 +287,10 @@ fn the_current_project_file_wins_over_the_legacy_one() {
     );
     assert_eq!(SandboxMode::Enforce, resolve(&ws, &home, None).mode);
 
-    // With both present, `.deepseek` wins: its `off` is what resolves, not the legacy `enforce`.
-    write_sandbox_table(&ws, ".deepseek/workspaced.toml", "off");
+    // With both present, `.ob` wins: its `off` is what resolves, not the legacy `enforce`.
+    write_sandbox_table(&ws, ".ob/workspaced.toml", "off");
     assert_eq!(
-        ws.join(".deepseek/workspaced.toml"),
+        ws.join(".ob/workspaced.toml"),
         super::workspace_config_path(&ws)
     );
     let resolved = resolve(&ws, &home, None);
@@ -304,7 +304,7 @@ fn write_creates_the_workspace_file_and_the_layer_reads_it_back() {
     let ws = tmp.path().join("ws");
     std::fs::create_dir_all(&ws).unwrap();
     let path = write_workspace_sandbox_mode(&ws, SandboxMode::Enforce).unwrap();
-    assert_eq!(ws.join(".deepseek").join("workspaced.toml"), path);
+    assert_eq!(ws.join(".ob").join("workspaced.toml"), path);
     let resolved = resolve(&ws, &tmp.path().join("home"), None);
     assert_eq!(SandboxMode::Enforce, resolved.mode);
     assert_eq!(SandboxModeSource::WorkspaceConfig, resolved.source);
@@ -329,7 +329,7 @@ fn set_workspace_mode_writes_then_answers_with_the_mode_the_layers_resolve_to() 
         writable: &WritableLocations::default(),
     };
     let (path, resolved) = set_workspace_mode_in(SandboxMode::Off, inputs).unwrap();
-    assert_eq!(ws.join(".deepseek").join("workspaced.toml"), path);
+    assert_eq!(ws.join(".ob").join("workspaced.toml"), path);
     assert_eq!(SandboxMode::Observe, resolved.mode);
     assert_eq!(SandboxModeSource::UserConfig, resolved.source);
     let (_, resolved) = set_workspace_mode_in(SandboxMode::Enforce, inputs).unwrap();
@@ -359,7 +359,7 @@ fn set_workspace_mode_writes_then_answers_with_the_mode_the_layers_resolve_to() 
 fn write_refuses_the_home_folder_whose_workspace_file_is_the_user_layer() {
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path().join("home");
-    let grok_home = home.join(".deepseek");
+    let grok_home = home.join(".ob");
     std::fs::create_dir_all(&grok_home).unwrap();
     for spelling in [home.clone(), home.join("proj/..")] {
         let error = super::write_workspace_sandbox_mode_in(&spelling, &grok_home, SandboxMode::Off)
@@ -386,7 +386,7 @@ fn write_refuses_a_root_relinked_to_the_home_folder_after_the_check() {
         tmp.path().join("proj"),
         tmp.path().join("root"),
     );
-    let grok_home = home.join(".deepseek");
+    let grok_home = home.join(".ob");
     for dir in [&grok_home, &proj] {
         std::fs::create_dir_all(dir).unwrap();
     }
@@ -406,10 +406,10 @@ fn write_refuses_a_root_relinked_to_the_home_folder_after_the_check() {
     std::fs::remove_file(&root).unwrap();
     std::os::unix::fs::symlink(&proj, &root).unwrap();
     super::write_workspace_sandbox_mode_in(&root, &grok_home, SandboxMode::Off).unwrap();
-    assert!(proj.join(".deepseek/workspaced.toml").exists());
+    assert!(proj.join(".ob/workspaced.toml").exists());
 }
 
-/// On APFS a grok home spelled `.Deepseek` that does not exist yet is the home folder's `.deepseek`.
+/// On APFS a grok home spelled `.Deepseek` that does not exist yet is the home folder's `.ob`.
 #[cfg(target_os = "macos")]
 #[test]
 fn write_refuses_the_home_folder_when_the_missing_grok_home_differs_only_in_case() {
@@ -423,14 +423,14 @@ fn write_refuses_the_home_folder_when_the_missing_grok_home_differs_only_in_case
         matches!(error, super::SandboxModeWriteError::UserLayer { .. }),
         "{error}"
     );
-    assert!(!home.join(".deepseek").exists());
+    assert!(!home.join(".ob").exists());
 }
 
 #[test]
 fn write_keeps_other_keys_comments_and_replaces_an_existing_mode() {
     let tmp = tempfile::tempdir().unwrap();
     let ws = tmp.path().join("ws");
-    let path = ws.join(".deepseek").join("workspaced.toml");
+    let path = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(
         &path,
@@ -461,7 +461,7 @@ fn concurrent_mode_writers_take_turns_and_the_file_survives() {
     std::fs::create_dir_all(&ws).unwrap();
     let write = |mode| super::write_workspace_sandbox_mode_in(&ws, &grok_home, mode);
     let path = write(SandboxMode::Observe).unwrap();
-    let holder = std::fs::File::open(ws.join(".deepseek")).unwrap();
+    let holder = std::fs::File::open(ws.join(".ob")).unwrap();
     fs2::FileExt::lock_exclusive(&holder).unwrap();
     let started = std::time::Instant::now();
     let held = write(SandboxMode::Enforce).unwrap_err();
@@ -500,7 +500,7 @@ fn concurrent_mode_writers_take_turns_and_the_file_survives() {
 fn write_refuses_a_file_that_is_not_toml_and_a_non_table_sandbox_key() {
     let tmp = tempfile::tempdir().unwrap();
     let ws = tmp.path().join("ws");
-    let path = ws.join(".deepseek").join("workspaced.toml");
+    let path = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, "[sandbox\nmode = ").unwrap();
     let error = write_workspace_sandbox_mode(&ws, SandboxMode::Off).unwrap_err();
@@ -520,7 +520,7 @@ fn an_oversized_workspace_file_is_the_strictest_mode_and_never_rewritten() {
     let home = tmp.path().join("home");
     let ws = tmp.path().join("ws");
     write_sandbox_table(&home, "workspaced.toml", "observe");
-    let path = ws.join(".deepseek").join("workspaced.toml");
+    let path = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let padding = "#".repeat(usize::try_from(super::MAX_WORKSPACED_TOML_BYTES).unwrap());
     let contents = format!("[sandbox]\nmode = \"enforce\"\n{padding}\n");
@@ -550,7 +550,7 @@ fn env_references_in_a_layer_are_not_expanded() {
     let ws = tmp.path().join("ws");
     write_sandbox_table(&home, "workspaced.toml", "observe");
     for reference in [
-        "${GROK_SANDBOX_MODE_TEST_UNSET_VAR:-enforce}",
+        "${OPEN_BUILD_SANDBOX_MODE_TEST_UNSET_VAR:-enforce}",
         "$PATH",
         "${HOME}",
     ] {
@@ -592,7 +592,7 @@ fn a_fifo_in_the_workspace_files_place_does_not_stall_the_resolver_or_the_writer
     let home = tmp.path().join("home");
     let ws = tmp.path().join("ws");
     write_sandbox_table(&home, "workspaced.toml", "observe");
-    let path = ws.join(".deepseek").join("workspaced.toml");
+    let path = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let fifo = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
     // SAFETY: `fifo` is a valid NUL-terminated path and `mkfifo` reads nothing else.
@@ -688,7 +688,7 @@ fn a_link_into_a_place_a_command_may_write_is_the_strictest_mode() {
 
     let target = ws.join("planted/off.toml");
     write_sandbox_table(&ws, "planted/off.toml", "off");
-    let ws_layer = ws.join(".deepseek").join("workspaced.toml");
+    let ws_layer = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(ws_layer.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(&target, &ws_layer).unwrap();
     assert_eq!(
@@ -707,15 +707,15 @@ fn a_link_into_a_place_a_command_may_write_is_the_strictest_mode() {
             .is_symlink()
     );
 
-    std::fs::remove_dir_all(ws.join(".deepseek")).unwrap();
+    std::fs::remove_dir_all(ws.join(".ob")).unwrap();
     let dotfile = tmp.path().join("dotfiles/grok/workspaced.toml");
     write_sandbox_table(tmp.path(), "dotfiles/grok/workspaced.toml", "enforce");
-    std::os::unix::fs::symlink(dotfile.parent().unwrap(), ws.join(".deepseek")).unwrap();
+    std::os::unix::fs::symlink(dotfile.parent().unwrap(), ws.join(".ob")).unwrap();
     let before = std::fs::read(&dotfile).unwrap();
     let error = super::write_workspace_sandbox_mode_in(&ws, &home, SandboxMode::Off).unwrap_err();
     assert!(error.to_string().contains("is a symlink"), "{error}");
     assert_eq!(before, std::fs::read(&dotfile).unwrap());
-    std::fs::remove_file(ws.join(".deepseek")).unwrap();
+    std::fs::remove_file(ws.join(".ob")).unwrap();
 
     let linked_home = tmp.path().join("linked-home");
     std::os::unix::fs::symlink(ws.join("planted-home"), &linked_home).unwrap();
@@ -727,13 +727,13 @@ fn a_link_into_a_place_a_command_may_write_is_the_strictest_mode() {
     assert!(log.contains("where a sandboxed command may write"), "{log}");
     for place in [ws.join("planted"), user_home.join(".cargo/registry/grok")] {
         write_sandbox_table(&place, "workspaced.toml", "off");
-        std::os::unix::fs::symlink(&place, ws.join(".deepseek")).unwrap();
+        std::os::unix::fs::symlink(&place, ws.join(".ob")).unwrap();
         let (resolved, log) = crate::capturing_warn_logs(|| resolve_in(&ws, &home, &writable));
         let shown = place.display();
         let expected = strictest(SandboxMode::Enforce, SandboxModeSource::WorkspaceConfig);
         assert_eq!(expected, resolved, "{shown}");
         assert!(log.contains("where a sandboxed command may write"), "{log}");
-        std::fs::remove_file(ws.join(".deepseek")).unwrap();
+        std::fs::remove_file(ws.join(".ob")).unwrap();
     }
 }
 
@@ -792,7 +792,7 @@ fn a_refused_or_unreadable_layer_is_the_strictest_mode_with_one_warning() {
     assert!(log.contains("not valid TOML"), "{log}");
 
     write_sandbox_table(&home, "workspaced.toml", "observe");
-    let ws_layer = ws.join(".deepseek").join("workspaced.toml");
+    let ws_layer = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(ws_layer.parent().unwrap()).unwrap();
     std::fs::write(&ws_layer, b"[sandbox]\nmode = \"off\" # \xff\n").unwrap();
     for (backend_available, mode) in [(true, SandboxMode::Enforce), (false, SandboxMode::Observe)] {
@@ -806,14 +806,14 @@ fn a_refused_or_unreadable_layer_is_the_strictest_mode_with_one_warning() {
         assert_eq!(1, log.matches("is refused, not read").count(), "{log}");
     }
 
-    std::fs::remove_dir_all(ws.join(".deepseek")).unwrap();
+    std::fs::remove_dir_all(ws.join(".ob")).unwrap();
     let file = tmp.path().join("not-settings");
     std::fs::write(&file, "a file, not the folder's settings").unwrap();
     for linked in [false, true] {
         if linked {
-            std::os::unix::fs::symlink(&file, ws.join(".deepseek")).unwrap();
+            std::os::unix::fs::symlink(&file, ws.join(".ob")).unwrap();
         } else {
-            std::fs::copy(&file, ws.join(".deepseek")).unwrap();
+            std::fs::copy(&file, ws.join(".ob")).unwrap();
         }
         for backend_available in [true, false] {
             let (resolved, log) = crate::capturing_warn_logs(|| {
@@ -826,7 +826,7 @@ fn a_refused_or_unreadable_layer_is_the_strictest_mode_with_one_warning() {
             );
             assert_eq!("", log);
         }
-        std::fs::remove_file(ws.join(".deepseek")).unwrap();
+        std::fs::remove_file(ws.join(".ob")).unwrap();
     }
     std::fs::remove_file(&layer).unwrap();
     assert_eq!(
@@ -846,7 +846,7 @@ fn a_refused_layer_never_lowers_or_ties_a_readable_enforce() {
     let home = tmp.path().join("home");
     let ws = tmp.path().join("ws");
     let user_layer = home.join("workspaced.toml");
-    let ws_layer = ws.join(".deepseek").join("workspaced.toml");
+    let ws_layer = ws.join(".ob").join("workspaced.toml");
     let place = |path: &Path, state: &str| {
         if let Ok(metadata) = std::fs::symlink_metadata(path) {
             if metadata.is_dir() {
@@ -935,7 +935,7 @@ fn a_dotfile_link_outside_every_writable_place_is_read() {
     assert!(!log.contains("refused"), "{log}");
 
     write_sandbox_table(&user_home, "dotfiles/grok/enforce.toml", "enforce");
-    let ws_layer = ws.join(".deepseek").join("workspaced.toml");
+    let ws_layer = ws.join(".ob").join("workspaced.toml");
     std::fs::create_dir_all(ws_layer.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(user_home.join("dotfiles/grok/enforce.toml"), &ws_layer).unwrap();
     assert_eq!(
@@ -946,22 +946,22 @@ fn a_dotfile_link_outside_every_writable_place_is_read() {
 
     let enforce =
         ResolvedSandboxMode::new(SandboxMode::Enforce, SandboxModeSource::WorkspaceConfig);
-    write_sandbox_table(&ws, ".deepseek/workspaced.toml", "enforce");
+    write_sandbox_table(&ws, ".ob/workspaced.toml", "enforce");
     std::os::unix::fs::symlink(&ws, tmp.path().join("ws-link")).unwrap();
     assert_eq!(
         enforce,
         resolve_in(&tmp.path().join("ws-link"), &home, &writable)
     );
-    std::fs::remove_dir_all(ws.join(".deepseek")).unwrap();
+    std::fs::remove_dir_all(ws.join(".ob")).unwrap();
     write_sandbox_table(&user_home, "dotfiles/grok/workspaced.toml", "enforce");
-    std::os::unix::fs::symlink(user_home.join(".dotfiles/grok"), ws.join(".deepseek")).unwrap();
+    std::os::unix::fs::symlink(user_home.join(".dotfiles/grok"), ws.join(".ob")).unwrap();
     assert_eq!(enforce, resolve_in(&ws, &home, &writable));
     std::fs::remove_file(user_home.join("dotfiles/grok/workspaced.toml")).unwrap();
     assert_eq!(
         ResolvedSandboxMode::new(SandboxMode::Observe, SandboxModeSource::UserConfig),
         resolve_in(&ws, &home, &writable)
     );
-    std::fs::remove_file(ws.join(".deepseek")).unwrap();
+    std::fs::remove_file(ws.join(".ob")).unwrap();
 
     let fifo_path = user_home.join("dotfiles/grok/fifo.toml");
     let fifo = std::ffi::CString::new(fifo_path.as_os_str().as_encoded_bytes()).unwrap();
@@ -988,12 +988,12 @@ fn a_dotfile_link_outside_every_writable_place_is_read() {
 fn write_leaves_the_cli_config_toml_alone() {
     let tmp = tempfile::tempdir().unwrap();
     let ws = tmp.path().join("ws");
-    let cli = ws.join(".deepseek").join("config.toml");
+    let cli = ws.join(".ob").join("config.toml");
     std::fs::create_dir_all(cli.parent().unwrap()).unwrap();
     let cli_text = "[sandbox]\nprofile = \"workspace\"\n";
     std::fs::write(&cli, cli_text).unwrap();
     let path = write_workspace_sandbox_mode(&ws, SandboxMode::Enforce).unwrap();
-    assert_eq!(ws.join(".deepseek").join("workspaced.toml"), path);
+    assert_eq!(ws.join(".ob").join("workspaced.toml"), path);
     assert_eq!(cli_text, std::fs::read_to_string(&cli).unwrap());
     assert_eq!(
         "[sandbox]\nmode = \"enforce\"\n",

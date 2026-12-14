@@ -823,7 +823,7 @@ impl BindMcpConfig {
         self
     }
     /// Mark servers (by configured name) as FIRST-PARTY app endpoints: local desktop processes addressed by agent id.
-    /// Only these receive the `X-deepseek-build-Agent-ID` header (the bound session id) and the local-agent-endpoint transport posture (no OAuth probe, no proxy, no redirects).
+    /// Only these receive the `X-open-build-Agent-ID` header (the bound session id) and the local-agent-endpoint transport posture (no OAuth probe, no proxy, no redirects).
     /// Defaults OFF for every server — a user-configured third-party MCP server must never receive the session id or lose its OAuth/proxy path.
     pub fn with_first_party_servers(mut self, names: impl IntoIterator<Item = String>) -> Self {
         self.first_party = std::sync::Arc::new(names.into_iter().collect());
@@ -905,7 +905,7 @@ pub struct WorkspaceConfig {
     /// Fail `session.bind`s without an explicit toolset closed instead of widening to `default_tool_config`.
     /// Set by sandbox-launched standalone servers; local/CLI embedders keep the default-catalog fallback.
     pub require_explicit_toolset: bool,
-    /// Confine `deepseek-build/fs/*` / `workspace.fs_*` resolution to the workspace root (reject `..`, absolute-outside-root, symlink escapes).
+    /// Confine `open-build/fs/*` / `workspace.fs_*` resolution to the workspace root (reject `..`, absolute-outside-root, symlink escapes).
     /// Default `false` (unconfined); set to `true` only by the workspace server on a remote sandbox, where the root is a real tenant boundary.
     pub confine_fs_to_workspace_root: bool,
     /// MCP servers initialized for each admitted hub session bind.

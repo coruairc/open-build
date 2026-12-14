@@ -11,7 +11,7 @@ use xai_grok_tools::registry::types::ToolServerConfig;
 pub enum WorkspaceHostKind {
     /// A hosted sandbox.
     Sandbox,
-    /// A daemon on a user's or remote machine, whoever started it (deepseek-build Desktop, the `grok` CLI,
+    /// A daemon on a user's or remote machine, whoever started it (open-build Desktop, the `grok` CLI,
     /// or by hand). The fail-closed default for a caller that names no host.
     #[default]
     Daemon,

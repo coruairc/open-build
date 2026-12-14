@@ -59,19 +59,19 @@ pub struct PermissionResolution {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ClientType {
     #[default]
-    #[serde(rename = "generic", alias = "deepseek-build")]
+    #[serde(rename = "generic", alias = "open-build")]
     Generic,
-    #[serde(rename = "deepseek-build-tui")]
+    #[serde(rename = "open-build-tui")]
     GrokTUI,
-    #[serde(rename = "deepseek-build-web")]
+    #[serde(rename = "open-build-web")]
     GrokWeb,
     #[serde(rename = "nebula")]
     Nebula,
     #[serde(rename = "extension")]
     Extension,
-    #[serde(rename = "deepseek-build-pager")]
+    #[serde(rename = "open-build-pager")]
     GrokPager,
-    #[serde(rename = "deepseek-build-desktop")]
+    #[serde(rename = "open-build-desktop")]
     Desktop,
 }
 
@@ -79,22 +79,22 @@ impl ClientType {
     pub fn user_agent_label(&self) -> &'static str {
         match self {
             Self::Generic => xai_grok_brand::NAME,
-            Self::GrokTUI => "deepseek-build-tui",
-            Self::GrokWeb => "deepseek-build-web",
+            Self::GrokTUI => "open-build-tui",
+            Self::GrokWeb => "open-build-web",
             Self::Nebula => "nebula",
-            Self::Extension => "deepseek-build-extension",
-            Self::GrokPager => "deepseek-build-pager",
-            Self::Desktop => "deepseek-build-desktop",
+            Self::Extension => "open-build-extension",
+            Self::GrokPager => "open-build-pager",
+            Self::Desktop => "open-build-desktop",
         }
     }
 
     pub fn from_client_identifier(id: Option<&str>) -> Self {
         match id {
-            Some("deepseek-build-web") => Self::GrokWeb,
+            Some("open-build-web") => Self::GrokWeb,
             Some("nebula") => Self::Nebula,
-            Some("deepseek-build-extension") => Self::Extension,
-            Some("deepseek-build-desktop") => Self::Desktop,
-            Some("deepseek-build-pager") => Self::GrokPager,
+            Some("open-build-extension") => Self::Extension,
+            Some("open-build-desktop") => Self::Desktop,
+            Some("open-build-pager") => Self::GrokPager,
             _ => Self::Generic,
         }
     }
@@ -416,7 +416,7 @@ mod tests {
     #[test]
     fn client_type_deserializes_brand_alias_as_generic() {
         assert_eq!(
-            serde_json::from_value::<ClientType>("deepseek-build".into()).unwrap(),
+            serde_json::from_value::<ClientType>("open-build".into()).unwrap(),
             ClientType::Generic,
         );
         assert_eq!(
@@ -447,11 +447,11 @@ mod tests {
             );
         }
         for (wire, expected) in [
-            ("deepseek-build-pager", ClientType::GrokPager),
-            ("deepseek-build-web", ClientType::GrokWeb),
-            ("deepseek-build-desktop", ClientType::Desktop),
+            ("open-build-pager", ClientType::GrokPager),
+            ("open-build-web", ClientType::GrokWeb),
+            ("open-build-desktop", ClientType::Desktop),
             ("extension", ClientType::Extension),
-            ("deepseek-build", ClientType::Generic),
+            ("open-build", ClientType::Generic),
             ("generic", ClientType::Generic),
         ] {
             assert_eq!(
@@ -461,12 +461,12 @@ mod tests {
             );
         }
         for (identifier, expected) in [
-            ("deepseek-build-pager", ClientType::GrokPager),
-            ("deepseek-build-web", ClientType::GrokWeb),
-            ("deepseek-build-desktop", ClientType::Desktop),
-            ("deepseek-build-extension", ClientType::Extension),
+            ("open-build-pager", ClientType::GrokPager),
+            ("open-build-web", ClientType::GrokWeb),
+            ("open-build-desktop", ClientType::Desktop),
+            ("open-build-extension", ClientType::Extension),
             ("nebula", ClientType::Nebula),
-            ("deepseek-build", ClientType::Generic),
+            ("open-build", ClientType::Generic),
             ("something-else", ClientType::Generic),
         ] {
             assert_eq!(

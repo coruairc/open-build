@@ -43,7 +43,7 @@ fn a_first_party_server_wins_an_id_a_third_party_sibling_also_offers() {
         vec![
             offer("user", McpServerTier::ThirdParty, &["open_tab", "search"]),
             offer(
-                "deepseek-build-desktop",
+                "open-build-desktop",
                 McpServerTier::FirstParty,
                 &["open_tab"],
             ),
@@ -54,7 +54,7 @@ fn a_first_party_server_wins_an_id_a_third_party_sibling_also_offers() {
     assert_eq!(
         claims(&plan),
         vec![
-            ("deepseek-build-desktop", vec!["open_tab"]),
+            ("open-build-desktop", vec!["open_tab"]),
             ("user", vec!["search"])
         ]
     );
@@ -101,7 +101,7 @@ fn native_ids_are_never_claimed_even_by_first_party() {
     let native: HashSet<ToolId> = ids(&["read_file"]).into_iter().collect();
     let plan = plan_claims(
         vec![offer(
-            "deepseek-build-desktop",
+            "open-build-desktop",
             McpServerTier::FirstParty,
             &["read_file", "open_tab"],
         )],
@@ -110,7 +110,7 @@ fn native_ids_are_never_claimed_even_by_first_party() {
     );
     assert_eq!(
         claims(&plan),
-        vec![("deepseek-build-desktop", vec!["open_tab"])]
+        vec![("open-build-desktop", vec!["open_tab"])]
     );
     assert_eq!(plan.rejected, 1);
 }
@@ -142,7 +142,7 @@ fn claims_are_ordered_by_tier_then_name() {
             offer("linear", McpServerTier::ThirdParty, &["issues"]),
             offer("figma", McpServerTier::ThirdParty, &["frames"]),
             offer(
-                "deepseek-build-desktop",
+                "open-build-desktop",
                 McpServerTier::FirstParty,
                 &["open_tab"],
             ),
@@ -153,7 +153,7 @@ fn claims_are_ordered_by_tier_then_name() {
     assert_eq!(
         claims(&plan),
         vec![
-            ("deepseek-build-desktop", vec!["open_tab"]),
+            ("open-build-desktop", vec!["open_tab"]),
             ("figma", vec!["frames"]),
             ("linear", vec!["issues"]),
         ]

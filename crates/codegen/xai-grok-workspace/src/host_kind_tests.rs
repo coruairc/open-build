@@ -28,7 +28,7 @@ fn only_a_daemon_streams_fs_changes() {
     assert!(!WorkspaceHostKind::Sandbox.streams_fs_changes());
 }
 
-/// The daemon catalog is the sandbox catalog with the API-backed tools cut. The deepseek-build
+/// The daemon catalog is the sandbox catalog with the API-backed tools cut. The open-build
 /// adapter has no API-backed workspace tools left, so the two catalogs are identical today; this
 /// pins that a future API-backed tool cannot slip past `api_backed_tool_ids`.
 #[test]

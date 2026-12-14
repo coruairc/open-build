@@ -129,17 +129,17 @@ struct Args {
     /// Defaults off; sandbox opts in only after workspace trust is established.
     #[arg(
         long,
-        env = "GROK_WORKSPACE_PROJECT_LSP_TRUSTED",
+        env = "OPEN_BUILD_WORKSPACE_PROJECT_LSP_TRUSTED",
         default_value_t = false,
         action = clap::ArgAction::Set,
     )]
     project_lsp_trusted: bool,
-    /// Confine `deepseek-build/fs/*` resolution to the workspace root (reject `..`, absolute-outside-root, symlink escapes).
+    /// Confine `open-build/fs/*` resolution to the workspace root (reject `..`, absolute-outside-root, symlink escapes).
     /// On by default: the standalone server always backs a remote-sandbox workspace, a real tenant boundary.
-    /// Override with `GROK_WORKSPACE_CONFINE_FS_TO_ROOT=false` (e.g. local dev).
+    /// Override with `OPEN_BUILD_WORKSPACE_CONFINE_FS_TO_ROOT=false` (e.g. local dev).
     #[arg(
         long,
-        env = "GROK_WORKSPACE_CONFINE_FS_TO_ROOT",
+        env = "OPEN_BUILD_WORKSPACE_CONFINE_FS_TO_ROOT",
         default_value_t = true,
         action = clap::ArgAction::Set,
     )]
@@ -156,7 +156,7 @@ struct Args {
     #[arg(long, default_value = daemonize::DEFAULT_PIDFILE_PATH)]
     pid_file: PathBuf,
     /// Record `workspace_oom_protect_applied` and lower or recheck `oom_score_adj` to -900.
-    /// Force `GROK_TOOLS_RESET_CHILD_OOM` so shell/pty children reset to 0.
+    /// Force `OPEN_BUILD_TOOLS_RESET_CHILD_OOM` so shell/pty children reset to 0.
     /// Complements always-on self-protect after pre-unshare inheritance; forces the child reset even if the early write failed. Off by default.
     #[arg(long)]
     oom_protect: bool,
@@ -295,7 +295,7 @@ fn main() -> anyhow::Result<()> {
 /// The same binary serves sandbox containers and headless user machines. Only the sandbox launcher
 /// passes a `sandbox_id` in `--metadata`, so that is the opt-in to the sandbox's full catalog and
 /// credential reach; the environment is not a policy input (a `grok --local-workspace` spawned by a
-/// hook or MCP child inherits `DEEPSEEK_BUILD_SESSION_ID`). Pickers label the server by the same kind.
+/// hook or MCP child inherits `OPEN_BUILD_SESSION_ID`). Pickers label the server by the same kind.
 fn host_kind_for(metadata: Option<&serde_json::Value>) -> WorkspaceHostKind {
     let is_sandbox = metadata
         .map(WorkspaceServerMetadata::from_metadata)
@@ -306,7 +306,7 @@ fn host_kind_for(metadata: Option<&serde_json::Value>) -> WorkspaceHostKind {
         WorkspaceHostKind::Daemon
     }
 }
-/// Whether to set `GROK_TOOLS_RESET_CHILD_OOM` after the always-on protect attempt.
+/// Whether to set `OPEN_BUILD_TOOLS_RESET_CHILD_OOM` after the always-on protect attempt.
 /// Always-on success must set it so children do not inherit -900.
 /// `--oom-protect` forces the env even when the early write failed (pre-unshare may still have left the score at -900).
 fn should_set_reset_child_oom(early_protect_ok: bool, oom_protect_flag: bool) -> bool {
@@ -344,7 +344,7 @@ async fn run(
         use xai_grok_sandbox::{
             ProfileName, SandboxManager, SandboxPlatform, resolve_profile_for_platform,
         };
-        let configured = std::env::var("DEEPSEEK_BUILD_SANDBOX_PROFILE")
+        let configured = std::env::var("OPEN_BUILD_SANDBOX_PROFILE")
             .ok()
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
@@ -356,7 +356,7 @@ async fn run(
                     .expect("ProfileName::from_str is infallible");
                 if matches!(parsed, ProfileName::Custom(_)) {
                     tracing::warn!(value = %val,
-                        "Unrecognized DEEPSEEK_BUILD_SANDBOX_PROFILE, defaulting to workspace");
+                        "Unrecognized OPEN_BUILD_SANDBOX_PROFILE, defaulting to workspace");
                     Some(ProfileName::Workspace)
                 } else {
                     Some(parsed)
@@ -384,7 +384,7 @@ async fn run(
         let profile_name = profile.to_string();
         if profile == ProfileName::Off {
             if explicit {
-                tracing::info!(profile = %profile_name, "Sandbox explicitly disabled via DEEPSEEK_BUILD_SANDBOX_PROFILE=off");
+                tracing::info!(profile = %profile_name, "Sandbox explicitly disabled via OPEN_BUILD_SANDBOX_PROFILE=off");
             } else {
                 tracing::info!(
                     profile = %profile_name,
@@ -420,7 +420,7 @@ async fn run(
         "Starting workspace server"
     );
     let cwd_display = cwd.display().to_string();
-    let session_id = std::env::var("DEEPSEEK_BUILD_SESSION_ID").ok();
+    let session_id = std::env::var("OPEN_BUILD_SESSION_ID").ok();
     let parsed_metadata = match args.metadata {
         Some(json_str) => Some(
             serde_json::from_str(&json_str)
@@ -954,7 +954,7 @@ mod tests {
     }
     #[test]
     fn project_lsp_trust_defaults_off_and_is_opt_in() {
-        unsafe { std::env::remove_var("GROK_WORKSPACE_PROJECT_LSP_TRUSTED") };
+        unsafe { std::env::remove_var("OPEN_BUILD_WORKSPACE_PROJECT_LSP_TRUSTED") };
         let args = Args::try_parse_from(["xai-workspace-server"]).unwrap();
         assert!(!args.project_lsp_trusted);
         let args = Args::try_parse_from(["xai-workspace-server", "--project-lsp-trusted", "true"])

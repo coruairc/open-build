@@ -1005,7 +1005,7 @@ fn collect_diff_stats(
     }
     DiffStatsResult { stats, paths }
 }
-/// Payload for the `deepseek-build/git_head_changed` ACP extension notification.
+/// Payload for the `open-build/git_head_changed` ACP extension notification.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitHeadChanged {
@@ -2439,7 +2439,7 @@ fn restore_code_checkout_allowed_in(
         .unwrap_or(false)
 }
 /// Env var backing the `workspace_rewind_git` flag. See [`git_rewind_enabled`].
-const REWIND_GIT_ENV: &str = "GROK_WORKSPACE_REWIND_GIT";
+const REWIND_GIT_ENV: &str = "OPEN_BUILD_WORKSPACE_REWIND_GIT";
 /// Whether the git rewind domain (capture and soft restore) is enabled.
 /// Default OFF: git is the only domain that moves `HEAD`, so it is gated behind `workspace_rewind_git`.
 pub fn git_rewind_enabled() -> bool {

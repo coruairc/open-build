@@ -122,10 +122,10 @@ mod tests {
         assert!(cache_path.to_string_lossy().ends_with("goto_index.bin"));
     }
 
-    // Lazy-start: `get()` is `None` until created (`deepseek-build/code/status` `reason: notStarted`); `get_or_create()` starts on the first eligible code-nav request.
+    // Lazy-start: `get()` is `None` until created (`open-build/code/status` `reason: notStarted`); `get_or_create()` starts on the first eligible code-nav request.
 
     /// An empty manager returns `None` for any path — the steady state before any code-nav request.
-    /// `deepseek-build/code/status` then reports `reason: notStarted`.
+    /// `open-build/code/status` then reports `reason: notStarted`.
     #[test]
     fn test_get_returns_none_before_any_index_created() {
         let mgr = CodebaseIndexManager::new();

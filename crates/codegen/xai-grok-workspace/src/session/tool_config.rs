@@ -286,9 +286,9 @@ pub(crate) fn merge_and_filter(
 /// Alias for backward compatibility.
 pub type NoopSessionContextFactory = WorkspaceSessionContextFactory;
 /// Whether per-session `tool_state.json` persistence and per-turn upload are enabled.
-/// Only `GROK_WORKSPACE_TOOL_STATE_ENABLED=true` enables it; any other value keeps legacy behavior.
+/// Only `OPEN_BUILD_WORKSPACE_TOOL_STATE_ENABLED=true` enables it; any other value keeps legacy behavior.
 pub fn tool_state_enabled() -> bool {
-    std::env::var("GROK_WORKSPACE_TOOL_STATE_ENABLED").as_deref() == Ok("true")
+    std::env::var("OPEN_BUILD_WORKSPACE_TOOL_STATE_ENABLED").as_deref() == Ok("true")
 }
 /// Sanitize `session_id` into one path segment. Replacements append a digest of the original id so distinct ids cannot collide into one directory.
 /// A collision would cross-contaminate persistence and cleanup. Already-safe ids map to themselves.
@@ -334,7 +334,7 @@ pub(crate) fn ensure_private_session_tmp_dir(session_id: &str) -> std::io::Resul
     }
     Ok(dir)
 }
-/// Serializes tests (across modules) that mutate the process-global `GROK_WORKSPACE_TOOL_STATE_ENABLED`.
+/// Serializes tests (across modules) that mutate the process-global `OPEN_BUILD_WORKSPACE_TOOL_STATE_ENABLED`.
 /// Aliased to the crate-wide [`crate::ENV_TEST_LOCK`] so ALL env-mutating tests share ONE lock.
 /// The hazard is the global `environ` array, not the variable's value.
 #[cfg(test)]
@@ -346,7 +346,7 @@ static REGISTRY_TOOL_IDS: std::sync::LazyLock<Arc<std::collections::HashSet<Stri
 /// `state_path` is `<home>/sessions/<session_id>/` only when set; `session_folder` is `/tmp/sessions/…`, not the project cwd.
 /// The persistent-shell backend is built once per session and reused on every context build.
 pub struct WorkspaceSessionContextFactory {
-    /// Resolved `$GROK_WORKSPACE_HOME` when tool-state persistence is enabled; `None` disables it.
+    /// Resolved `$OPEN_BUILD_WORKSPACE_HOME` when tool-state persistence is enabled; `None` disables it.
     /// Resolved once by the caller so the factory performs no per-build env reads.
     tool_state_home: Option<PathBuf>,
     /// The ids a pinned bind may name and this factory will serve.
@@ -384,7 +384,7 @@ impl WorkspaceSessionContextFactory {
             ..WorkspaceSessionContextFactory::new()
         }
     }
-    /// Enable session-keyed tool-state persistence rooted at `home` (`$GROK_WORKSPACE_HOME`).
+    /// Enable session-keyed tool-state persistence rooted at `home` (`$OPEN_BUILD_WORKSPACE_HOME`).
     /// Callers should only invoke this when [`tool_state_enabled`] is `true`.
     pub fn with_tool_state_home(mut self, home: PathBuf) -> Self {
         self.tool_state_home = Some(home);
@@ -499,35 +499,35 @@ fn build_proxy_headers(base_url: &str) -> indexmap::IndexMap<String, String> {
         format!("{}/{version}", xai_grok_brand::NAME),
     );
     headers.insert(
-        "x-deepseek-build-client-version".to_string(),
+        "x-open-build-client-version".to_string(),
         version.to_string(),
     );
     headers.insert(
-        "x-deepseek-build-client-identifier".to_string(),
-        std::env::var("DEEPSEEK_BUILD_CLIENT_NAME")
+        "x-open-build-client-identifier".to_string(),
+        std::env::var("OPEN_BUILD_CLIENT_NAME")
             .unwrap_or_else(|_| xai_grok_brand::NAME.to_string()),
     );
     let _ = base_url;
     headers
 }
-/// Enabled with default params unless `GROK_DISABLE_WEB_FETCH=1` is set.
+/// Enabled with default params unless `OPEN_BUILD_DISABLE_WEB_FETCH=1` is set.
 fn build_web_fetch_config() -> xai_grok_tools::implementations::grok_build::web_fetch::WebFetchConfig
 {
     use xai_grok_tools::implementations::grok_build::web_fetch::{WebFetchConfig, WebFetchParams};
-    if std::env::var("GROK_DISABLE_WEB_FETCH").is_ok_and(|v| v == "1" || v == "true") {
+    if std::env::var("OPEN_BUILD_DISABLE_WEB_FETCH").is_ok_and(|v| v == "1" || v == "true") {
         return WebFetchConfig::Disabled;
     }
     let mut params = WebFetchParams::default();
-    if let Ok(proxy) = std::env::var("DEEPSEEK_BUILD_WEB_FETCH_PROXY") {
+    if let Ok(proxy) = std::env::var("OPEN_BUILD_WEB_FETCH_PROXY") {
         params.proxy_endpoint = Some(proxy);
     }
-    if xai_grok_config::env_bool("DEEPSEEK_BUILD_WEB_FETCH_ALLOW_LOCAL") == Some(true) {
+    if xai_grok_config::env_bool("OPEN_BUILD_WEB_FETCH_ALLOW_LOCAL") == Some(true) {
         params.allow_local = Some(true);
     }
     WebFetchConfig::Enabled { params }
 }
 fn default_web_search_model() -> String {
-    std::env::var("DEEPSEEK_BUILD_WEB_SEARCH_MODEL").unwrap_or_else(|_| "deepseek-4.5".to_string())
+    std::env::var("OPEN_BUILD_WEB_SEARCH_MODEL").unwrap_or_else(|_| "deepseek-4.5".to_string())
 }
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support {
@@ -561,7 +561,7 @@ pub mod test_support {
                 sandbox_launch: None,
             }
         }
-        /// Matches production, where `GROK_WORKSPACE_TOOL_STATE_ENABLED` is unset and the real factory returns an empty path.
+        /// Matches production, where `OPEN_BUILD_WORKSPACE_TOOL_STATE_ENABLED` is unset and the real factory returns an empty path.
         pub fn without_tool_state() -> Self {
             Self {
                 tool_state: false,
@@ -1075,7 +1075,7 @@ mod tests {
         let _guard = super::TOOL_STATE_ENV_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let var = "GROK_WORKSPACE_TOOL_STATE_ENABLED";
+        let var = "OPEN_BUILD_WORKSPACE_TOOL_STATE_ENABLED";
         unsafe { std::env::remove_var(var) };
         assert!(!tool_state_enabled(), "unset → disabled");
         unsafe { std::env::set_var(var, "false") };
