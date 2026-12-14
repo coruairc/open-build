@@ -4,19 +4,19 @@
 //! persistent or shared agent state but are not part of the per-turn prompt
 //! lifecycle:
 //!
-//! - `deepseek-build/session/rename`                  rename a session locally and remote
-//! - `deepseek-build/session/delete`                  delete a session locally and remote
-//! - `deepseek-build/session/update_mcp_servers`      mid-session MCP server swap
-//! - `deepseek-build/session/add_local_workspace`     mid-session local workspace add-only (chat)
-//! - `deepseek-build/session/fork`                    fork a session into a new one
-//! - `deepseek-build/internal/reload_all_mcp_servers` config hot-reload, all sessions
-//! - `deepseek-build/internal/reload_project_mcp_servers` config hot-reload, cwd-scoped
-//! - `deepseek-build/internal/reload_skills`          skills file watcher fan-out
-//! - `deepseek-build/internal/reload_models`          model list hot-reload from config.toml
-//! - `deepseek-build/internal/reload_models_cache`    model catalog hot-reload from disk cache
-//! - `deepseek-build/internal/auth_cleared`           auth hot-clear cleanup
-//! - `deepseek-build/plugins/reload`                  rebuild shared plugin registry
-//! - `deepseek-build/commands/list`                   list slash commands
+//! - `open-build/session/rename`                  rename a session locally and remote
+//! - `open-build/session/delete`                  delete a session locally and remote
+//! - `open-build/session/update_mcp_servers`      mid-session MCP server swap
+//! - `open-build/session/add_local_workspace`     mid-session local workspace add-only (chat)
+//! - `open-build/session/fork`                    fork a session into a new one
+//! - `open-build/internal/reload_all_mcp_servers` config hot-reload, all sessions
+//! - `open-build/internal/reload_project_mcp_servers` config hot-reload, cwd-scoped
+//! - `open-build/internal/reload_skills`          skills file watcher fan-out
+//! - `open-build/internal/reload_models`          model list hot-reload from config.toml
+//! - `open-build/internal/reload_models_cache`    model catalog hot-reload from disk cache
+//! - `open-build/internal/auth_cleared`           auth hot-clear cleanup
+//! - `open-build/plugins/reload`                  rebuild shared plugin registry
+//! - `open-build/commands/list`                   list slash commands
 
 use std::path::Path;
 use std::sync::Arc;
@@ -43,17 +43,15 @@ pub(crate) async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResul
         return handle_internal(agent, args, method).await;
     }
     match args.method.as_ref() {
-        "deepseek-build/session/rename" => handle_session_rename(agent, args).await,
-        "deepseek-build/session/delete" => handle_session_delete(agent, args).await,
-        "deepseek-build/session/update_mcp_servers" => handle_update_mcp_servers(agent, args).await,
-        "deepseek-build/session/switch_agent" => handle_switch_agent(agent, args).await,
+        "open-build/session/rename" => handle_session_rename(agent, args).await,
+        "open-build/session/delete" => handle_session_delete(agent, args).await,
+        "open-build/session/update_mcp_servers" => handle_update_mcp_servers(agent, args).await,
+        "open-build/session/switch_agent" => handle_switch_agent(agent, args).await,
         #[cfg(feature = "local-workspace")]
-        "deepseek-build/session/add_local_workspace" => {
-            handle_add_local_workspace(agent, args).await
-        }
-        "deepseek-build/session/fork" => handle_session_fork(agent, args).await,
-        "deepseek-build/plugins/reload" => handle_plugins_reload(agent).await,
-        "deepseek-build/commands/list" => handle_commands_list(agent, args).await,
+        "open-build/session/add_local_workspace" => handle_add_local_workspace(agent, args).await,
+        "open-build/session/fork" => handle_session_fork(agent, args).await,
+        "open-build/plugins/reload" => handle_plugins_reload(agent).await,
+        "open-build/commands/list" => handle_commands_list(agent, args).await,
         _ => Err(acp::Error::method_not_found()),
     }
 }
@@ -230,7 +228,7 @@ async fn reset_session_title_to_auto(
     to_raw_response(&serde_json::json!({ "success": true }))
 }
 
-/// Unpin fan-out: `SessionSummaryGenerated` with empty text and `_meta.deepseek-build/titleIsManual: false`.
+/// Unpin fan-out: `SessionSummaryGenerated` with empty text and `_meta.open-build/titleIsManual: false`.
 /// Followers drop `display_name` without treating this as a racing auto title.
 async fn notify_session_title_unpinned(agent: &MvpAgent, session_id: acp::SessionId) {
     use crate::extensions::notification::{
@@ -246,7 +244,7 @@ async fn notify_session_title_unpinned(agent: &MvpAgent, session_id: acp::Sessio
     };
     if let Ok(params) = serde_json::value::to_raw_value(&notification) {
         let ext_notification =
-            acp::ExtNotification::new("deepseek-build/session_notification", params.into());
+            acp::ExtNotification::new("open-build/session_notification", params.into());
         let _ = agent.gateway.ext_notification(ext_notification).await;
     }
 
@@ -258,7 +256,7 @@ async fn notify_session_title_unpinned(agent: &MvpAgent, session_id: acp::Sessio
 }
 
 /// Notify connected clients of a session's new title via `SessionSummaryGenerated`.
-/// Manual-rename fan-out stamps `_meta.deepseek-build/titleIsManual` so followers can set `display_name`.
+/// Manual-rename fan-out stamps `_meta.open-build/titleIsManual` so followers can set `display_name`.
 async fn notify_session_title(agent: &MvpAgent, session_id: acp::SessionId, title: &str) {
     let is_resident = agent.is_resident(&session_id);
     let (notification, info_update) = crate::session::summary::session_title_notifications(
@@ -268,7 +266,7 @@ async fn notify_session_title(agent: &MvpAgent, session_id: acp::SessionId, titl
     );
     if let Ok(params) = serde_json::value::to_raw_value(&notification) {
         let ext_notification =
-            acp::ExtNotification::new("deepseek-build/session_notification", params.into());
+            acp::ExtNotification::new("open-build/session_notification", params.into());
         let _ = agent.gateway.ext_notification(ext_notification).await;
     }
 
@@ -407,7 +405,7 @@ fn switch_definition_for(
     Ok(definition)
 }
 
-/// `deepseek-build/session/switch_agent`: swap the session's harness without restarting the UI.
+/// `open-build/session/switch_agent`: swap the session's harness without restarting the UI.
 /// Params `{ sessionId, agent }`; the agent is resolved by name in the session cwd, exactly like
 /// `--agent` at spawn. The actor refuses mid-turn, so a parked approval or pending question can
 /// never be orphaned by the swap.
@@ -494,7 +492,7 @@ async fn handle_add_local_workspace(agent: &MvpAgent, args: &acp::ExtRequest) ->
     if !agent.is_chat_kind_session(&params.session_id) {
         return Err(acp::Error::invalid_params().data(serde_json::json!({
             "code": "local_workspace_chat_only",
-            "message": "deepseek-build/session/add_local_workspace is only available on chat-kind sessions",
+            "message": "open-build/session/add_local_workspace is only available on chat-kind sessions",
         })));
     }
 
@@ -726,7 +724,7 @@ async fn handle_plugins_reload(agent: &MvpAgent) -> ExtResult {
     let rebuilt = tokio::task::spawn_blocking(move || {
         let (project_trusted, disk_cfg) =
             MvpAgent::registry_build_inputs(&cwd, remote_settings.as_ref());
-        // Explicit desktop `deepseek-build/plugins/reload`: force a full local-install re-copy.
+        // Explicit desktop `open-build/plugins/reload`: force a full local-install re-copy.
         handle.reload(Some(&cwd), &disk_cfg, project_trusted, true)
     })
     .await;
@@ -783,7 +781,7 @@ async fn handle_commands_list(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtRe
     }
 
     // For a given cwd, compute the plugin registry the same way a session would at spawn time (via build_for_cwd) That is also how reload_plugins_impl computes it (ancestor project config walk and vendor compat merge)
-    // This makes `deepseek-build/commands/list` (the pull deepseek-build-desktop uses after session start) return plugin-provided slash commands for the target cwd
+    // This makes `open-build/commands/list` (the pull open-build-desktop uses after session start) return plugin-provided slash commands for the target cwd
     // In desktop-to-docker (and ssh) setups the agent's launch CWD is unrelated to the user's chosen workspace dir; without a cwd the shared launch-dir snapshot serves the pre-session case
     let plugin_reg = agent
         .plugin_registry_for_cwd(req.cwd.as_deref().map(Path::new))

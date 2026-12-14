@@ -1,4 +1,4 @@
-//! `deepseek-build/auth/*` and legacy `deepseek-build/{get,set}ApiKey` extension handlers.
+//! `open-build/auth/*` and legacy `open-build/{get,set}ApiKey` extension handlers.
 //!
 //! These methods let the client read/write the API key via the agent and drive the OAuth login flow.
 //! The agent is the single source of truth for `auth.json`.
@@ -13,16 +13,16 @@ use crate::session::ExtMethodResult;
 #[tracing::instrument(skip_all, fields(method = %args.method))]
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        "deepseek-build/auth/getBearerToken" => handle_get_bearer_token(agent).await,
-        "deepseek-build/getApiKey" => handle_get_api_key(),
-        "deepseek-build/setApiKey" => handle_set_api_key(args),
-        "deepseek-build/auth/submit_code" => handle_submit_code(agent, args),
-        "deepseek-build/auth/get_url" => handle_get_url(agent).await,
-        "deepseek-build/auth/cancel" => handle_cancel(agent, args),
-        "deepseek-build/auth/logout" => handle_logout(agent, args).await,
-        "deepseek-build/auth/info" => handle_info(agent),
-        "deepseek-build/auth/check_subscription" => handle_check_subscription(agent).await,
-        "deepseek-build/auth/hydrate_team_capability" => {
+        "open-build/auth/getBearerToken" => handle_get_bearer_token(agent).await,
+        "open-build/getApiKey" => handle_get_api_key(),
+        "open-build/setApiKey" => handle_set_api_key(args),
+        "open-build/auth/submit_code" => handle_submit_code(agent, args),
+        "open-build/auth/get_url" => handle_get_url(agent).await,
+        "open-build/auth/cancel" => handle_cancel(agent, args),
+        "open-build/auth/logout" => handle_logout(agent, args).await,
+        "open-build/auth/info" => handle_info(agent),
+        "open-build/auth/check_subscription" => handle_check_subscription(agent).await,
+        "open-build/auth/hydrate_team_capability" => {
             handle_hydrate_team_capability(agent, args).await
         }
         _ => Err(acp::Error::method_not_found()),

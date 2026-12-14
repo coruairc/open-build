@@ -43,12 +43,12 @@ account = "other@example.com"
 #[serial_test::serial]
 async fn set_consent_answer_is_monotonic_per_account() {
     let home = tempfile::tempdir().expect("home");
-    let _guard = xai_grok_test_support::env::EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _guard = xai_grok_test_support::env::EnvGuard::set("OPEN_BUILD_HOME", home.path());
 
     let answers = || {
-        // Persist writes live `$DEEPSEEK_BUILD_HOME`. Read that dest directly (rather than
+        // Persist writes live `$OPEN_BUILD_HOME`. Read that dest directly (rather than
         // `load_from_disk`, whose layered resolution reads the process-wide home and
-        // races other tests that mutate `DEEPSEEK_BUILD_HOME` in parallel).
+        // races other tests that mutate `OPEN_BUILD_HOME` in parallel).
         let path = super::super::user_config_path();
         let (dest, _) = super::super::read_follow_bound(&path).expect("bind persist dest");
         let persist_root =

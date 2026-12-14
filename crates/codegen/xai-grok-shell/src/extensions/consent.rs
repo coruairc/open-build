@@ -13,7 +13,7 @@ const RECORD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 #[tracing::instrument(skip_all, fields(method = %args.method))]
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        "deepseek-build/consent/record" => handle_record(agent, args).await,
+        "open-build/consent/record" => handle_record(agent, args).await,
         _ => Err(acp::Error::method_not_found()),
     }
 }
@@ -32,7 +32,7 @@ async fn handle_record(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     agent.auth_manager.auth().await.map_err(|e| {
         tracing::warn!(error = %e, "consent: auth resolution failed");
         acp::Error::auth_required()
-            .data("Authentication required. Run `deepseek-build login` to re-authenticate.")
+            .data("Authentication required. Run `open-build login` to re-authenticate.")
     })?;
 
     let proxy_url = agent.cfg.borrow().endpoints.proxy_url();
@@ -52,10 +52,10 @@ async fn handle_record(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
         .timeout(RECORD_TIMEOUT)
         // The server re-runs the same targeting rules, and those read this header.
         .header(
-            "x-deepseek-build-client-identifier",
+            "x-open-build-client-identifier",
             crate::http::process_client_identifier(),
         )
-        .header("x-deepseek-build-client-version", xai_grok_version::VERSION)
+        .header("x-open-build-client-version", xai_grok_version::VERSION)
         .header(
             crate::http::CLIENT_MODE_HEADER,
             crate::http::process_client_mode(),

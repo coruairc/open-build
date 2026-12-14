@@ -4,7 +4,7 @@
 //! On a qualifying tier it does a best-effort JWT refresh and returns an `UnblockResult`.
 //! The agent then re-fetches settings and lifts the gate itself.
 //!
-//! The pager drives the polling via `deepseek-build/auth/check_subscription`.
+//! The pager drives the polling via `open-build/auth/check_subscription`.
 //! The callers are the 5s paywall chain, the free-tier watch, the refocus check, and the gate deferral that verifies before showing the paywall.
 //! See the pager's `app::subscription` module.
 use std::sync::Arc;
@@ -40,7 +40,7 @@ async fn fetch_user_info(
         .get(url)
         .timeout(Duration::from_secs(10))
         .header("Authorization", format!("Bearer {}", auth.key))
-        .header("x-deepseek-build-client-version", xai_grok_version::VERSION)
+        .header("x-open-build-client-version", xai_grok_version::VERSION)
         .header(
             crate::http::CLIENT_MODE_HEADER,
             crate::http::process_client_mode(),
@@ -55,7 +55,7 @@ async fn fetch_user_info(
         Err(_) => Err("transport"),
     }
 }
-/// Called by the pager every 5s while the paywall is shown (`deepseek-build/auth/check_subscription`).
+/// Called by the pager every 5s while the paywall is shown (`open-build/auth/check_subscription`).
 /// Queries `/user?include=subscription` for the live tier.
 /// On a qualifying tier it does a best-effort JWT refresh and returns `Some(UnblockResult)`.
 #[tracing::instrument(name = "auth.paywall_check", skip_all, fields(user_id = %user_id))]

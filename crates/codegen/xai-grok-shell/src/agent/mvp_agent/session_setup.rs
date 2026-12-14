@@ -144,7 +144,7 @@ impl AttachPolicy {
         agent_restore_code: bool,
     ) -> Self {
         let explicit_restore_code = meta
-            .and_then(|m| m.get("deepseek-build/restore_code"))
+            .and_then(|m| m.get("open-build/restore_code"))
             .and_then(|v| v.as_bool());
         match op {
             AttachOperation::Load => Self {
@@ -158,7 +158,7 @@ impl AttachPolicy {
         }
     }
 }
-/// Client-supplied routing an attach's replay must echo: the `deepseek-build/persist` blob, the leader unicast target, and the reconnect cursor.
+/// Client-supplied routing an attach's replay must echo: the `open-build/persist` blob, the leader unicast target, and the reconnect cursor.
 /// All ride the load request's `_meta`.
 struct ReplayRouting<'a> {
     persist_data: Option<&'a serde_json::Value>,
@@ -292,8 +292,8 @@ pub enum SessionSetupPhase {
     #[strum(message = "getting your session ready")]
     ResponseReady,
 }
-/// Wire method for the setup-progress notification, mirroring `deepseek-build/mcp/init_progress`.
-const SESSION_SETUP_METHOD: &str = "deepseek-build/session/setup";
+/// Wire method for the setup-progress notification, mirroring `open-build/mcp/init_progress`.
+const SESSION_SETUP_METHOD: &str = "open-build/session/setup";
 /// Context for the session op currently reporting setup phases.
 struct SessionSetupContext {
     /// Wire label for the payload's `method`; `session/new` today.
@@ -922,12 +922,12 @@ impl MvpAgent {
         let persist_data = arguments
             .meta
             .as_ref()
-            .and_then(|m| m.get("deepseek-build/persist"))
+            .and_then(|m| m.get("open-build/persist"))
             .cloned();
         let target_client_id = arguments
             .meta
             .as_ref()
-            .and_then(|m| m.get("deepseek-build/leaderClientId"))
+            .and_then(|m| m.get("open-build/leaderClientId"))
             .cloned();
         let acp::LoadSessionRequest {
             session_id,
@@ -1084,7 +1084,7 @@ impl MvpAgent {
         let load_envrc = {
             let skip_envrc = request_meta
                 .as_ref()
-                .and_then(|m| m.get("deepseek-build/skip_envrc"))
+                .and_then(|m| m.get("open-build/skip_envrc"))
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             if skip_envrc {
@@ -1149,7 +1149,7 @@ impl MvpAgent {
         } = self.resolve_client_caps(request_meta.as_ref(), init);
         let prompt_display_cwd = request_meta
             .as_ref()
-            .and_then(|m| m.get("deepseek-build/display_cwd"))
+            .and_then(|m| m.get("open-build/display_cwd"))
             .and_then(|v| v.as_str())
             .map(|s| s.to_string())
             .or_else(|| summary.prompt_display_cwd.clone());
@@ -1851,7 +1851,7 @@ impl MvpAgent {
         let mut response_meta_map = serde_json::Map::new();
         response_meta_map.insert("sessionId".to_string(), serde_json::json!(session_id));
         if let Some(persist) = persist_data {
-            response_meta_map.insert("deepseek-build/persist".to_string(), persist);
+            response_meta_map.insert("open-build/persist".to_string(), persist);
         }
         let session_cwd = self
             .resident_handle(&session_id)
@@ -1899,7 +1899,7 @@ impl MvpAgent {
             .and_then(|h| h.current_prompt_id.lock().ok().and_then(|g| g.clone()))
         {
             response_meta_map.insert(
-                "deepseek-build/runningPromptId".to_string(),
+                "open-build/runningPromptId".to_string(),
                 serde_json::json!(running_prompt_id),
             );
         }
@@ -1965,7 +1965,7 @@ impl MvpAgent {
         );
         let mut meta = acp::Meta::new();
         meta.insert(
-            "deepseek-build/closeOutcome".to_string(),
+            "open-build/closeOutcome".to_string(),
             serde_json::json!(outcome.wire_str()),
         );
         Ok(acp::CloseSessionResponse::new().meta(meta))

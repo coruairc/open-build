@@ -1,6 +1,6 @@
 //! Pure construction of the two turn-terminal signals.
 //!
-//! `TurnCompleted` is the persisted and replayed twin of the fire-and-forget `deepseek-build/session/prompt_complete` notification.
+//! `TurnCompleted` is the persisted and replayed twin of the fire-and-forget `open-build/session/prompt_complete` notification.
 //! It rides the `_deepseek-build/session/update` rail so a viewer that re-attaches mid-turn finalizes the turn from replay instead of stranding on "Waiting…".
 //! Both builders live here and derive their fields from [`crate::sampling::error::prompt_complete_fields`], so the two signals never disagree.
 
@@ -31,7 +31,7 @@ pub(crate) fn build_turn_completed(
     }
 }
 
-/// Base `deepseek-build/session/prompt_complete` payload shared by every producer (live prompt, chat bridge, gateway remote turn).
+/// Base `open-build/session/prompt_complete` payload shared by every producer (live prompt, chat bridge, gateway remote turn).
 /// It carries the terminal fields from [`crate::sampling::error::prompt_complete_fields`] plus the optional typed `errorKind` stamp.
 /// Producers append their rail-specific fields (`turnId`, cancel meta).
 pub fn prompt_complete_payload(

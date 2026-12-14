@@ -1,6 +1,6 @@
-//! `deepseek-build/billing` extension handler.
+//! `open-build/billing` extension handler.
 //!
-//! Fetches the authenticated user's deepseek-build billing configuration (credit limit, usage, on-demand cap, billing period, history) from the backend.
+//! Fetches the authenticated user's open-build billing configuration (credit limit, usage, on-demand cap, billing period, history) from the backend.
 //! The pager and desktop use it to display credits and usage.
 
 use agent_client_protocol as acp;
@@ -52,7 +52,7 @@ pub struct BillingPeriodUsage {
     pub total_used: Option<Cent>,
 }
 
-/// Current billing configuration for deepseek-build coding credits. Carries the newer credits-config fields (`credit_usage_percent`, `current_period`).
+/// Current billing configuration for open-build coding credits. Carries the newer credits-config fields (`credit_usage_percent`, `current_period`).
 /// It also carries the deprecated `GrokBuildBillingConfig` fields (`monthly_limit`, `used`, `billing_period_*`). Consumers should prefer the new fields and fall back to the deprecated ones.
 /// The same struct then works against both the new `GetGrokCreditsConfig` and the legacy `GetGrokBuildBillingConfig` responses.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -132,11 +132,11 @@ pub struct GetAutoTopupRuleResponse {
 #[tracing::instrument(skip_all, fields(method = %args.method))]
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        "deepseek-build/billing" => {
+        "open-build/billing" => {
             tracing::info!("handling billing config request");
             handle_get_billing(agent).await
         }
-        "deepseek-build/auto-topup-rule" => {
+        "open-build/auto-topup-rule" => {
             tracing::info!("handling auto top-up rule request");
             handle_get_auto_topup_rule(agent).await
         }
@@ -183,7 +183,7 @@ async fn handle_get_billing(agent: &MvpAgent) -> ExtResult {
     let auth = super::auth_gate::require_xai_auth(
         &agent.auth_manager,
         "Authentication required to fetch billing data",
-        "Billing data requires a signed-in session. Run `deepseek-build login` to authenticate.",
+        "Billing data requires a signed-in session. Run `open-build login` to authenticate.",
     )?;
 
     let proxy_base = agent.cli_chat_proxy_base_url();
@@ -195,7 +195,7 @@ async fn handle_get_billing(agent: &MvpAgent) -> ExtResult {
         .get(&credits_url)
         .header("Authorization", format!("Bearer {}", &auth.key))
         .header("x-userid", &auth.user_id)
-        .header("x-deepseek-build-client-version", xai_grok_version::VERSION)
+        .header("x-open-build-client-version", xai_grok_version::VERSION)
         .header(
             crate::http::CLIENT_MODE_HEADER,
             crate::http::process_client_mode(),
@@ -254,7 +254,7 @@ async fn handle_get_billing(agent: &MvpAgent) -> ExtResult {
             .or_else(|| rs.subscription_tier.clone())
     });
 
-    // Every prompt, `/usage`, and poll path hits `deepseek-build/billing`
+    // Every prompt, `/usage`, and poll path hits `open-build/billing`
     // Log the fetched credits snapshot so support can correlate the limit UI with real balances
     xai_grok_telemetry::unified_log::info(
         "billing: fetched credits config",
@@ -269,7 +269,7 @@ async fn handle_get_auto_topup_rule(agent: &MvpAgent) -> ExtResult {
     let auth = super::auth_gate::require_xai_auth(
         &agent.auth_manager,
         "Authentication required to fetch auto top-up rule",
-        "Auto top-up data requires a signed-in session. Run `deepseek-build login` to authenticate.",
+        "Auto top-up data requires a signed-in session. Run `open-build login` to authenticate.",
     )?;
 
     let proxy_base = agent.cli_chat_proxy_base_url();
@@ -281,7 +281,7 @@ async fn handle_get_auto_topup_rule(agent: &MvpAgent) -> ExtResult {
         .get(&url)
         .header("Authorization", format!("Bearer {}", &auth.key))
         .header("x-userid", &auth.user_id)
-        .header("x-deepseek-build-client-version", xai_grok_version::VERSION)
+        .header("x-open-build-client-version", xai_grok_version::VERSION)
         .header(
             crate::http::CLIENT_MODE_HEADER,
             crate::http::process_client_mode(),
@@ -558,7 +558,7 @@ mod tests {
                 "prepaidBalance": {"val": 1250},
                 "isUnifiedBillingUser": true,
                 "productUsage": [
-                    {"product": "PRODUCT_GROK_BUILD", "usagePercent": 61.2}
+                    {"product": "PRODUCT_OPEN_BUILD_BUILD", "usagePercent": 61.2}
                 ],
                 "history": [
                     {

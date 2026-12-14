@@ -1803,11 +1803,11 @@ fn classify_suppress_reason_maps_error_text() {
         SuppressReason::CreditBlock
     );
     assert_eq!(
-        classify("API error (status 402 Payment Required): deepseek-build usage balance exhausted"),
+        classify("API error (status 402 Payment Required): open-build usage balance exhausted"),
         SuppressReason::CreditBlock
     );
     assert_eq!(
-        classify("deepseek-build usage limit reached"),
+        classify("open-build usage limit reached"),
         SuppressReason::CreditBlock
     );
     assert_eq!(

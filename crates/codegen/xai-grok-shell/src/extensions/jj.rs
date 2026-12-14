@@ -6,7 +6,7 @@ use super::{Empty, ExtResult, to_ext_response, to_ext_response_partial};
 use xai_grok_workspace::session::git::{CommitData, StageData};
 use xai_grok_workspace::session::jj;
 
-/// Handle a `deepseek-build/git/*` method for a jj-colocated repo.
+/// Handle a `open-build/git/*` method for a jj-colocated repo.
 ///
 /// Returns `Some(result)` if handled, `None` to fall through to git.
 pub(crate) async fn try_handle(
@@ -15,21 +15,21 @@ pub(crate) async fn try_handle(
     raw_params: &serde_json::value::RawValue,
 ) -> Option<ExtResult> {
     match method {
-        "deepseek-build/git/status" => Some(to_ext_response(jj::status(git_root).await)),
-        "deepseek-build/git/info" => Some(to_ext_response(jj::info(git_root).await)),
+        "open-build/git/status" => Some(to_ext_response(jj::status(git_root).await)),
+        "open-build/git/info" => Some(to_ext_response(jj::info(git_root).await)),
         // git HEAD points at `@-` in a colocated repo; route to jj so we report the working-copy commit (`@`), consistent with `status`/`info`
-        "deepseek-build/git/current_commit" => {
+        "open-build/git/current_commit" => {
             Some(to_ext_response(jj::current_commit(git_root).await))
         }
-        "deepseek-build/git/branches" => Some(to_ext_response(jj::list_bookmarks(git_root).await)),
+        "open-build/git/branches" => Some(to_ext_response(jj::list_bookmarks(git_root).await)),
 
         // jj has no staging area: stage/unstage are no-ops
-        "deepseek-build/git/stage" => Some(to_ext_response(Ok(StageData { paths: Vec::new() }))),
-        "deepseek-build/git/stage/content" | "deepseek-build/git/unstage" => {
+        "open-build/git/stage" => Some(to_ext_response(Ok(StageData { paths: Vec::new() }))),
+        "open-build/git/stage/content" | "open-build/git/unstage" => {
             Some(to_ext_response(Ok(Empty {})))
         }
 
-        "deepseek-build/git/discard" => {
+        "open-build/git/discard" => {
             #[derive(serde::Deserialize)]
             #[serde(rename_all = "camelCase")]
             struct Req {
@@ -42,7 +42,7 @@ pub(crate) async fn try_handle(
             ))
         }
 
-        "deepseek-build/git/commit" => {
+        "open-build/git/commit" => {
             #[derive(serde::Deserialize)]
             struct Req {
                 message: String,
@@ -56,9 +56,9 @@ pub(crate) async fn try_handle(
         }
 
         // Operations that don't apply to jj
-        "deepseek-build/git/checkout" => Some(Err(acp::Error::invalid_params()
+        "open-build/git/checkout" => Some(Err(acp::Error::invalid_params()
             .data("checkout is not supported in jj repos; use `jj new` or `jj edit`"))),
-        "deepseek-build/git/stash" => Some(Err(acp::Error::invalid_params()
+        "open-build/git/stash" => Some(Err(acp::Error::invalid_params()
             .data("stash is not supported in jj repos; changes are always committed"))),
 
         // Everything else (diffs, files, serialize_changes) falls through to git

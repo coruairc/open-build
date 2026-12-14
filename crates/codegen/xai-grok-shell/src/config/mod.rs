@@ -45,7 +45,7 @@ fn resolve_standalone_memory_mode(
 }
 /// Configuration for subagent (task tool) support.
 /// Parsed from the `[subagents]` section of `~/.grok/config.toml` or `.grok/config.toml`.
-/// Enabled by default; can be disabled via the `DEEPSEEK_BUILD_SUBAGENTS=0` env var or `[subagents] enabled = false` in config.toml.
+/// Enabled by default; can be disabled via the `OPEN_BUILD_SUBAGENTS=0` env var or `[subagents] enabled = false` in config.toml.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct SubagentsConfig {
@@ -201,7 +201,7 @@ impl SubagentsConfig {
     pub fn get_persona(&self, name: &str) -> Option<&SubagentPersona> {
         self.personas.get(name)
     }
-    /// Discover personas from the project config dirs. File-based personas are loaded from `{cwd}/.deepseek/personas/*.toml` with the legacy `{cwd}/.grok/personas/*.toml` as a fallback. Each file defines a single `SubagentPersona`. The file stem becomes the persona name.
+    /// Discover personas from the project config dirs. File-based personas are loaded from `{cwd}/.ob/personas/*.toml` with the legacy `{cwd}/.grok/personas/*.toml` as a fallback. Each file defines a single `SubagentPersona`. The file stem becomes the persona name.
     /// Inline config takes precedence.
     pub(crate) fn discover_personas(&mut self, cwd: &std::path::Path) {
         for name in xai_grok_brand::project_dir_names() {
@@ -240,15 +240,15 @@ impl SubagentsConfig {
         }
         errors
     }
-    /// Discover roles from the project config dirs and merge with inline config. File-based roles are loaded from `{cwd}/.deepseek/roles/*.toml` with the legacy `{cwd}/.grok/roles/*.toml` as a fallback.
-    /// Each file defines a single `SubagentRole` (same schema as inline `[subagents.roles.*]`). The file stem becomes the role name. Precedence: inline config roles override file-based roles with the same name; `.deepseek` overrides `.grok`.
+    /// Discover roles from the project config dirs and merge with inline config. File-based roles are loaded from `{cwd}/.ob/roles/*.toml` with the legacy `{cwd}/.grok/roles/*.toml` as a fallback.
+    /// Each file defines a single `SubagentRole` (same schema as inline `[subagents.roles.*]`). The file stem becomes the role name. Precedence: inline config roles override file-based roles with the same name; `.ob` overrides `.grok`.
     pub(crate) fn discover_roles(&mut self, cwd: &std::path::Path) {
         for name in xai_grok_brand::project_dir_names() {
             let roles_dir = cwd.join(name).join("roles");
             self.discover_roles_in_dir(&roles_dir);
         }
     }
-    pub const ENV_MAX_DEPTH: &'static str = "DEEPSEEK_BUILD_SUBAGENTS_MAX_DEPTH";
+    pub const ENV_MAX_DEPTH: &'static str = "OPEN_BUILD_SUBAGENTS_MAX_DEPTH";
     pub const DEFAULT_MAX_DEPTH: u32 = 1;
     /// Clamp to `1..=u32::MAX`. Values below 1 (including 0 and negatives) warn and become 1 so nesting is never accidentally disabled.
     pub(crate) fn clamp_max_depth(raw: i64, source: &str) -> u32 {
@@ -284,7 +284,7 @@ impl SubagentsConfig {
                 Err(_) => {
                     tracing::warn!(
                         value = %raw,
-                        "invalid DEEPSEEK_BUILD_SUBAGENTS_MAX_DEPTH (expected integer); ignoring"
+                        "invalid OPEN_BUILD_SUBAGENTS_MAX_DEPTH (expected integer); ignoring"
                     );
                 }
             }
@@ -297,10 +297,11 @@ impl SubagentsConfig {
         }
         Self::DEFAULT_MAX_DEPTH
     }
-    pub const ENV_MAX_CONCURRENT: &'static str = "GROK_MAX_CONCURRENT_SUBAGENTS";
-    pub const ENV_SAMPLING_LIMIT: &'static str = "DEEPSEEK_BUILD_SUBAGENT_SAMPLING_LIMIT";
-    pub const ENV_LIMIT_BEHAVIOR: &'static str = "DEEPSEEK_BUILD_SUBAGENT_LIMIT_BEHAVIOR";
-    pub const ENV_WORKFLOW_MAX_CONCURRENT: &'static str = "GROK_WORKFLOW_MAX_CONCURRENT_AGENTS";
+    pub const ENV_MAX_CONCURRENT: &'static str = "OPEN_BUILD_MAX_CONCURRENT_SUBAGENTS";
+    pub const ENV_SAMPLING_LIMIT: &'static str = "OPEN_BUILD_SUBAGENT_SAMPLING_LIMIT";
+    pub const ENV_LIMIT_BEHAVIOR: &'static str = "OPEN_BUILD_SUBAGENT_LIMIT_BEHAVIOR";
+    pub const ENV_WORKFLOW_MAX_CONCURRENT: &'static str =
+        "OPEN_BUILD_WORKFLOW_MAX_CONCURRENT_AGENTS";
     pub(crate) fn resolve_max_concurrent(
         env: Option<&str>,
         config: Option<i64>,
@@ -315,8 +316,8 @@ impl SubagentsConfig {
         )
     }
     /// Resolve the subagent turn-sampling limit, clamped to [`crate::agent::subagent::MAX_SUBAGENT_SAMPLING_LIMIT`].
-    /// `default` is the resolved concurrent-subagent bound (`GROK_MAX_CONCURRENT_SUBAGENTS`).
-    /// A lower `DEEPSEEK_BUILD_SUBAGENT_SAMPLING_LIMIT`, `[subagents] sampling_limit`, or remote value caps sampling further.
+    /// `default` is the resolved concurrent-subagent bound (`OPEN_BUILD_MAX_CONCURRENT_SUBAGENTS`).
+    /// A lower `OPEN_BUILD_SUBAGENT_SAMPLING_LIMIT`, `[subagents] sampling_limit`, or remote value caps sampling further.
     pub(crate) fn resolve_sampling_limit(
         env: Option<&str>,
         config: Option<i64>,
@@ -372,8 +373,8 @@ impl SubagentsConfig {
         LimitBehavior::Queue
     }
     /// Resolve the final subagents config from all sources (in priority order): CLI tri-state (`Some(false)` from `--no-subagents` force-disables, `Some(true)` force-enables, `None` defers)
-    /// `DEEPSEEK_BUILD_SUBAGENTS` env var: `1`/`true` enables, `0`/`false` force-disables; config file `[subagents] enabled`; Default (enabled).
-    /// `enabled` is deliberately not remotely gated. Only explicit local intent (CLI flag, `DEEPSEEK_BUILD_SUBAGENTS`, `[subagents] enabled`) changes the default.
+    /// `OPEN_BUILD_SUBAGENTS` env var: `1`/`true` enables, `0`/`false` force-disables; config file `[subagents] enabled`; Default (enabled).
+    /// `enabled` is deliberately not remotely gated. Only explicit local intent (CLI flag, `OPEN_BUILD_SUBAGENTS`, `[subagents] enabled`) changes the default.
     /// A `[subagents]` table without an `enabled` key is not intent: it keeps the default so tuning `max_depth` or `[subagents.models]` cannot turn subagents off.
     /// Project files are excluded from this trust-independent base; Task boundaries overlay them using the parent cwd's authoritative trust verdict.
     pub fn resolve(cli_flag: Option<bool>, config: &toml::Value) -> Self {
@@ -401,7 +402,7 @@ impl SubagentsConfig {
             .is_some_and(|t| t.contains_key("enabled"));
         let resolved = crate::agent::config::resolve_enabled(
             cli_flag,
-            "DEEPSEEK_BUILD_SUBAGENTS",
+            "OPEN_BUILD_SUBAGENTS",
             result.enabled,
             has_local_enabled,
             None,
@@ -477,7 +478,7 @@ impl ManagedMcpsConfig {
         let has_local_enabled = managed_mcps_table.is_some_and(|t| t.contains_key("enabled"));
         let resolved = crate::agent::config::resolve_enabled(
             None,
-            "DEEPSEEK_BUILD_MANAGED_MCPS_ENABLED",
+            "OPEN_BUILD_MANAGED_MCPS_ENABLED",
             result.enabled,
             has_local_enabled,
             remote.and_then(|r| r.managed_mcps_enabled),
@@ -488,7 +489,7 @@ impl ManagedMcpsConfig {
             managed_mcps_table.is_some_and(|t| t.contains_key("gateway_tools_enabled"));
         let gateway_resolved = crate::agent::config::resolve_enabled(
             None,
-            "DEEPSEEK_BUILD_MANAGED_MCP_GATEWAY_TOOLS_ENABLED",
+            "OPEN_BUILD_MANAGED_MCP_GATEWAY_TOOLS_ENABLED",
             result.gateway_tools_enabled,
             has_local_gateway_tools,
             remote.and_then(|r| r.managed_mcp_gateway_tools_enabled),
@@ -527,7 +528,7 @@ impl Default for ModelOverrideConfig {
 /// When unpinned, the client hint wins; otherwise reasoning-disabled sampling uses the alias and reasoning-enabled sampling uses the session model. Every effective model is catalog-guarded. A model missing from the shell's catalog skips the per-turn suggestion request instead of firing one that must fail.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum PromptSuggestModelPin {
-    /// `GROK_PROMPT_SUGGESTIONS_MODEL`: catalog-guarded explicit pin.
+    /// `OPEN_BUILD_PROMPT_SUGGESTIONS_MODEL`: catalog-guarded explicit pin.
     Env(String),
     /// `[models] prompt_suggestion` in config.toml, or the remote `prompt_suggestion_model` (remote settings); catalog-guarded.
     Pinned(String),
@@ -594,19 +595,19 @@ impl ModelOverrideConfig {
                 result.prompt_suggestion = PromptSuggestModelPin::Pinned(v);
             }
         }
-        if let Ok(v) = std::env::var("DEEPSEEK_BUILD_WEB_SEARCH_MODEL") {
+        if let Ok(v) = std::env::var("OPEN_BUILD_WEB_SEARCH_MODEL") {
             let v = v.trim();
             if !v.is_empty() {
                 result.web_search = v.to_owned();
             }
         }
-        if let Ok(v) = std::env::var("GROK_SESSION_SUMMARY_MODEL") {
+        if let Ok(v) = std::env::var("OPEN_BUILD_SESSION_SUMMARY_MODEL") {
             result.session_summary = non_empty_model_override(Some(v.as_str()));
         }
-        if let Ok(v) = std::env::var("GROK_IMAGE_DESCRIPTION_MODEL") {
+        if let Ok(v) = std::env::var("OPEN_BUILD_IMAGE_DESCRIPTION_MODEL") {
             result.image_description = non_empty_model_override(Some(v.as_str()));
         }
-        if let Ok(v) = std::env::var("GROK_PROMPT_SUGGESTIONS_MODEL")
+        if let Ok(v) = std::env::var("OPEN_BUILD_PROMPT_SUGGESTIONS_MODEL")
             && let Some(v) = non_empty_model_override(Some(v.as_str()))
         {
             result.prompt_suggestion = PromptSuggestModelPin::Env(v);
@@ -649,10 +650,10 @@ pub struct ToolsConfig {
 }
 impl ToolsConfig {
     pub const ENV_MAX_PARALLEL_IMAGE_GEN_CALLS: &'static str =
-        "DEEPSEEK_BUILD_MAX_PARALLEL_IMAGE_GEN_CALLS";
+        "OPEN_BUILD_MAX_PARALLEL_IMAGE_GEN_CALLS";
     pub const ENV_MAX_PARALLEL_VIDEO_GEN_CALLS: &'static str =
-        "DEEPSEEK_BUILD_MAX_PARALLEL_VIDEO_GEN_CALLS";
-    /// Resolve the final tools config, in priority order: Env var `DEEPSEEK_BUILD_RESPECT_GITIGNORE` (`0`/`false` off, `1`/`true` on). `[tools]` block from the merged effective config.
+        "OPEN_BUILD_MAX_PARALLEL_VIDEO_GEN_CALLS";
+    /// Resolve the final tools config, in priority order: Env var `OPEN_BUILD_RESPECT_GITIGNORE` (`0`/`false` off, `1`/`true` on). `[tools]` block from the merged effective config.
     /// Defaults to `false`.
     pub fn resolve(config: &toml::Value) -> Self {
         let tools = config.get("tools");
@@ -672,7 +673,7 @@ impl ToolsConfig {
                     .and_then(|v| v.as_integer()),
             },
         };
-        match std::env::var("DEEPSEEK_BUILD_RESPECT_GITIGNORE").as_deref() {
+        match std::env::var("OPEN_BUILD_RESPECT_GITIGNORE").as_deref() {
             Ok("0") | Ok("false") => {
                 result.respect_gitignore = false;
             }
@@ -800,7 +801,7 @@ impl StorageMode {
                 }
             }
         }
-        match std::env::var("GROK_STORAGE_MODE").as_deref() {
+        match std::env::var("OPEN_BUILD_STORAGE_MODE").as_deref() {
             Ok("writeback") => return Self::Writeback,
             Ok("local") => return Self::Local,
             _ => {}
@@ -827,7 +828,7 @@ impl StorageMode {
 }
 pub use xai_grok_config::ConfigLayers;
 pub use xai_grok_config::{
-    GROK_CONFIG_ENV, GROK_CONFIG_PATH_ENV, MDM_REQUIREMENTS_SOURCE, OverlaySource,
+    MDM_REQUIREMENTS_SOURCE, OPEN_BUILD_CONFIG_ENV, OPEN_BUILD_CONFIG_PATH_ENV, OverlaySource,
     RequirementsLayer, RequirementsSource, ResolvedOverlay, ServingIdentity, SyncMarker,
     claude_managed_settings_probe_path, confirmed_team_switch, confirmed_team_switch_at,
     is_managed_config_hard_stale_for, is_managed_config_stale_for, load_config_file,
@@ -894,7 +895,7 @@ pub(crate) use crate::config::reloader::parse_skills_config;
 /// Effective config with disk campaigns only, for one-shot entrypoints that never fetch remote settings.
 /// This avoids resolving against a never-seeded cache.
 pub use crate::util::config::load_effective_config_disk_only;
-/// Effective config: the layers plus the campaign overlay (remote cache and `DEEPSEEK_BUILD_CAMPAIGNS_OVERRIDE`).
+/// Effective config: the layers plus the campaign overlay (remote cache and `OPEN_BUILD_CAMPAIGNS_OVERRIDE`).
 pub use crate::util::config::{
     EffectiveConfigLayers, load_effective_config, load_effective_config_with_layers,
 };
@@ -1437,7 +1438,7 @@ pub fn apply_sandbox(
                     eprintln!(
                         "error: sandbox reports bwrap but required hook write-deny \
                          mounts are missing or writable ({e}); refusing to start \
-                         (possible __GROK_INSIDE_BWRAP spoof)"
+                         (possible __OPEN_BUILD_INSIDE_BWRAP spoof)"
                     );
                     std::process::exit(1);
                 }
@@ -1448,7 +1449,7 @@ pub fn apply_sandbox(
                     eprintln!(
                         "error: sandbox reports bwrap but required read-deny mounts \
                          are not in effect ({e}); refusing to start \
-                         (possible __GROK_INSIDE_BWRAP spoof)"
+                         (possible __OPEN_BUILD_INSIDE_BWRAP spoof)"
                     );
                     std::process::exit(1);
                 }
@@ -1461,7 +1462,7 @@ pub fn apply_sandbox(
                     eprintln!(
                         "error: sandbox reports bwrap but the required /data write-deny \
                          mount is not in effect ({e}); refusing to start \
-                         (possible __GROK_INSIDE_BWRAP spoof)"
+                         (possible __OPEN_BUILD_INSIDE_BWRAP spoof)"
                     );
                     std::process::exit(1);
                 }

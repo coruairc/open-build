@@ -63,7 +63,7 @@ fn expired_auth_manager(
     (dir, am)
 }
 
-/// `deepseek-build/session_notification` payloads the client was sent.
+/// `open-build/session_notification` payloads the client was sent.
 type XaiUpdates = Arc<parking_lot::Mutex<Vec<serde_json::Value>>>;
 
 fn drain_gateway(
@@ -571,7 +571,7 @@ async fn parked_turn_past_compact_threshold_does_not_auto_compact() {
                 .requests()
                 .into_iter()
                 .filter(|r| r.path.contains("/responses"))
-                .filter(|r| r.header("x-deepseek-build-turn-idx").is_none())
+                .filter(|r| r.header("x-open-build-turn-idx").is_none())
                 .count();
             assert_eq!(
                 compact_sends, 0,

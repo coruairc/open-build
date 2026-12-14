@@ -66,7 +66,7 @@ fn sampling_bodies(server: &xai_grok_test_support::MockInferenceServer) -> Vec<S
         .into_iter()
         .filter(|r| r.path == "/v1/chat/completions" || r.path == "/v1/chat/completions")
         .filter(|r| {
-            !r.header("x-deepseek-build-req-id")
+            !r.header("x-open-build-req-id")
                 .is_some_and(|id| id.starts_with("xai-turn-summary-"))
         })
         .map(|r| r.body.map(|b| b.to_string()).unwrap_or_default())
@@ -178,10 +178,9 @@ fn poisoned_image_session_recovers_within_the_failing_turn() {
 
 /// The session's `chat_history.jsonl`; the sessions dir name encodes the cwd in an internal format, so we scan for the file.
 fn session_chat_jsonl() -> std::path::PathBuf {
-    let sessions = std::path::PathBuf::from(
-        std::env::var("DEEPSEEK_BUILD_HOME").expect("DEEPSEEK_BUILD_HOME set"),
-    )
-    .join("sessions");
+    let sessions =
+        std::path::PathBuf::from(std::env::var("OPEN_BUILD_HOME").expect("OPEN_BUILD_HOME set"))
+            .join("sessions");
     std::fs::read_dir(&sessions)
         .expect("read sessions dir")
         .filter_map(|e| Some(e.ok()?.path().join(SESSION_ID).join("chat_history.jsonl")))

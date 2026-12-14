@@ -26,13 +26,13 @@ fn with_env_var<T>(name: &str, value: &str, f: impl FnOnce() -> T) -> T {
 #[test]
 fn expands_env_vars_in_toml_strings() {
     with_env_var(
-        "GROK_TEST_CONFIG_EXPAND",
+        "OPEN_BUILD_TEST_CONFIG_EXPAND",
         "expanded",
         || {
             let toml_str = r#"
 [mcp_servers.test]
-command = "$GROK_TEST_CONFIG_EXPAND/bin/server"
-args = ["--path", "${GROK_TEST_CONFIG_EXPAND}/data"]
+command = "$OPEN_BUILD_TEST_CONFIG_EXPAND/bin/server"
+args = ["--path", "${OPEN_BUILD_TEST_CONFIG_EXPAND}/data"]
 "#;
             let mut value = toml::from_str::<toml::Value>(toml_str).unwrap();
             expand_env_vars_in_toml(&mut value);
@@ -59,7 +59,7 @@ args = ["--path", "${GROK_TEST_CONFIG_EXPAND}/data"]
 fn leaves_missing_env_vars_unchanged() {
     let toml_str = r#"
 [mcp_servers.test]
-command = "$GROK_TEST_CONFIG_MISSING/bin/server"
+command = "$OPEN_BUILD_TEST_CONFIG_MISSING/bin/server"
 "#;
     let mut value = toml::from_str::<toml::Value>(toml_str).unwrap();
     expand_env_vars_in_toml(&mut value);
@@ -73,7 +73,7 @@ command = "$GROK_TEST_CONFIG_MISSING/bin/server"
         panic!("Expected test table");
     };
     let command = test.get("command").and_then(|v| v.as_str()).unwrap();
-    assert_eq!(command, "$GROK_TEST_CONFIG_MISSING/bin/server");
+    assert_eq!(command, "$OPEN_BUILD_TEST_CONFIG_MISSING/bin/server");
 }
 #[test]
 fn preserves_literal_dollar_signs() {
@@ -95,7 +95,7 @@ command = "$$HOME"
     let command = test.get("command").and_then(|v| v.as_str()).unwrap();
     assert_eq!(command, "$HOME");
 }
-/// Mutex to serialize tests that touch the DEEPSEEK_BUILD_MEMORY env var.
+/// Mutex to serialize tests that touch the OPEN_BUILD_MEMORY env var.
 /// Env vars are process-global, so parallel tests race on them.
 static MEMORY_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// Run `f` with `name` set to `value` (Some) or removed (None).
@@ -113,15 +113,15 @@ fn with_env_var_opt<T>(name: &str, value: Option<&str>, f: impl FnOnce() -> T) -
     }
     result.unwrap_or_else(|p| std::panic::resume_unwind(p))
 }
-/// Run `f` with DEEPSEEK_BUILD_MEMORY explicitly unset.
+/// Run `f` with OPEN_BUILD_MEMORY explicitly unset.
 fn without_grok_memory<T>(f: impl FnOnce() -> T) -> T {
     let _guard = MEMORY_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    with_env_var_opt("DEEPSEEK_BUILD_MEMORY", None, f)
+    with_env_var_opt("OPEN_BUILD_MEMORY", None, f)
 }
-/// Run `f` with DEEPSEEK_BUILD_MEMORY set to a specific value.
+/// Run `f` with OPEN_BUILD_MEMORY set to a specific value.
 fn with_grok_memory<T>(value: &str, f: impl FnOnce() -> T) -> T {
     let _guard = MEMORY_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    with_env_var_opt("DEEPSEEK_BUILD_MEMORY", Some(value), f)
+    with_env_var_opt("OPEN_BUILD_MEMORY", Some(value), f)
 }
 #[test]
 fn memory_config_default_disabled() {
@@ -280,7 +280,7 @@ fn memory_config_env_var_zero_does_not_enable() {
         || {
             let config = toml::Value::Table(toml::map::Map::new());
             let mem = MemoryConfig::resolve(false, false, &config, None);
-            assert!(!mem.enabled, "DEEPSEEK_BUILD_MEMORY=0 should not enable memory");
+            assert!(!mem.enabled, "OPEN_BUILD_MEMORY=0 should not enable memory");
         },
     );
 }
@@ -291,7 +291,7 @@ fn memory_config_env_var_false_does_not_enable() {
         || {
             let config = toml::Value::Table(toml::map::Map::new());
             let mem = MemoryConfig::resolve(false, false, &config, None);
-            assert!(!mem.enabled, "DEEPSEEK_BUILD_MEMORY=false should not enable memory");
+            assert!(!mem.enabled, "OPEN_BUILD_MEMORY=false should not enable memory");
         },
     );
 }
@@ -315,7 +315,7 @@ fn memory_config_env_zero_force_disables_toml_enabled() {
             let mem = MemoryConfig::resolve(false, false, &config, None);
             assert!(
                 !mem.enabled,
-                "DEEPSEEK_BUILD_MEMORY=0 should force-disable both legacy and v2 TOML gates"
+                "OPEN_BUILD_MEMORY=0 should force-disable both legacy and v2 TOML gates"
             );
         },
     );
@@ -330,7 +330,7 @@ fn memory_config_env_false_force_disables_toml_enabled() {
             let mem = MemoryConfig::resolve(false, false, &config, None);
             assert!(
                 !mem.enabled,
-                "DEEPSEEK_BUILD_MEMORY=false should force-disable even when TOML enables memory"
+                "OPEN_BUILD_MEMORY=false should force-disable even when TOML enables memory"
             );
         },
     );
@@ -344,7 +344,7 @@ fn memory_config_cli_flag_overrides_env_disable() {
             let mem = MemoryConfig::resolve(true, false, &config, None);
             assert!(
                 mem.enabled,
-                "CLI --experimental-memory should override DEEPSEEK_BUILD_MEMORY=0"
+                "CLI --experimental-memory should override OPEN_BUILD_MEMORY=0"
             );
         },
     );
@@ -364,7 +364,7 @@ fn memory_config_no_memory_overrides_env_enable() {
         || {
             let config = toml::Value::Table(toml::map::Map::new());
             let mem = MemoryConfig::resolve(false, true, &config, None);
-            assert!(!mem.enabled, "--no-memory should override DEEPSEEK_BUILD_MEMORY=1");
+            assert!(!mem.enabled, "--no-memory should override OPEN_BUILD_MEMORY=1");
         },
     );
 }
@@ -840,16 +840,16 @@ min_hours = 6
 #[test]
 fn expands_multiple_vars_in_one_string() {
     with_env_var(
-        "GROK_TEST_USER",
+        "OPEN_BUILD_TEST_USER",
         "alice",
         || {
             with_env_var(
-                "GROK_TEST_ROOT",
+                "OPEN_BUILD_TEST_ROOT",
                 "/a/b/c/d",
                 || {
                     let toml_str = r#"
 [mcp_servers.test]
-command = "$GROK_TEST_USER $GROK_TEST_ROOT"
+command = "$OPEN_BUILD_TEST_USER $OPEN_BUILD_TEST_ROOT"
 "#;
                     let mut value = toml::from_str::<toml::Value>(toml_str).unwrap();
                     expand_env_vars_in_toml(&mut value);
@@ -1086,17 +1086,17 @@ max_results = 8
         assert!((mem.search.mmr.lambda - 0.3).abs() < f64::EPSILON);
     });
 }
-/// Mutex to serialize tests that touch the DEEPSEEK_BUILD_SUBAGENTS env var.
+/// Mutex to serialize tests that touch the OPEN_BUILD_SUBAGENTS env var.
 static SUBAGENTS_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-/// Run `f` with DEEPSEEK_BUILD_SUBAGENTS explicitly unset.
+/// Run `f` with OPEN_BUILD_SUBAGENTS explicitly unset.
 fn without_grok_subagents<T>(f: impl FnOnce() -> T) -> T {
     let _guard = SUBAGENTS_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    with_env_var_opt("DEEPSEEK_BUILD_SUBAGENTS", None, f)
+    with_env_var_opt("OPEN_BUILD_SUBAGENTS", None, f)
 }
-/// Run `f` with DEEPSEEK_BUILD_SUBAGENTS set to a specific value.
+/// Run `f` with OPEN_BUILD_SUBAGENTS set to a specific value.
 fn with_grok_subagents<T>(value: &str, f: impl FnOnce() -> T) -> T {
     let _guard = SUBAGENTS_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    with_env_var_opt("DEEPSEEK_BUILD_SUBAGENTS", Some(value), f)
+    with_env_var_opt("OPEN_BUILD_SUBAGENTS", Some(value), f)
 }
 #[test]
 #[serial_test::serial]
@@ -1309,7 +1309,7 @@ fn subagents_config_env_var_disables() {
             let config: toml::Value = toml::from_str("[subagents]\nenabled = true")
                 .unwrap();
             let sa = SubagentsConfig::resolve(None, &config);
-            assert!(!sa.enabled, "DEEPSEEK_BUILD_SUBAGENTS=0 should override config file");
+            assert!(!sa.enabled, "OPEN_BUILD_SUBAGENTS=0 should override config file");
         },
     );
 }
@@ -1342,7 +1342,7 @@ fn subagents_config_env_var_disables_default() {
             let sa = SubagentsConfig::resolve(None, &config);
             assert!(
                 !sa.enabled,
-                "DEEPSEEK_BUILD_SUBAGENTS=0 should override the enabled default"
+                "OPEN_BUILD_SUBAGENTS=0 should override the enabled default"
             );
         },
     );
@@ -1371,7 +1371,7 @@ fn subagents_config_cli_flag_overrides_env_var() {
             let sa = SubagentsConfig::resolve(Some(true), &config);
             assert!(
                 sa.enabled,
-                "--subagents CLI flag should override DEEPSEEK_BUILD_SUBAGENTS=0"
+                "--subagents CLI flag should override OPEN_BUILD_SUBAGENTS=0"
             );
         },
     );
@@ -1453,7 +1453,7 @@ fn subagents_config_cli_disable_overrides_env_and_toml() {
             let sa = SubagentsConfig::resolve(Some(false), &config);
             assert!(
                 !sa.enabled,
-                "--no-subagents must win over DEEPSEEK_BUILD_SUBAGENTS=1 and [subagents] enabled = true"
+                "--no-subagents must win over OPEN_BUILD_SUBAGENTS=1 and [subagents] enabled = true"
             );
         },
     );
@@ -1472,7 +1472,7 @@ fn subagents_config_models_with_env_var_enables() {
                 )
                 .unwrap();
             let sa = SubagentsConfig::resolve(None, &config);
-            assert!(sa.enabled, "DEEPSEEK_BUILD_SUBAGENTS=1 should enable");
+            assert!(sa.enabled, "OPEN_BUILD_SUBAGENTS=1 should enable");
             assert_eq!(sa.models.get("explore").unwrap(), "deepseek-3-fast");
         },
     );
@@ -1564,9 +1564,9 @@ fn with_managed_mcp_env<T>(
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     with_env_var_opt(
-        "DEEPSEEK_BUILD_MANAGED_MCPS_ENABLED",
+        "OPEN_BUILD_MANAGED_MCPS_ENABLED",
         managed_mcps,
-        || with_env_var_opt("DEEPSEEK_BUILD_MANAGED_MCP_GATEWAY_TOOLS_ENABLED", gateway_tools, f),
+        || with_env_var_opt("OPEN_BUILD_MANAGED_MCP_GATEWAY_TOOLS_ENABLED", gateway_tools, f),
     )
 }
 #[test]
@@ -1714,15 +1714,15 @@ fn with_model_overrides_env_full<T>(
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     with_env_var_opt(
-        "DEEPSEEK_BUILD_WEB_SEARCH_MODEL",
+        "OPEN_BUILD_WEB_SEARCH_MODEL",
         ws,
         || with_env_var_opt(
-            "GROK_SESSION_SUMMARY_MODEL",
+            "OPEN_BUILD_SESSION_SUMMARY_MODEL",
             ss,
             || with_env_var_opt(
-                "GROK_IMAGE_DESCRIPTION_MODEL",
+                "OPEN_BUILD_IMAGE_DESCRIPTION_MODEL",
                 id,
-                || with_env_var_opt("GROK_PROMPT_SUGGESTIONS_MODEL", ps, f),
+                || with_env_var_opt("OPEN_BUILD_PROMPT_SUGGESTIONS_MODEL", ps, f),
             ),
         ),
     )
@@ -2226,9 +2226,9 @@ fn with_tools_env<T>(
 ) -> T {
     let _guard = TOOLS_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     with_env_var_opt(
-        "DEEPSEEK_BUILD_RESPECT_GITIGNORE",
+        "OPEN_BUILD_RESPECT_GITIGNORE",
         respect_gitignore,
-        || with_env_var_opt("DEEPSEEK_BUILD_DISABLE_ZDR_INCOMPATIBLE_TOOLS", disable_zdr, f),
+        || with_env_var_opt("OPEN_BUILD_DISABLE_ZDR_INCOMPATIBLE_TOOLS", disable_zdr, f),
     )
 }
 fn without_grok_respect_gitignore<T>(f: impl FnOnce() -> T) -> T {
@@ -2289,7 +2289,7 @@ fn tools_config_env_false_overrides_toml_true() {
             let tc = ToolsConfig::resolve(&config);
             assert!(
                 !tc.respect_gitignore,
-                "DEEPSEEK_BUILD_RESPECT_GITIGNORE=false should override config file"
+                "OPEN_BUILD_RESPECT_GITIGNORE=false should override config file"
             );
         },
     );
@@ -2832,9 +2832,9 @@ fn model_provider_honored_only_from_trusted_disk_layers() {
 #[serial_test::serial]
 fn enterprise_two_file_merge_routes_deployment_key_to_proxy() {
     for k in [
-        "GROK_MANAGED_CONFIG_URL",
-        "DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL",
-        "DEEPSEEK_BUILD_TRACE_UPLOAD_ENDPOINT_URL",
+        "OPEN_BUILD_MANAGED_CONFIG_URL",
+        "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
+        "OPEN_BUILD_TRACE_UPLOAD_ENDPOINT_URL",
     ] {
         unsafe { std::env::remove_var(k) };
     }
@@ -2949,8 +2949,8 @@ fn session_plugins_config(
 fn project_config_never_sources_feedback_user() {
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let _sim = simulate_release_build();
     let repo = tempfile::tempdir().unwrap();
     git2::Repository::init(repo.path()).unwrap();
@@ -3186,12 +3186,12 @@ fn a_repeated_pin_is_reported_against_the_layer_that_decided() {
     assert_eq!(row.source, system);
 }
 /// title_refresh is not a registry row, so the loop that pins those does not reach it.
-/// An administrator pinning the title off must still outrank a user's DEEPSEEK_BUILD_TITLE_REFRESH, which a config-tier value would lose to.
+/// An administrator pinning the title off must still outrank a user's OPEN_BUILD_TITLE_REFRESH, which a config-tier value would lose to.
 #[test]
 #[serial_test::serial]
 fn apply_requirements_pins_title_refresh_over_the_environment() {
     use xai_grok_test_support::EnvGuard;
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_TITLE_REFRESH", "1");
+    let _env = EnvGuard::set("OPEN_BUILD_TITLE_REFRESH", "1");
     let mut cfg = crate::agent::config::Config::default();
     let req: toml::Value = toml::from_str("[features]\ntitle_refresh = false\n")
         .unwrap();
@@ -3200,7 +3200,7 @@ fn apply_requirements_pins_title_refresh_over_the_environment() {
     };
     let enforced = apply_requirements_inner(&mut cfg, &req, &source);
     let resolved = cfg.resolve_title_refresh();
-    assert!(!resolved.value, "the pin lost to DEEPSEEK_BUILD_TITLE_REFRESH");
+    assert!(!resolved.value, "the pin lost to OPEN_BUILD_TITLE_REFRESH");
     assert_eq!(
             resolved.source,
             crate::agent::config::ConfigSource::Requirement
@@ -3753,8 +3753,8 @@ fn discover_plugins_excludes_untrusted_configpath_plugin_end_to_end() {
     use xai_grok_agent::plugins::{TrustStore, discover_plugins};
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let _sim = simulate_release_build();
     let repo = tempfile::tempdir().unwrap();
     git2::Repository::init(repo.path()).unwrap();
@@ -3816,14 +3816,14 @@ fn discover_plugins_excludes_untrusted_configpath_plugin_end_to_end() {
 }
 /// Kill-switch ordering regression: plugin-config call sites that read the folder-trust gate for their verdict (commands/list, plugin fan-out, reload) must resolve with the REAL RemoteSettings first.
 /// A cold key under an org kill-switch must end up allowed. If the plugins-config read ran first, the gate's remote-less backstop would record a durable kill-switch-blind deny.
-/// The `Some(false)` arm of `resolve_and_record_inner` (store-only reconcile) could never lift that deny. The test is DEEPSEEK_BUILD_HOME-isolated (empty store); DEEPSEEK_BUILD_FOLDER_TRUST is unset so the kill-switch is the only signal.
+/// The `Some(false)` arm of `resolve_and_record_inner` (store-only reconcile) could never lift that deny. The test is OPEN_BUILD_HOME-isolated (empty store); OPEN_BUILD_FOLDER_TRUST is unset so the kill-switch is the only signal.
 #[test]
 #[serial_test::serial]
 fn kill_switched_cold_cwd_stays_allowed_through_plugins_config_read() {
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let _sim = simulate_release_build();
     let repo = tempfile::tempdir().unwrap();
     git2::Repository::init(repo.path()).unwrap();
@@ -3856,7 +3856,7 @@ fn kill_switched_cold_cwd_stays_allowed_through_plugins_config_read() {
 #[test]
 #[serial_test::serial]
 fn from_remote_gated_requires_xai_auth_for_writeback() {
-    let _env = crate::env::EnvVarGuard::remove("GROK_STORAGE_MODE");
+    let _env = crate::env::EnvVarGuard::remove("OPEN_BUILD_STORAGE_MODE");
     let writeback = crate::util::config::RemoteSettings {
         writeback_enabled: Some(true),
         ..Default::default()

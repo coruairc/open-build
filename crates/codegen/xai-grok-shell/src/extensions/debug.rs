@@ -1,4 +1,4 @@
-//! `deepseek-build/debug/*` extension handlers for local client testing.
+//! `open-build/debug/*` extension handlers for local client testing.
 //!
 //! These methods bypass heuristics, sampling, cooldowns, and enabled checks.
 //! Client engineers can exercise a notification and its response without real experiments, real sessions, or real model inference.
@@ -15,8 +15,8 @@ use crate::session::ExtMethodResult;
 #[tracing::instrument(skip_all, fields(method = %args.method))]
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        "deepseek-build/debug/arm_auto_compact" => handle_arm_auto_compact(agent, args),
-        "deepseek-build/debug/agent" => handle_agent(agent).await,
+        "open-build/debug/arm_auto_compact" => handle_arm_auto_compact(agent, args),
+        "open-build/debug/agent" => handle_agent(agent).await,
         _ => Err(acp::Error::method_not_found()),
     }
 }

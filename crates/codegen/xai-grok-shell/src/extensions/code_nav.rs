@@ -6,11 +6,11 @@
 //!
 //! | Method | Description |
 //! |--------|-------------|
-//! | `deepseek-build/code/goto-definition` | Definition location(s) for symbol at position |
-//! | `deepseek-build/code/goto-references` | Reference location(s) for symbol at position |
-//! | `deepseek-build/code/find-definitions` | All definitions of a symbol by name |
-//! | `deepseek-build/code/find-references` | All references to a symbol by name |
-//! | `deepseek-build/code/status` | Indexing status |
+//! | `open-build/code/goto-definition` | Definition location(s) for symbol at position |
+//! | `open-build/code/goto-references` | Reference location(s) for symbol at position |
+//! | `open-build/code/find-definitions` | All definitions of a symbol by name |
+//! | `open-build/code/find-references` | All references to a symbol by name |
+//! | `open-build/code/status` | Indexing status |
 
 use std::path::{Path, PathBuf};
 
@@ -20,12 +20,12 @@ use serde::{Deserialize, Serialize};
 
 /// Reason why a client is not eligible to use codebase indexing.
 /// Produced by the run loop's eligibility check when one of the policy gates fails.
-/// Used in `deepseek-build/code/status` responses and to generate clear error messages on code-nav requests from ineligible clients.
+/// Used in `open-build/code/status` responses and to generate clear error messages on code-nav requests from ineligible clients.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodeNavEligibility {
     /// Client type is not web (web-only for initial rollout).
     ClientNotWeb,
-    /// Client did not advertise `deepseek-build/codeNavigation.enabled`.
+    /// Client did not advertise `open-build/codeNavigation.enabled`.
     CapabilityNotAdvertised,
     /// `codebase_indexing` feature is disabled in config (or excluded by glob).
     DisabledByConfig,
@@ -136,7 +136,7 @@ pub struct SymbolLocation {
     pub matched_symbol: Option<String>,
 }
 
-/// Reason string for the `deepseek-build/code/status` response.
+/// Reason string for the `open-build/code/status` response.
 ///
 /// Serialised as a camelCase string so clients can pattern-match on it.
 #[derive(Debug, Serialize)]
@@ -148,7 +148,7 @@ pub(crate) enum IndexStatusReason {
     NotStarted,
     /// Client type is not web (web-only for initial rollout).
     ClientNotWeb,
-    /// Client did not advertise `deepseek-build/codeNavigation.enabled`.
+    /// Client did not advertise `open-build/codeNavigation.enabled`.
     CapabilityNotAdvertised,
     /// `codebase_indexing` feature is disabled in config.
     DisabledByConfig,
@@ -187,7 +187,7 @@ pub async fn handle(
     use xai_grok_workspace::workspace_ops::*;
 
     match args.method.as_ref() {
-        "deepseek-build/code/goto-definition" => {
+        "open-build/code/goto-definition" => {
             let req: GotoRequest = serde_json::from_str(args.params.get())
                 .map_err(|e| acp::Error::invalid_params().data(format!("invalid params: {e}")))?;
             let cwd = resolve_cwd(agent, req.cwd.clone(), req.session_id.as_ref())?;
@@ -215,7 +215,7 @@ pub async fn handle(
             );
             to_code_nav_ext_response(result)
         }
-        "deepseek-build/code/goto-references" => {
+        "open-build/code/goto-references" => {
             let req: GotoRequest = serde_json::from_str(args.params.get())
                 .map_err(|e| acp::Error::invalid_params().data(format!("invalid params: {e}")))?;
             let cwd = resolve_cwd(agent, req.cwd.clone(), req.session_id.as_ref())?;
@@ -244,7 +244,7 @@ pub async fn handle(
             );
             to_code_nav_ext_response(result)
         }
-        "deepseek-build/code/find-definitions" => {
+        "open-build/code/find-definitions" => {
             let req: FindSymbolRequest = serde_json::from_str(args.params.get())
                 .map_err(|e| acp::Error::invalid_params().data(format!("invalid params: {e}")))?;
             let cwd = resolve_cwd(agent, req.cwd.clone(), req.session_id.as_ref())?;
@@ -274,7 +274,7 @@ pub async fn handle(
             );
             to_code_nav_ext_response(result)
         }
-        "deepseek-build/code/find-references" => {
+        "open-build/code/find-references" => {
             let req: FindSymbolRequest = serde_json::from_str(args.params.get())
                 .map_err(|e| acp::Error::invalid_params().data(format!("invalid params: {e}")))?;
             let cwd = resolve_cwd(agent, req.cwd.clone(), req.session_id.as_ref())?;
@@ -304,7 +304,7 @@ pub async fn handle(
             );
             to_code_nav_ext_response(result)
         }
-        "deepseek-build/code/status" => {
+        "open-build/code/status" => {
             let req: StatusRequest = serde_json::from_str(args.params.get())
                 .map_err(|e| acp::Error::invalid_params().data(format!("invalid params: {e}")))?;
             let cwd = resolve_cwd(agent, req.cwd.clone(), req.session_id.as_ref())?;
@@ -426,10 +426,10 @@ fn resolve_cwd(
 fn eligibility_error(reason: CodeNavEligibility) -> acp::Error {
     let msg = match reason {
         CodeNavEligibility::ClientNotWeb => {
-            "code navigation is currently only enabled for deepseek-build-web clients"
+            "code navigation is currently only enabled for open-build-web clients"
         }
         CodeNavEligibility::CapabilityNotAdvertised => {
-            "client must advertise deepseek-build/codeNavigation.enabled to use code navigation"
+            "client must advertise open-build/codeNavigation.enabled to use code navigation"
         }
         CodeNavEligibility::DisabledByConfig => "code navigation is disabled by configuration",
         CodeNavEligibility::NotGitRepo => {

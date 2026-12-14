@@ -517,7 +517,7 @@ pub(crate) async fn spawn_session_actor(
         },
         |mc| mc.pruning.clone(),
     );
-    let context_window_override = std::env::var("DEEPSEEK_BUILD_DEBUG_CONTEXT_WINDOW")
+    let context_window_override = std::env::var("OPEN_BUILD_DEBUG_CONTEXT_WINDOW")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .and_then(std::num::NonZeroU64::new);
@@ -530,7 +530,7 @@ pub(crate) async fn spawn_session_actor(
         tracing::warn!(
             override_context_window = cw.get(),
             original_context_window = baseline_context_window.get(),
-            "DEEPSEEK_BUILD_DEBUG_CONTEXT_WINDOW override active"
+            "OPEN_BUILD_DEBUG_CONTEXT_WINDOW override active"
         );
     }
     let resolved_max_retries = xai_grok_sampler::resolve_max_retries(session_max_retries_source(
@@ -868,7 +868,7 @@ pub(crate) async fn spawn_session_actor(
                         stage = failure.stage,
                         error = %failure.error,
                         "MEMORY_INIT: memory-v2 {} failed; memory is disabled for this session. \
-                         Restart to retry, or start with `--no-memory` / `DEEPSEEK_BUILD_MEMORY=0` to skip memory.",
+                         Restart to retry, or start with `--no-memory` / `OPEN_BUILD_MEMORY=0` to skip memory.",
                         failure.stage,
                     );
                     memory_storage_for_session = None;
@@ -1088,7 +1088,7 @@ pub(crate) async fn spawn_session_actor(
             tracing::info!(
                 session_id = %session_info.id.0,
                 acp_mcp_servers = acp_server_count,
-                "Registered in-process SDK MCP servers (deepseek-build/mcp/sdk_call)"
+                "Registered in-process SDK MCP servers (open-build/mcp/sdk_call)"
             );
         }
         (Arc::new(TokioMutex::new(state)), admitted_mcp_servers)
@@ -2187,7 +2187,7 @@ pub(crate) async fn spawn_session_actor(
                     "ask_user_question reverse-request must carry a non-empty sessionId (design §5.4)"
                 );
                 let ext_request = agent_client_protocol::ExtRequest::new(
-                    "deepseek-build/ask_user_question",
+                    "open-build/ask_user_question",
                     serde_json::value::to_raw_value(&ext_req)
                         .expect("AskUserQuestionExtRequest serialization should not fail")
                         .into(),

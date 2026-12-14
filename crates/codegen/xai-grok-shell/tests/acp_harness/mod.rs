@@ -83,7 +83,7 @@ impl acp::Client for SubagentFinishedRecorder {
     }
 
     async fn ext_notification(&self, args: acp::ExtNotification) -> acp::Result<()> {
-        if args.method.as_ref() != "deepseek-build/session_notification" {
+        if args.method.as_ref() != "open-build/session_notification" {
             return Ok(());
         }
         let Ok(params) = serde_json::from_str::<serde_json::Value>(args.params.get()) else {
@@ -122,7 +122,7 @@ pub struct AgentPipes {
 /// The agent config for a spawned agent: the sandbox-home `config.toml` when a test wrote one
 /// (so `[model.*].api_backend` and `base_url` select the wire), else the built-in defaults.
 fn sandbox_agent_config() -> AgentConfig {
-    let has_disk_config = std::env::var_os("DEEPSEEK_BUILD_HOME")
+    let has_disk_config = std::env::var_os("OPEN_BUILD_HOME")
         .is_some_and(|home| std::path::Path::new(&home).join("config.toml").is_file());
     if has_disk_config {
         xai_grok_shell::config::load_agent_config_disk_only()
@@ -365,19 +365,19 @@ impl Drop for RestoreProcessGlobals {
 fn set_test_env(grok_home: &std::path::Path, server_url: &str) {
     // SAFETY: the only live threads are the mock's HTTP workers, which never read env.
     unsafe {
-        std::env::set_var("DEEPSEEK_BUILD_HOME", grok_home);
-        std::env::set_var("DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL", server_url);
-        std::env::set_var("DEEPSEEK_BUILD_XAI_API_BASE_URL", server_url);
+        std::env::set_var("OPEN_BUILD_HOME", grok_home);
+        std::env::set_var("OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL", server_url);
+        std::env::set_var("OPEN_BUILD_XAI_API_BASE_URL", server_url);
         std::env::set_var("DEEPSEEK_API_KEY", "test-key-for-ci");
-        std::env::set_var("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "false");
+        std::env::set_var("OPEN_BUILD_FEEDBACK_ENABLED", "false");
         std::env::set_var("GROK_TRACE_UPLOAD", "false");
         // Turn summaries fire one more request to the same mock endpoint after the turn, on a spawned task
         // The race makes request-count assertions flaky
-        std::env::set_var("DEEPSEEK_BUILD_TURN_SUMMARY", "false");
+        std::env::set_var("OPEN_BUILD_TURN_SUMMARY", "false");
     }
 }
 
-/// Runs `body` against a mock inference server with `DEEPSEEK_BUILD_HOME` isolated to a
+/// Runs `body` against a mock inference server with `OPEN_BUILD_HOME` isolated to a
 /// temp dir. `body` gets the cwd and the mock, and opens its own connection,
 /// since each test wants a different `acp::Client`.
 pub fn run_agent_test<F, Fut>(body: F)
@@ -417,7 +417,7 @@ pub fn run_agent_test_with_models<F, Fut>(
     let grok_home = tempfile::TempDir::new().expect("grok home");
     let workdir = tempfile::TempDir::new().expect("workdir");
     set_test_env(grok_home.path(), &server.url());
-    // After DEEPSEEK_BUILD_HOME is the temp dir, so teardown cannot OnceLock ~/.grok.
+    // After OPEN_BUILD_HOME is the temp dir, so teardown cannot OnceLock ~/.grok.
     let _globals = RestoreProcessGlobals::enter();
 
     let agent_rt = tokio::runtime::Builder::new_current_thread()
@@ -439,7 +439,7 @@ fn hold_global_env() -> MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Runs one session under `GROK_INSTRUMENTATION=log` and asserts each `probe` name reaches the log file.
+/// Runs one session under `OPEN_BUILD_INSTRUMENTATION=log` and asserts each `probe` name reaches the log file.
 /// `name` labels the temp log file and the client. The instrumentation mode is read once per process, so a
 /// caller must own its own test binary.
 #[allow(dead_code)]
@@ -449,8 +449,8 @@ pub fn assert_probes_emitted(name: &str, probes: &[&str]) {
     let log_path = std::env::temp_dir().join(format!("{name}-{}.jsonl", std::process::id()));
     // SAFETY: set before any agent code; mode is read once on first use.
     unsafe {
-        std::env::set_var("GROK_INSTRUMENTATION", "log");
-        std::env::set_var("GROK_INSTRUMENTATION_LOG", &log_path);
+        std::env::set_var("OPEN_BUILD_INSTRUMENTATION", "log");
+        std::env::set_var("OPEN_BUILD_INSTRUMENTATION_LOG", &log_path);
     }
     let _ = tracing_subscriber::registry()
         .with(xai_grok_shell::instrumentation::layer::<

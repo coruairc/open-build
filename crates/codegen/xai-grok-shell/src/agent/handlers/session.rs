@@ -22,26 +22,26 @@ fn backfill_session_summary(summary: &mut Summary) {
     }
 }
 
-/// Router for deepseek-build/session/* and deepseek-build/session_summaries/* methods.
+/// Router for open-build/session/* and open-build/session_summaries/* methods.
 pub(crate) async fn handle(
     agent: &MvpAgent,
     args: &acp::ExtRequest,
 ) -> Result<acp::ExtResponse, acp::Error> {
     match args.method.as_ref() {
-        "deepseek-build/session/info" => handle_session_info(agent, args).await,
+        "open-build/session/info" => handle_session_info(agent, args).await,
         "deepseek-build/session/close" => handle_session_close(agent, args).await,
-        "deepseek-build/session/list" => handle_session_list(agent, args).await,
-        "deepseek-build/sessions/list" => handle_roster_list(agent, args).await,
-        m if m.starts_with("deepseek-build/session_summaries/") => {
+        "open-build/session/list" => handle_session_list(agent, args).await,
+        "open-build/sessions/list" => handle_roster_list(agent, args).await,
+        m if m.starts_with("open-build/session_summaries/") => {
             handle_session_summaries(agent, args).await
         }
         _ => Err(acp::Error::method_not_found()),
     }
 }
 
-/// `deepseek-build/sessions/list`, the FleetView roster.
+/// `open-build/sessions/list`, the FleetView roster.
 /// Returns every resident session plus on-disk `Dormant` sessions that were touched recently.
-/// Clients poll this while the dashboard is open and reconcile against the `deepseek-build/sessions/changed` broadcast.
+/// Clients poll this while the dashboard is open and reconcile against the `open-build/sessions/changed` broadcast.
 async fn handle_roster_list(
     agent: &MvpAgent,
     _args: &acp::ExtRequest,
@@ -168,7 +168,7 @@ async fn handle_session_summaries(
     args: &acp::ExtRequest,
 ) -> Result<acp::ExtResponse, acp::Error> {
     match args.method.as_ref() {
-        "deepseek-build/session_summaries/session_list" => {
+        "open-build/session_summaries/session_list" => {
             let req = serde_json::from_str::<SessionListRequest>(args.params.get())?;
             let cwd = req.workspace_directory.to_string_lossy().to_string();
 
@@ -190,7 +190,7 @@ async fn handle_session_summaries(
 
             Ok(acp::ExtResponse::new(value))
         }
-        "deepseek-build/session_summaries/workspace_list" => {
+        "open-build/session_summaries/workspace_list" => {
             tracing::debug!("xai/session_summaries/workspace_list is working");
             let _req = serde_json::from_str::<AllSessionOverviewRequest>(args.params.get())?;
 
@@ -202,7 +202,7 @@ async fn handle_session_summaries(
 
             summaries_to_overview_response(summaries)
         }
-        "deepseek-build/session_summaries/workspace_list_recent" => {
+        "open-build/session_summaries/workspace_list_recent" => {
             let req = serde_json::from_str::<RecentSessionsRequest>(args.params.get())?;
 
             let _timer = crate::instrumentation_timer!("session.list_sessions_recent");

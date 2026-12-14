@@ -1,4 +1,4 @@
-//! Leader-follower IPC architecture for deepseek-build.
+//! Leader-follower IPC architecture for open-build.
 //!
 //! This module implements a single-leader-per-machine architecture where one leader
 //! process manages the agent state while multiple clients (TUI, IDE extensions, headless)
@@ -1620,7 +1620,7 @@ fn open_leader_log(log_path: &Path) -> std::io::Result<std::fs::File> {
         .append(true)
         .open(log_path)
 }
-/// Fallback leader RUST_LOG when neither GROK_LEADER_LOG nor RUST_LOG is set.
+/// Fallback leader RUST_LOG when neither OPEN_BUILD_LEADER_LOG nor RUST_LOG is set.
 /// Crates that took code out of `xai_grok_shell` are listed so their events keep reaching the leader log.
 const LEADER_DEFAULT_LOG_DIRECTIVES: &str = "xai_grok_shell=info,xai_grok_gateway=info,xai_grok_config=info,xai_grok_cloud_config=info,xai_grok_agent_config=info,xai_grok_external_agent_migration=info,xai_grok_login=info,xai_acp_lib=warn,xai_grok_mcp=warn";
 fn spawn_leader_subprocess(env_urls: &LeaderEnvUrls) -> Result<u32, ConnectionError> {
@@ -1635,10 +1635,10 @@ fn spawn_leader_subprocess(env_urls: &LeaderEnvUrls) -> Result<u32, ConnectionEr
         cmd.env(crate::leader::LEADER_SOCKET_ENV, socket);
     }
     for key in [
-        "GROK_DEBUG_LOG",
-        "GROK_HOOKS_LOG",
-        "GROK_LOG_SAMPLING",
-        "GROK_INSTRUMENTATION",
+        "OPEN_BUILD_DEBUG_LOG",
+        "OPEN_BUILD_HOOKS_LOG",
+        "OPEN_BUILD_LOG_SAMPLING",
+        "OPEN_BUILD_INSTRUMENTATION",
     ] {
         if let Some(v) = std::env::var_os(key) {
             cmd.env(key, v);
@@ -1657,7 +1657,7 @@ fn spawn_leader_subprocess(env_urls: &LeaderEnvUrls) -> Result<u32, ConnectionEr
             cmd.stderr(std::process::Stdio::null());
         }
     }
-    let leader_log = std::env::var("GROK_LEADER_LOG")
+    let leader_log = std::env::var("OPEN_BUILD_LEADER_LOG")
         .or_else(|_| std::env::var("RUST_LOG"))
         .unwrap_or_else(|_| LEADER_DEFAULT_LOG_DIRECTIVES.into());
     cmd.env("RUST_LOG", leader_log);

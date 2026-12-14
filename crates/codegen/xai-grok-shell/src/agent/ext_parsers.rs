@@ -4,7 +4,7 @@
 
 use crate::session::SessionCommand;
 
-/// Parse the params of a `deepseek-build/queue/{remove,reorder,clear,edit,interject,hold_edit,release_edit}` ext-notification. `owner` is the resolved attribution (params `owner`/`clientIdentifier`).
+/// Parse the params of a `open-build/queue/{remove,reorder,clear,edit,interject,hold_edit,release_edit}` ext-notification. `owner` is the resolved attribution (params `owner`/`clientIdentifier`).
 /// It scopes remove/clear to the requesting client's own items, and is recorded as `last_editor` for in-place text edits.
 /// Returns `None` for unrecognized methods, for `edit` when `newText` is missing, or when a required `id` is missing.
 pub(super) fn parse_queue_edit_command(
@@ -13,7 +13,7 @@ pub(super) fn parse_queue_edit_command(
     owner: Option<String>,
 ) -> Option<SessionCommand> {
     match method {
-        "deepseek-build/queue/remove" => {
+        "open-build/queue/remove" => {
             let id = params.get("id").and_then(|v| v.as_str())?.to_string();
             // The client supplies the version it last saw; the handler removes only on an exact match
             // A stale version is a benign no-op plus a rebroadcast
@@ -28,7 +28,7 @@ pub(super) fn parse_queue_edit_command(
                 owner,
             })
         }
-        "deepseek-build/queue/reorder" => {
+        "open-build/queue/reorder" => {
             let ordered_ids = params
                 .get("orderedIds")
                 .and_then(|v| v.as_array())
@@ -40,8 +40,8 @@ pub(super) fn parse_queue_edit_command(
                 .unwrap_or_default();
             Some(SessionCommand::ReorderQueue { ordered_ids })
         }
-        "deepseek-build/queue/clear" => Some(SessionCommand::ClearQueue { owner }),
-        "deepseek-build/queue/interject" => {
+        "open-build/queue/clear" => Some(SessionCommand::ClearQueue { owner }),
+        "open-build/queue/interject" => {
             let id = params.get("id").and_then(|v| v.as_str())?.to_string();
             // The client supplies the version it last saw; the handler acts only on an exact match
             // A stale version is a benign no-op plus a rebroadcast
@@ -63,7 +63,7 @@ pub(super) fn parse_queue_edit_command(
                 new_text,
             })
         }
-        "deepseek-build/queue/edit" => {
+        "open-build/queue/edit" => {
             let id = params.get("id").and_then(|v| v.as_str())?.to_string();
             let new_text = params.get("newText").and_then(|v| v.as_str())?.to_string();
             // `owner` is the resolved attribution
@@ -74,11 +74,11 @@ pub(super) fn parse_queue_edit_command(
                 editor: owner,
             })
         }
-        "deepseek-build/queue/hold_edit" => {
+        "open-build/queue/hold_edit" => {
             let id = params.get("id").and_then(|v| v.as_str())?.to_string();
             Some(SessionCommand::HoldEdit { id })
         }
-        "deepseek-build/queue/release_edit" => {
+        "open-build/queue/release_edit" => {
             let id = params.get("id").and_then(|v| v.as_str())?.to_string();
             Some(SessionCommand::ReleaseEdit { id })
         }
@@ -90,18 +90,15 @@ pub(super) fn parse_queue_edit_command(
 mod tests {
     use super::*;
 
-    /// Each `deepseek-build/queue/*` ext-notification maps to the correct versioned/idempotent `SessionCommand`.
+    /// Each `open-build/queue/*` ext-notification maps to the correct versioned/idempotent `SessionCommand`.
     #[test]
     fn parse_queue_edit_command_maps_each_method() {
         // remove: id + expectedVersion + owner.
         let p = serde_json::json!({
             "sessionId": "s1", "id": "p7", "expectedVersion": 3
         });
-        match parse_queue_edit_command(
-            "deepseek-build/queue/remove",
-            &p,
-            Some("deepseek-build-tui".into()),
-        ) {
+        match parse_queue_edit_command("open-build/queue/remove", &p, Some("open-build-tui".into()))
+        {
             Some(SessionCommand::RemoveQueuedPrompt {
                 id,
                 expected_version,
@@ -109,14 +106,14 @@ mod tests {
             }) => {
                 assert_eq!(id, "p7");
                 assert_eq!(expected_version, 3);
-                assert_eq!(owner.as_deref(), Some("deepseek-build-tui"));
+                assert_eq!(owner.as_deref(), Some("open-build-tui"));
             }
             _ => panic!("expected RemoveQueuedPrompt"),
         }
 
         // remove without expectedVersion defaults to 0.
         let p = serde_json::json!({ "sessionId": "s1", "id": "p8" });
-        match parse_queue_edit_command("deepseek-build/queue/remove", &p, None) {
+        match parse_queue_edit_command("open-build/queue/remove", &p, None) {
             Some(SessionCommand::RemoveQueuedPrompt {
                 expected_version, ..
             }) => assert_eq!(expected_version, 0),
@@ -125,7 +122,7 @@ mod tests {
 
         // reorder: orderedIds array.
         let p = serde_json::json!({ "sessionId": "s1", "orderedIds": ["a", "b", "c"] });
-        match parse_queue_edit_command("deepseek-build/queue/reorder", &p, None) {
+        match parse_queue_edit_command("open-build/queue/reorder", &p, None) {
             Some(SessionCommand::ReorderQueue { ordered_ids }) => {
                 assert_eq!(ordered_ids, vec!["a", "b", "c"]);
             }
@@ -134,12 +131,12 @@ mod tests {
 
         // clear: owner-scoped.
         match parse_queue_edit_command(
-            "deepseek-build/queue/clear",
+            "open-build/queue/clear",
             &serde_json::json!({ "sessionId": "s1" }),
-            Some("deepseek-build-tui".into()),
+            Some("open-build-tui".into()),
         ) {
             Some(SessionCommand::ClearQueue { owner }) => {
-                assert_eq!(owner.as_deref(), Some("deepseek-build-tui"));
+                assert_eq!(owner.as_deref(), Some("open-build-tui"));
             }
             _ => panic!("expected ClearQueue"),
         }
@@ -148,8 +145,7 @@ mod tests {
         let p = serde_json::json!({
             "sessionId": "s1", "id": "p9", "newText": "replacement text"
         });
-        match parse_queue_edit_command("deepseek-build/queue/edit", &p, Some("grok-vscode".into()))
-        {
+        match parse_queue_edit_command("open-build/queue/edit", &p, Some("grok-vscode".into())) {
             Some(SessionCommand::EditQueuedPrompt {
                 id,
                 new_text,
@@ -164,7 +160,7 @@ mod tests {
 
         // edit without editor (no owner/clientIdentifier) yields editor: None
         match parse_queue_edit_command(
-            "deepseek-build/queue/edit",
+            "open-build/queue/edit",
             &serde_json::json!({ "sessionId": "s1", "id": "p9", "newText": "x" }),
             None,
         ) {
@@ -177,7 +173,7 @@ mod tests {
         // edit without newText yields None (can't replace text we don't have)
         assert!(
             parse_queue_edit_command(
-                "deepseek-build/queue/edit",
+                "open-build/queue/edit",
                 &serde_json::json!({ "sessionId": "s1", "id": "p9" }),
                 None,
             )
@@ -187,7 +183,7 @@ mod tests {
         // edit without id yields None (can't target an entry)
         assert!(
             parse_queue_edit_command(
-                "deepseek-build/queue/edit",
+                "open-build/queue/edit",
                 &serde_json::json!({ "sessionId": "s1", "newText": "x" }),
                 None,
             )
@@ -199,9 +195,9 @@ mod tests {
             "sessionId": "s1", "id": "p10", "expectedVersion": 2
         });
         match parse_queue_edit_command(
-            "deepseek-build/queue/interject",
+            "open-build/queue/interject",
             &p,
-            Some("deepseek-build-tui".into()),
+            Some("open-build-tui".into()),
         ) {
             Some(SessionCommand::InterjectQueuedPrompt {
                 id,
@@ -211,7 +207,7 @@ mod tests {
             }) => {
                 assert_eq!(id, "p10");
                 assert_eq!(expected_version, 2);
-                assert_eq!(owner.as_deref(), Some("deepseek-build-tui"));
+                assert_eq!(owner.as_deref(), Some("open-build-tui"));
                 assert_eq!(new_text, None, "newText absent → None");
             }
             _ => panic!("expected InterjectQueuedPrompt"),
@@ -221,7 +217,7 @@ mod tests {
         let p = serde_json::json!({
             "sessionId": "s1", "id": "p10", "expectedVersion": 2, "newText": "edited"
         });
-        match parse_queue_edit_command("deepseek-build/queue/interject", &p, None) {
+        match parse_queue_edit_command("open-build/queue/interject", &p, None) {
             Some(SessionCommand::InterjectQueuedPrompt { new_text, .. }) => {
                 assert_eq!(new_text.as_deref(), Some("edited"));
             }
@@ -232,7 +228,7 @@ mod tests {
         let p = serde_json::json!({
             "sessionId": "s1", "id": "p10", "expectedVersion": 2, "newText": "   "
         });
-        match parse_queue_edit_command("deepseek-build/queue/interject", &p, None) {
+        match parse_queue_edit_command("open-build/queue/interject", &p, None) {
             Some(SessionCommand::InterjectQueuedPrompt { new_text, .. }) => {
                 assert_eq!(new_text, None, "blank override must be dropped");
             }
@@ -241,7 +237,7 @@ mod tests {
 
         // interject without expectedVersion defaults to 0.
         match parse_queue_edit_command(
-            "deepseek-build/queue/interject",
+            "open-build/queue/interject",
             &serde_json::json!({ "sessionId": "s1", "id": "p11" }),
             None,
         ) {
@@ -253,37 +249,29 @@ mod tests {
 
         // interject without id yields None (can't target an entry)
         assert!(
-            parse_queue_edit_command(
-                "deepseek-build/queue/interject",
-                &serde_json::json!({}),
-                None
-            )
-            .is_none()
+            parse_queue_edit_command("open-build/queue/interject", &serde_json::json!({}), None)
+                .is_none()
         );
 
         // hold_edit / release_edit: id only (combine-hold while the client edits).
         let p = serde_json::json!({ "sessionId": "s1", "id": "p12" });
-        match parse_queue_edit_command("deepseek-build/queue/hold_edit", &p, None) {
+        match parse_queue_edit_command("open-build/queue/hold_edit", &p, None) {
             Some(SessionCommand::HoldEdit { id }) => assert_eq!(id, "p12"),
             _ => panic!("expected HoldEdit"),
         }
-        match parse_queue_edit_command("deepseek-build/queue/release_edit", &p, None) {
+        match parse_queue_edit_command("open-build/queue/release_edit", &p, None) {
             Some(SessionCommand::ReleaseEdit { id }) => assert_eq!(id, "p12"),
             _ => panic!("expected ReleaseEdit"),
         }
 
         // hold_edit / release_edit without id yields None (can't target an entry)
         assert!(
-            parse_queue_edit_command(
-                "deepseek-build/queue/hold_edit",
-                &serde_json::json!({}),
-                None
-            )
-            .is_none()
+            parse_queue_edit_command("open-build/queue/hold_edit", &serde_json::json!({}), None)
+                .is_none()
         );
         assert!(
             parse_queue_edit_command(
-                "deepseek-build/queue/release_edit",
+                "open-build/queue/release_edit",
                 &serde_json::json!({}),
                 None
             )
@@ -291,14 +279,14 @@ mod tests {
         );
 
         // An unknown method yields None
-        // Outbound `changed` is the other production `deepseek-build/queue/*` method and must not parse as an edit command
+        // Outbound `changed` is the other production `open-build/queue/*` method and must not parse as an edit command
         assert!(
-            parse_queue_edit_command("deepseek-build/queue/bogus", &serde_json::json!({}), None)
+            parse_queue_edit_command("open-build/queue/bogus", &serde_json::json!({}), None)
                 .is_none()
         );
         assert!(
             parse_queue_edit_command(
-                "deepseek-build/queue/changed",
+                "open-build/queue/changed",
                 &serde_json::json!({
                     "sessionId": "s1",
                     "entries": [{
@@ -315,7 +303,7 @@ mod tests {
         );
         // remove without id yields None (can't target an entry)
         assert!(
-            parse_queue_edit_command("deepseek-build/queue/remove", &serde_json::json!({}), None)
+            parse_queue_edit_command("open-build/queue/remove", &serde_json::json!({}), None)
                 .is_none()
         );
     }

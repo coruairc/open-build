@@ -820,7 +820,7 @@ pub(crate) struct ListCommandsRequest {
     pub session_id: Option<acp::SessionId>,
     #[serde(default)]
     pub cwd: Option<String>,
-    /// Product lane: `"chat"` filters to deepseek-build Chat / deepseek-build Computer first-party skills only.
+    /// Product lane: `"chat"` filters to open-build Chat / open-build Computer first-party skills only.
     /// Omitted or any other value keeps the full Build catalog.
     #[serde(default)]
     pub kind: Option<String>,
@@ -1031,7 +1031,7 @@ pub(crate) fn acu_skill_source(is_chat_kind: bool) -> AcuSkillSource {
     }
 }
 /// `None`: builtins plus global (User-scoped) skills only.
-/// `kind == Some("chat")` (feature `chat` only): product Skills REST catalog (same as deepseek-build-web) plus builtins, not Build disk skills.
+/// `kind == Some("chat")` (feature `chat` only): product Skills REST catalog (same as open-build-web) plus builtins, not Build disk skills.
 /// Product REST failure still advertises builtins only (empty product skills).
 pub(crate) async fn list_commands(
     cwd: Option<&str>,
@@ -1232,7 +1232,7 @@ impl BuiltinAction {
         }
     }
 }
-/// `RewriteToRun` (default): replace `/foo args` with `"run /foo args"`, matching today's deepseek-build flow that calls our dedicated `skill` tool.
+/// `RewriteToRun` (default): replace `/foo args` with `"run /foo args"`, matching today's open-build flow that calls our dedicated `skill` tool.
 /// `Passthrough`: leave the prompt verbatim.
 /// Some templates use this: the model is trained to spot a leading `/<name>` and look it up in the `<agent_skills>` listing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

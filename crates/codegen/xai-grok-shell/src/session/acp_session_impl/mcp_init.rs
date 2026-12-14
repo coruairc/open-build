@@ -588,7 +588,7 @@ impl InitPass {
         })) {
             self.gateway
                 .forward_fire_and_forget(acp::ExtNotification::new(
-                    "deepseek-build/mcp_initialized",
+                    "open-build/mcp_initialized",
                     params.into(),
                 ));
         }

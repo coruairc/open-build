@@ -1,6 +1,6 @@
 //! Local session listing, enriched with repository/worktree metadata.
 //!
-//! Used by both the ACP `deepseek-build/session/list` handler and the `grok sessions` CLI command.
+//! Used by both the ACP `open-build/session/list` handler and the `grok sessions` CLI command.
 //! Filters local results by query.
 //! Sorts by the same key the picker UI displays (`last_active_at` falling back to `updated_at`) descending.
 

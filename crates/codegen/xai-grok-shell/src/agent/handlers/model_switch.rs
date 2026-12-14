@@ -366,7 +366,7 @@ fn notify_model_changed(
         agent
             .gateway
             .forward_fire_and_forget(acp::ExtNotification::new(
-                "deepseek-build/session_notification",
+                "open-build/session_notification",
                 params.into(),
             ));
     }

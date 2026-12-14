@@ -302,7 +302,7 @@ pub async fn handle(
         // ───────────────────────────────────────────────────────────────
         // Queries
         // ───────────────────────────────────────────────────────────────
-        "deepseek-build/hunk-tracker/get-hunks" => {
+        "open-build/hunk-tracker/get-hunks" => {
             let req = parse_params::<GetHunksRequest>(args)?;
             let ctx = get_hunk_tracker(agent, req.session_id.as_ref())?;
 
@@ -346,7 +346,7 @@ pub async fn handle(
             }))
         }
 
-        "deepseek-build/hunk-tracker/get-files" => {
+        "open-build/hunk-tracker/get-files" => {
             let req = parse_params::<GetFilesRequest>(args)?;
             let ctx = get_hunk_tracker(agent, req.session_id.as_ref())?;
 
@@ -362,7 +362,7 @@ pub async fn handle(
             to_ext_response(Ok(GetFilesResponse { files }))
         }
 
-        "deepseek-build/hunk-tracker/get-all-file-contents" => {
+        "open-build/hunk-tracker/get-all-file-contents" => {
             let req = parse_params::<GetFilesRequest>(args)?;
 
             let sid = req.session_id.as_ref().map(|s| s.0.as_ref());
@@ -388,7 +388,7 @@ pub async fn handle(
             to_ext_response(Ok(GetAllFileContentsResponse { files }))
         }
 
-        "deepseek-build/hunk-tracker/get-summary" => {
+        "open-build/hunk-tracker/get-summary" => {
             let req = parse_params::<GetSummaryRequest>(args)?;
 
             let sid = req.session_id.as_ref().map(|s| s.0.as_ref());
@@ -402,7 +402,7 @@ pub async fn handle(
         // ───────────────────────────────────────────────────────────────
         // Single Hunk Action
         // ───────────────────────────────────────────────────────────────
-        "deepseek-build/hunk-tracker/hunk-action" => {
+        "open-build/hunk-tracker/hunk-action" => {
             let req = parse_params::<HunkActionRequest>(args)?;
 
             let action_kind = match req.action.as_str() {
@@ -438,7 +438,7 @@ pub async fn handle(
         // ───────────────────────────────────────────────────────────────
         // Bulk Actions
         // ───────────────────────────────────────────────────────────────
-        "deepseek-build/hunk-tracker/file-action" => {
+        "open-build/hunk-tracker/file-action" => {
             let req = parse_params::<FileActionRequest>(args)?;
 
             let action_kind = match req.action.as_str() {
@@ -469,7 +469,7 @@ pub async fn handle(
             }
         }
 
-        "deepseek-build/hunk-tracker/turn-action" => {
+        "open-build/hunk-tracker/turn-action" => {
             let req = parse_params::<TurnActionRequest>(args)?;
 
             let action_kind = match req.action.as_str() {
@@ -500,7 +500,7 @@ pub async fn handle(
             }
         }
 
-        "deepseek-build/hunk-tracker/all-action" => {
+        "open-build/hunk-tracker/all-action" => {
             let req = parse_params::<AllActionRequest>(args)?;
 
             let action_kind = match req.action.as_str() {

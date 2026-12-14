@@ -1,5 +1,5 @@
 //! Memory listing, on/off toggling, and the manual flush and Dream commands behind the
-//! `deepseek-build/memory/{list,toggle,flush,dream}` extension methods.
+//! `open-build/memory/{list,toggle,flush,dream}` extension methods.
 
 use std::sync::Arc;
 
@@ -182,7 +182,7 @@ impl SessionActor {
         })
     }
 
-    /// `deepseek-build/memory/toggle`: toggle, then attach a fresh listing so an open modal can resync.
+    /// `open-build/memory/toggle`: toggle, then attach a fresh listing so an open modal can resync.
     /// The toggle has already happened by the time listing runs, so a listing failure must not
     /// fail the reply; the modal keeps its rows and shows the toggle message.
     pub(crate) async fn memory_toggle_and_list(
@@ -225,7 +225,7 @@ impl SessionActor {
         ) {
             (Some(MemoryDisabledReason::ProcessDisabled), _) => {
                 return "Memory cannot be enabled: it was turned off for this process \
-                        (`--no-memory` or `DEEPSEEK_BUILD_MEMORY=0`). Start a new session without it."
+                        (`--no-memory` or `OPEN_BUILD_MEMORY=0`). Start a new session without it."
                     .to_owned();
             }
             (Some(MemoryDisabledReason::RolloutRestricted), _) => {
@@ -532,7 +532,7 @@ impl SessionActor {
         );
     }
 
-    /// `deepseek-build/memory/flush`: capture every finished or stopped turn now and wait for it to land.
+    /// `open-build/memory/flush`: capture every finished or stopped turn now and wait for it to land.
     pub(crate) async fn memory_flush_command(self: &Arc<Self>) -> MemoryFlushResponse {
         use crate::session::memory::v2_capture::FlushResult;
         if !self.memory.is_enabled() {
@@ -571,7 +571,7 @@ impl SessionActor {
         }
     }
 
-    /// `deepseek-build/memory/dream`: consolidate now, bypassing the automatic Dream gates.
+    /// `open-build/memory/dream`: consolidate now, bypassing the automatic Dream gates.
     pub(crate) async fn memory_dream_command(self: &Arc<Self>) -> MemoryDreamResponse {
         if !self.memory.is_enabled() {
             return MemoryDreamResponse::new(MemoryDreamDisposition::Disabled);

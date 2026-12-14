@@ -197,7 +197,7 @@ fn apply_mcp_server_policy(
         .collect()
 }
 
-/// Without this gate `deepseek-build/mcp/call` would spawn policy-blocked servers from the session-less pool.
+/// Without this gate `open-build/mcp/call` would spawn policy-blocked servers from the session-less pool.
 pub(crate) fn filter_policy_blocked_agent_mcp(
     servers: Vec<acp::McpServer>,
     cwd: &std::path::Path,
@@ -571,9 +571,9 @@ url = "https://denied.corp.com/mcp"
             .unwrap_or_default();
         let exe = std::env::current_exe().expect("current_exe");
         let mut cmd = std::process::Command::new(exe);
-        cmd.env("DEEPSEEK_BUILD_HOME", grok_home.path())
-            .env_remove("DEEPSEEK_BUILD_CONFIG")
-            .env_remove("DEEPSEEK_BUILD_CONFIG_PATH")
+        cmd.env("OPEN_BUILD_HOME", grok_home.path())
+            .env_remove("OPEN_BUILD_CONFIG")
+            .env_remove("OPEN_BUILD_CONFIG_PATH")
             .env(UNTRUSTED_DISCOVERY_CHILD, "1")
             .arg("--ignored")
             .arg("--exact")
@@ -594,7 +594,7 @@ url = "https://denied.corp.com/mcp"
         );
     }
 
-    const UNTRUSTED_DISCOVERY_CHILD: &str = "GROK_TEST_UNTRUSTED_DISCOVERY_CHILD";
+    const UNTRUSTED_DISCOVERY_CHILD: &str = "OPEN_BUILD_TEST_UNTRUSTED_DISCOVERY_CHILD";
     const UNTRUSTED_DISCOVERY_PASS_MARK: &str = "untrusted-discovery-child-passed";
     const USER_MCP_URL: &str = "https://user.example.com/mcp";
     const PLUGIN_MCP_URL: &str = "https://plugin.example.com/mcp";

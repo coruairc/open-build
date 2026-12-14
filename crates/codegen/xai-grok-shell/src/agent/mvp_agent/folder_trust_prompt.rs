@@ -1,8 +1,8 @@
-//! The interactive folder-trust prompt, an ACP round-trip (`deepseek-build/folder_trust/request`) from the agent to a GUI client (deepseek-build-desktop).
+//! The interactive folder-trust prompt, an ACP round-trip (`open-build/folder_trust/request`) from the agent to a GUI client (open-build-desktop).
 //! It asks the client to decide trust for an untrusted workspace that has repo configs.
 //! On a grant it reloads the now-trusted project servers without a restart.
 //!
-//! Dormant in production: it fires only when the connected client advertised `deepseek-build/folderTrust.interactive`.
+//! Dormant in production: it fires only when the connected client advertised `open-build/folderTrust.interactive`.
 //! The folder-trust feature flag must also be on, and the verdict must be [`xai_grok_workspace::folder_trust::TrustOutcome::Prompt`].
 //! No client advertises the capability until the desktop UI ships, so this is inert by default even with the feature flag on.
 //! The TUI and headless clients never advertise it (they gate trust themselves, client-side), so they are never double-prompted.
@@ -21,7 +21,7 @@ use super::*;
 /// It bounds the detached task: a client that stays connected without answering (modal left open, a client bug) would otherwise hold it forever.
 const TRUST_PROMPT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
-/// ACP `deepseek-build/folder_trust/request` payload, sent by the agent to the GUI client.
+/// ACP `open-build/folder_trust/request` payload, sent by the agent to the GUI client.
 /// Serialized as `camelCase` for the ACP JSON-RPC wire format.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,28 +51,28 @@ pub(crate) enum FolderTrustOutcome {
     Reject,
 }
 
-/// ACP `deepseek-build/folder_trust/request` response, sent by the GUI client to the agent.
+/// ACP `open-build/folder_trust/request` response, sent by the GUI client to the agent.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub(crate) struct FolderTrustResponse {
     pub outcome: FolderTrustOutcome,
 }
 
 impl MvpAgent {
-    /// Parse the `deepseek-build/folderTrust.interactive` capability from an initialize request.
+    /// Parse the `open-build/folderTrust.interactive` capability from an initialize request.
     /// Returns `false` if absent or not `true`.
     /// Mirrors [`Self::parse_code_nav_capability`].
     pub(crate) fn parse_interactive_trust_capability(init: &acp::InitializeRequest) -> bool {
         init.client_capabilities
             .meta
             .as_ref()
-            .and_then(|m| m.get("deepseek-build/folderTrust"))
+            .and_then(|m| m.get("open-build/folderTrust"))
             .and_then(|v| v.get("interactive"))
             .and_then(|v| v.as_bool())
             .unwrap_or(false)
     }
 
     /// Ask a GUI client to decide trust for `session_id`'s workspace, then grant and reload on accept.
-    /// Dormant: it does nothing unless the client advertised `deepseek-build/folderTrust.interactive` and [`folder_trust::prompt_warranted`] holds.
+    /// Dormant: it does nothing unless the client advertised `open-build/folderTrust.interactive` and [`folder_trust::prompt_warranted`] holds.
     /// Non-blocking: the session was already created with project servers gated (the untrusted resolve in `new_session`/`load_session`). Nothing repo-local spawns while the prompt is open. The round-trip and reload run in a detached `spawn_local` task, so the `new_session` response does not wait on the user's decision.
     pub(crate) fn maybe_spawn_interactive_trust_prompt(
         &self,
@@ -144,7 +144,7 @@ impl MvpAgent {
                     return;
                 }
             };
-            let ext_request = acp::ExtRequest::new("deepseek-build/folder_trust/request", raw_params.into());
+            let ext_request = acp::ExtRequest::new("open-build/folder_trust/request", raw_params.into());
 
             use agent_client_protocol::Client as _;
             let outcome = match tokio::time::timeout(
@@ -351,7 +351,7 @@ mod tests {
     fn parse_interactive_trust_capability_present_and_true() {
         let mut meta = serde_json::Map::new();
         meta.insert(
-            "deepseek-build/folderTrust".to_string(),
+            "open-build/folderTrust".to_string(),
             serde_json::json!({ "interactive": true }),
         );
         let init = init_with_meta(Some(serde_json::Value::Object(meta)));
@@ -368,7 +368,7 @@ mod tests {
     fn parse_interactive_trust_capability_false_returns_false() {
         let mut meta = serde_json::Map::new();
         meta.insert(
-            "deepseek-build/folderTrust".to_string(),
+            "open-build/folderTrust".to_string(),
             serde_json::json!({ "interactive": false }),
         );
         let init = init_with_meta(Some(serde_json::Value::Object(meta)));

@@ -67,7 +67,7 @@ pub(crate) fn forward_to_hunk_tracker(
     }
 }
 
-/// Dedup key for `deepseek-build/git_head_changed`, shared by the watcher's `GitHead` consumer and the post-edit `maybe_notify_git_branch` path.
+/// Dedup key for `open-build/git_head_changed`, shared by the watcher's `GitHead` consumer and the post-edit `maybe_notify_git_branch` path.
 /// The commit SHA is included so a same-branch commit (agent runs `git commit`) still notifies clients.
 /// The changes panel must drop the now-committed files.
 pub(crate) fn git_head_dedup_key(
@@ -253,7 +253,7 @@ pub(crate) struct CapabilityInputs {
     pub client_notify: bool,
     pub hunk_tracking: bool,
     pub code_nav: bool,
-    /// `deepseek-build/gitHeadChanged`; opt-in (absent means off).
+    /// `open-build/gitHeadChanged`; opt-in (absent means off).
     pub git_head_changed: Option<bool>,
 }
 
@@ -311,7 +311,7 @@ impl ClientNotify {
 
         match self.mode {
             ClientFsMode::Events => {
-                // Present-tense strings are the `deepseek-build/fs_notify` wire protocol; do not sync to internal variant names
+                // Present-tense strings are the `open-build/fs_notify` wire protocol; do not sync to internal variant names
                 let kind_str = match kind {
                     FsEventKind::Created => "Create",
                     FsEventKind::Modified => "Modify",
@@ -330,7 +330,7 @@ impl ClientNotify {
                 if let Ok(raw) = to_raw_value(&params) {
                     self.gateway
                         .forward_fire_and_forget(acp::ExtNotification::new(
-                            "deepseek-build/fs_notify",
+                            "open-build/fs_notify",
                             raw.into(),
                         ));
                 }
@@ -356,7 +356,7 @@ impl ClientNotify {
                 if let Ok(raw) = to_raw_value(&params) {
                     self.gateway
                         .forward_fire_and_forget(acp::ExtNotification::new(
-                            "deepseek-build/fs/index/delta",
+                            "open-build/fs/index/delta",
                             raw.into(),
                         ));
                 }
@@ -416,7 +416,7 @@ impl ClientNotify {
                 if let Ok(raw) = serde_json::value::to_raw_value(&params) {
                     self.gateway
                         .forward_fire_and_forget(acp::ExtNotification::new(
-                            "deepseek-build/fs/index",
+                            "open-build/fs/index",
                             raw.into(),
                         ));
                 }
@@ -522,7 +522,7 @@ impl GitHead {
             if let Ok(raw) = serde_json::value::to_raw_value(&params) {
                 self.gateway
                     .forward_fire_and_forget(acp::ExtNotification::new(
-                        "deepseek-build/git_head_changed",
+                        "open-build/git_head_changed",
                         raw.into(),
                     ));
             }

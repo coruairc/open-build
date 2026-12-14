@@ -48,10 +48,10 @@ impl VersionKnob {
 
     pub(crate) fn env_var(self) -> &'static str {
         match self {
-            VersionKnob::Minimum => "DEEPSEEK_BUILD_MINIMUM_VERSION",
-            VersionKnob::Maximum => "DEEPSEEK_BUILD_MAXIMUM_VERSION",
-            VersionKnob::RequiredMinimum => "DEEPSEEK_BUILD_REQUIRED_MINIMUM_VERSION",
-            VersionKnob::RequiredMaximum => "DEEPSEEK_BUILD_REQUIRED_MAXIMUM_VERSION",
+            VersionKnob::Minimum => "OPEN_BUILD_MINIMUM_VERSION",
+            VersionKnob::Maximum => "OPEN_BUILD_MAXIMUM_VERSION",
+            VersionKnob::RequiredMinimum => "OPEN_BUILD_REQUIRED_MINIMUM_VERSION",
+            VersionKnob::RequiredMaximum => "OPEN_BUILD_REQUIRED_MAXIMUM_VERSION",
         }
     }
 
@@ -336,8 +336,8 @@ mod tests {
             "",
         );
         let tighten = |var: &str| match var {
-            "DEEPSEEK_BUILD_MINIMUM_VERSION" => Some("0.2.150".to_string()),
-            "DEEPSEEK_BUILD_MAXIMUM_VERSION" => Some("0.2.180".to_string()),
+            "OPEN_BUILD_MINIMUM_VERSION" => Some("0.2.150".to_string()),
+            "OPEN_BUILD_MAXIMUM_VERSION" => Some("0.2.180".to_string()),
             _ => None,
         };
         let p = VersionPolicy::from_layers(&l, &tighten);
@@ -345,8 +345,8 @@ mod tests {
         assert_eq!(p.maximum, Some(v("0.2.180")));
 
         let loosen = |var: &str| match var {
-            "DEEPSEEK_BUILD_MINIMUM_VERSION" => Some("0.2.1".to_string()),
-            "DEEPSEEK_BUILD_MAXIMUM_VERSION" => Some("0.2.999".to_string()),
+            "OPEN_BUILD_MINIMUM_VERSION" => Some("0.2.1".to_string()),
+            "OPEN_BUILD_MAXIMUM_VERSION" => Some("0.2.999".to_string()),
             _ => None,
         };
         let p = VersionPolicy::from_layers(&l, &loosen);
@@ -375,7 +375,7 @@ mod tests {
         // The managed floor must survive
         let l = layers("[cli]\nrequired_minimum_version = \"0.2.100\"\n", "", "");
         let low_ceiling = |var: &str| {
-            (var == "DEEPSEEK_BUILD_REQUIRED_MAXIMUM_VERSION").then(|| "0.2.50".to_string())
+            (var == "OPEN_BUILD_REQUIRED_MAXIMUM_VERSION").then(|| "0.2.50".to_string())
         };
         let p = VersionPolicy::from_layers(&l, &low_ceiling);
         assert_eq!(p.required_minimum, Some(v("0.2.100")));
@@ -384,7 +384,7 @@ mod tests {
         // Symmetric: a user floor can't cancel a managed ceiling.
         let l = layers("[cli]\nrequired_maximum_version = \"0.2.100\"\n", "", "");
         let high_floor = |var: &str| {
-            (var == "DEEPSEEK_BUILD_REQUIRED_MINIMUM_VERSION").then(|| "0.2.200".to_string())
+            (var == "OPEN_BUILD_REQUIRED_MINIMUM_VERSION").then(|| "0.2.200".to_string())
         };
         let p = VersionPolicy::from_layers(&l, &high_floor);
         assert_eq!(p.required_maximum, Some(v("0.2.100")));
@@ -393,8 +393,8 @@ mod tests {
         // Tightening BOTH sides into a contradiction must not drop the managed floor.
         let l = layers("[cli]\nrequired_minimum_version = \"0.2.100\"\n", "", "");
         let both = |var: &str| match var {
-            "DEEPSEEK_BUILD_REQUIRED_MINIMUM_VERSION" => Some("99.0.0".to_string()),
-            "DEEPSEEK_BUILD_REQUIRED_MAXIMUM_VERSION" => Some("0.0.1".to_string()),
+            "OPEN_BUILD_REQUIRED_MINIMUM_VERSION" => Some("99.0.0".to_string()),
+            "OPEN_BUILD_REQUIRED_MAXIMUM_VERSION" => Some("0.0.1".to_string()),
             _ => None,
         };
         let p = VersionPolicy::from_layers(&l, &both);

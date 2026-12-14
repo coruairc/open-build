@@ -35,12 +35,12 @@ pub(crate) fn facet_registry() -> &'static FacetRegistry {
 pub(crate) fn conversations_lane_enabled() -> bool {
     false
 }
-/// Env lane (desktop `GROK_SESSION_LIST_CONVERSATIONS`); hard-off in release builds.
+/// Env lane (desktop `OPEN_BUILD_SESSION_LIST_CONVERSATIONS`); hard-off in release builds.
 /// The single predicate `MvpAgent::conversations_client()` keys on.
 pub fn conversations_lane_active() -> bool {
     conversations_lane_enabled()
 }
-/// Parse `deepseek-build/session/list` params.
+/// Parse `open-build/session/list` params.
 pub fn parse_list_req(raw: &str) -> Result<ListReq, serde_json::Error> {
     serde_json::from_str(raw)
 }
@@ -58,7 +58,7 @@ fn client_sent_kind_filter(req: &ListReq) -> bool {
     let Some(kind) = req
         .meta
         .as_ref()
-        .and_then(|m| m.get("deepseek-build/facetFilters"))
+        .and_then(|m| m.get("open-build/facetFilters"))
         .and_then(|f| f.get("kind"))
     else {
         return false;
@@ -84,7 +84,7 @@ pub struct ListReq {
     pub cursor: Option<String>,
     /// Which directories the listing draws from. The wire carries the original `allowRelax` boolean.
     /// `Only` is reachable only in code (ACP `session/list`), so "exact" and "relax" cannot be requested together.
-    /// A relaxed response sets `_meta["deepseek-build/listScope"]`, re-evaluated per page.
+    /// A relaxed response sets `_meta["open-build/listScope"]`, re-evaluated per page.
     #[serde(
         default,
         rename = "allowRelax",
@@ -99,7 +99,7 @@ pub struct ListReq {
     pub meta: Option<serde_json::Value>,
 }
 /// Directory scope the returned sessions were drawn from.
-/// Wire form is the `as_str` value (`deepseek-build/listScope`), so no serde derive is needed.
+/// Wire form is the `as_str` value (`open-build/listScope`), so no serde derive is needed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, strum::AsRefStr, strum::IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
 pub enum ListScope {
@@ -137,7 +137,7 @@ impl ParsedMeta {
             return Self::default();
         };
         let facet_filters = meta
-            .get("deepseek-build/facetFilters")
+            .get("open-build/facetFilters")
             .and_then(|v| v.as_object())
             .map(|obj| {
                 obj.iter()
@@ -146,11 +146,11 @@ impl ParsedMeta {
             })
             .unwrap_or_default();
         let query = meta
-            .get("deepseek-build/query")
+            .get("open-build/query")
             .and_then(|v| v.as_str())
             .map(str::to_owned);
         let limit = meta
-            .get("deepseek-build/limit")
+            .get("open-build/limit")
             .and_then(serde_json::Value::as_u64)
             .map(|n| n as usize);
         Self {
@@ -178,7 +178,7 @@ pub(crate) fn force_kind(req: &mut ListReq, kind: SessionKind) {
         Some(serde_json::Value::Object(map)) => map,
         _ => serde_json::Map::new(),
     };
-    let mut filters = match meta.remove("deepseek-build/facetFilters") {
+    let mut filters = match meta.remove("open-build/facetFilters") {
         Some(serde_json::Value::Object(map)) => map,
         _ => serde_json::Map::new(),
     };
@@ -187,7 +187,7 @@ pub(crate) fn force_kind(req: &mut ListReq, kind: SessionKind) {
         serde_json::json!([kind.as_ref()]),
     );
     meta.insert(
-        "deepseek-build/facetFilters".to_owned(),
+        "open-build/facetFilters".to_owned(),
         serde_json::Value::Object(filters),
     );
     req.meta = Some(serde_json::Value::Object(meta));
@@ -385,13 +385,13 @@ pub(crate) struct ExtListResponse {
 }
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct ExtListResponseMeta {
-    #[serde(rename = "deepseek-build/facets")]
+    #[serde(rename = "open-build/facets")]
     pub facets: FacetSummary,
-    #[serde(rename = "deepseek-build/partial")]
+    #[serde(rename = "open-build/partial")]
     pub partial: PartialInfo,
     /// Present only when the listing relaxed beyond the cwd.
     #[serde(
-        rename = "deepseek-build/listScope",
+        rename = "open-build/listScope",
         skip_serializing_if = "Option::is_none"
     )]
     pub list_scope: Option<&'static str>,
@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(
             value
                 .get("_meta")
-                .and_then(|m| m.get("deepseek-build/session"))
+                .and_then(|m| m.get("open-build/session"))
                 .and_then(|s| s.get("kind"))
                 .and_then(|v| v.as_str()),
             Some("build")
@@ -558,7 +558,7 @@ mod tests {
         assert_eq!(
             value
                 .get("_meta")
-                .and_then(|m| m.get("deepseek-build/session"))
+                .and_then(|m| m.get("open-build/session"))
                 .and_then(|s| s.get("kind"))
                 .and_then(|v| v.as_str()),
             Some("build")
@@ -619,9 +619,9 @@ mod tests {
     #[test]
     fn parsed_meta_reads_facet_filters_query_and_limit() {
         let meta = serde_json::json!({
-            "deepseek-build/facetFilters": { "kind": ["build"], "starred": true },
-            "deepseek-build/query": "antelope",
-            "deepseek-build/limit": 5,
+            "open-build/facetFilters": { "kind": ["build"], "starred": true },
+            "open-build/query": "antelope",
+            "open-build/limit": 5,
         });
         let parsed = ParsedMeta::parse(Some(&meta));
         assert_eq!(parsed.query.as_deref(), Some("antelope"));
@@ -682,7 +682,7 @@ mod tests {
     fn forced_kind_replaces_client_build_filter() {
         let mut req = ListReq {
             meta: Some(serde_json::json!({
-                "deepseek-build/facetFilters": { "kind": ["build"] },
+                "open-build/facetFilters": { "kind": ["build"] },
             })),
             ..ListReq::default()
         };
@@ -703,9 +703,9 @@ mod tests {
     fn forced_kind_preserves_other_facets() {
         let mut req = ListReq {
             meta: Some(serde_json::json!({
-                "deepseek-build/facetFilters": { "kind": ["build"], "starred": [true], "workspace": ["w1"] },
-                "deepseek-build/query": "antelope",
-                "deepseek-build/limit": 5,
+                "open-build/facetFilters": { "kind": ["build"], "starred": [true], "workspace": ["w1"] },
+                "open-build/query": "antelope",
+                "open-build/limit": 5,
             })),
             ..ListReq::default()
         };
@@ -792,19 +792,22 @@ mod tests {
     #[serial_test::serial]
     fn conversations_lane_env_gating_matrix() {
         {
-            let _off = xai_grok_test_support::EnvGuard::unset("GROK_SESSION_LIST_CONVERSATIONS");
+            let _off =
+                xai_grok_test_support::EnvGuard::unset("OPEN_BUILD_SESSION_LIST_CONVERSATIONS");
             assert!(!conversations_lane_enabled());
         }
         {
-            let _on = xai_grok_test_support::EnvGuard::set("GROK_SESSION_LIST_CONVERSATIONS", "1");
+            let _on =
+                xai_grok_test_support::EnvGuard::set("OPEN_BUILD_SESSION_LIST_CONVERSATIONS", "1");
             assert_eq!(conversations_lane_enabled(), false);
         }
         {
-            let _off = xai_grok_test_support::EnvGuard::set("GROK_SESSION_LIST_CONVERSATIONS", "0");
+            let _off =
+                xai_grok_test_support::EnvGuard::set("OPEN_BUILD_SESSION_LIST_CONVERSATIONS", "0");
             assert!(!conversations_lane_enabled());
         }
     }
-    /// Wire pin for the cross-crate `deepseek-build/partial` envelope the pager parses: the serialized reason strings must not drift.
+    /// Wire pin for the cross-crate `open-build/partial` envelope the pager parses: the serialized reason strings must not drift.
     /// The pager maps unknown reasons to a generic retry notice, masking a rename.
     #[test]
     fn ext_list_response_serializes_partial_reasons() {
@@ -822,9 +825,7 @@ mod tests {
             }))
             .expect("serialize");
             assert_eq!(
-                value
-                    .get("_meta")
-                    .and_then(|m| m.get("deepseek-build/partial")),
+                value.get("_meta").and_then(|m| m.get("open-build/partial")),
                 Some(&serde_json::json!({ "conversations": true, "reason": wire }))
             );
         }
@@ -839,7 +840,7 @@ mod tests {
         assert_eq!(
             healthy
                 .get("_meta")
-                .and_then(|m| m.get("deepseek-build/partial")),
+                .and_then(|m| m.get("open-build/partial")),
             Some(&serde_json::json!({ "conversations": false }))
         );
     }
@@ -957,7 +958,7 @@ mod tests {
         assert!(!policy_emptied_cwd_lane(true, &husk));
         assert!(!policy_emptied_cwd_lane(false, &husk));
     }
-    /// Send-side wire pin: `deepseek-build/listScope` present iff the scope relaxed.
+    /// Send-side wire pin: `open-build/listScope` present iff the scope relaxed.
     #[test]
     fn ext_list_response_serializes_scope() {
         let result = |scope| UnifiedListResult {
@@ -971,7 +972,7 @@ mod tests {
             serde_json::to_value(ext_list_response(result(ListScope::Repo))).expect("serialize");
         assert_eq!(
             with.get("_meta")
-                .and_then(|m| m.get("deepseek-build/listScope")),
+                .and_then(|m| m.get("open-build/listScope")),
             Some(&serde_json::json!("repo"))
         );
         let without =
@@ -979,7 +980,7 @@ mod tests {
         assert!(
             without
                 .get("_meta")
-                .and_then(|m| m.get("deepseek-build/listScope"))
+                .and_then(|m| m.get("open-build/listScope"))
                 .is_none()
         );
     }

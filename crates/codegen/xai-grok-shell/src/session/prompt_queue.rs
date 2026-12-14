@@ -9,7 +9,7 @@ pub use xai_prompt_queue::{
 };
 
 // Outbound method for broadcast_queue_changed. This is an ACP routing concern, not a queue concern.
-pub const QUEUE_CHANGED_METHOD: &str = "deepseek-build/queue/changed";
+pub const QUEUE_CHANGED_METHOD: &str = "open-build/queue/changed";
 
 #[cfg(test)]
 mod tests {
@@ -22,7 +22,7 @@ mod tests {
             entries: vec![QueueEntryWire {
                 id: "p1".to_string(),
                 version: 0,
-                owner: Some("deepseek-build-tui".to_string()),
+                owner: Some("open-build-tui".to_string()),
                 last_editor: None,
                 kind: "prompt".to_string(),
                 text: "hello".to_string(),
@@ -82,7 +82,7 @@ mod tests {
         let entry = QueueEntryWire {
             id: "p1".to_string(),
             version: 3,
-            owner: Some("deepseek-build-tui".to_string()),
+            owner: Some("open-build-tui".to_string()),
             last_editor: Some("grok-vscode".to_string()),
             kind: "prompt".to_string(),
             text: "hello".to_string(),

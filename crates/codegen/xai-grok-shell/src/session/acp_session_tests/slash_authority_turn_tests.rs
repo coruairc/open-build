@@ -117,7 +117,7 @@ fn spawn_gateway_drain(
                     let _ = args.response_tx.send(Ok(()));
                 }
                 xai_acp_lib::AcpClientMessage::ExtNotification(args)
-                    if args.request.method.as_ref() == "deepseek-build/hooks/event" =>
+                    if args.request.method.as_ref() == "open-build/hooks/event" =>
                 {
                     let _ = hook_tx.send(());
                 }

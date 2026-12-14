@@ -358,18 +358,18 @@ pub struct CliConfig {
     pub show_tips: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub worktree_type: Option<String>,
-    /// Env `DEEPSEEK_BUILD_MINIMUM_VERSION`.
+    /// Env `OPEN_BUILD_MINIMUM_VERSION`.
     /// See [`crate::util::config::VersionPolicy`] for the version-policy knobs.
     /// (Unrelated to `version_overrides[].maximum_version`, which gates config patches.)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub minimum_version: Option<String>,
-    /// Env `DEEPSEEK_BUILD_MAXIMUM_VERSION`. See [`crate::util::config::VersionPolicy`].
+    /// Env `OPEN_BUILD_MAXIMUM_VERSION`. See [`crate::util::config::VersionPolicy`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub maximum_version: Option<String>,
-    /// Env `DEEPSEEK_BUILD_REQUIRED_MINIMUM_VERSION`. See [`crate::util::config::VersionPolicy`].
+    /// Env `OPEN_BUILD_REQUIRED_MINIMUM_VERSION`. See [`crate::util::config::VersionPolicy`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub required_minimum_version: Option<String>,
-    /// Env `DEEPSEEK_BUILD_REQUIRED_MAXIMUM_VERSION`. See [`crate::util::config::VersionPolicy`].
+    /// Env `OPEN_BUILD_REQUIRED_MAXIMUM_VERSION`. See [`crate::util::config::VersionPolicy`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub required_maximum_version: Option<String>,
     /// Group sessions by repo in the picker and CLI listings.
@@ -538,17 +538,12 @@ impl SandboxSettingsConfig {
         if let Some(val) = requirement {
             return Resolved::new(val.to_owned(), ConfigSource::Requirement);
         }
-        resolve_string_flag(
-            cli_arg,
-            "DEEPSEEK_BUILD_SANDBOX",
-            self.profile.as_deref(),
-            None,
-        )
-        .unwrap_or_else(|| Resolved::new("off".to_owned(), ConfigSource::Default))
+        resolve_string_flag(cli_arg, "OPEN_BUILD_SANDBOX", self.profile.as_deref(), None)
+            .unwrap_or_else(|| Resolved::new("off".to_owned(), ConfigSource::Default))
     }
     /// Resolve auto_allow_bash: requirement > env > config > default (false).
     pub(crate) fn resolve_auto_allow_bash(&self, requirement: Option<bool>) -> Resolved<bool> {
-        BoolFlag::env("DEEPSEEK_BUILD_SANDBOX_AUTO_ALLOW_BASH")
+        BoolFlag::env("OPEN_BUILD_SANDBOX_AUTO_ALLOW_BASH")
             .requirement(requirement)
             .config(self.auto_allow_bash)
             .resolve()
@@ -731,7 +726,7 @@ pub struct Config {
     /// Typed as `GrokComConfig` (same schema) so sub-field typos are caught.
     #[serde(default, skip_serializing)]
     pub auth: Option<GrokComConfig>,
-    /// `[desktop]` section: owned by deepseek-build-desktop (Electron app), opaque to the CLI agent.
+    /// `[desktop]` section: owned by open-build-desktop (Electron app), opaque to the CLI agent.
     #[serde(default, skip_serializing)]
     pub desktop: Option<toml::Value>,
     /// `[tips]` section: consumed by `merge_tips`.
@@ -753,7 +748,7 @@ pub struct Config {
     #[serde(default, skip_serializing)]
     pub diagnostics: DiagnosticsConfig,
     /// When running in relay/headless mode, this should be set to Writeback.
-    /// Defaults to reading from GROK_STORAGE_MODE env var.
+    /// Defaults to reading from OPEN_BUILD_STORAGE_MODE env var.
     #[serde(skip)]
     pub storage_mode: StorageMode,
     /// CLI override for the default model ID.
@@ -803,7 +798,7 @@ pub struct Config {
     #[serde(skip)]
     pub cli_agent_overrides: CliAgentOverrides,
     /// Whether subagent (task tool) support is enabled.
-    /// Enabled by default; disabled only via `DEEPSEEK_BUILD_SUBAGENTS=0` or `[subagents] enabled = false`.
+    /// Enabled by default; disabled only via `OPEN_BUILD_SUBAGENTS=0` or `[subagents] enabled = false`.
     /// Not remotely gated.
     #[serde(skip)]
     pub subagents_enabled: bool,
@@ -949,7 +944,7 @@ pub use xai_grok_agent::config::Effort;
 pub use xai_grok_agent::config::PermissionMode;
 pub use xai_grok_shared::ui_config::{ContextualHints, UiConfig};
 /// Set in `config.toml` under `[agent]`: Priority (highest to lowest): ACP session-level `_meta.agentProfile`
-/// CLI `--agent-profile` flag `[agent]` config.toml section (this config) `DEEPSEEK_BUILD_AGENT` env var
+/// CLI `--agent-profile` flag `[agent]` config.toml section (this config) `OPEN_BUILD_AGENT` env var
 /// Default `grok-build` agent
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -1802,9 +1797,9 @@ impl Config {
             "has_remote_settings": self.remote_settings.is_some(),
         })
     }
-    /// Server-side doom-loop check policy. It covers the `x-deepseek-build-doom-loop-check` header, trigger parsing, and confident-signal resampling, all applied by the sampler.
+    /// Server-side doom-loop check policy. It covers the `x-open-build-doom-loop-check` header, trigger parsing, and confident-signal resampling, all applied by the sampler.
     /// Merged PER-FIELD across the `[doom_loop_recovery]` TOML table and the remote settings `doom_loop_recovery` object. A partial remote object only overrides the fields it sets.
-    /// Gate precedence: env `GROK_DOOM_LOOP_RECOVERY` > TOML `enabled` > remote `enabled` > default ON. Each layer's `false` is an independent kill switch, and `None` IS the off state, so disabled has exactly one spelling. Tunables have no env layer (TOML > remote > default) and are clamped to their documented ranges.
+    /// Gate precedence: env `OPEN_BUILD_DOOM_LOOP_RECOVERY` > TOML `enabled` > remote `enabled` > default ON. Each layer's `false` is an independent kill switch, and `None` IS the off state, so disabled has exactly one spelling. Tunables have no env layer (TOML > remote > default) and are clamped to their documented ranges.
     pub(crate) fn resolve_doom_loop_recovery(
         &self,
     ) -> Option<xai_grok_sampling_types::DoomLoopRecoveryPolicy> {
@@ -1813,7 +1808,7 @@ impl Config {
             .remote_settings
             .as_ref()
             .and_then(|s| s.doom_loop_recovery.as_ref());
-        let enabled = BoolFlag::env("GROK_DOOM_LOOP_RECOVERY")
+        let enabled = BoolFlag::env("OPEN_BUILD_DOOM_LOOP_RECOVERY")
             .config(self.doom_loop_recovery.enabled)
             .feature_flag(remote.and_then(|s| s.enabled))
             .default(true)
@@ -1861,14 +1856,14 @@ impl Config {
                 .and_then(|s| s.worktree_auto_gc.as_ref()),
         )
     }
-    /// Gate first-run auto-registration of the official xAI marketplace source. Precedence: env `GROK_OFFICIAL_MARKETPLACE_AUTO_REGISTER` > remote settings > default off.
+    /// Gate first-run auto-registration of the official xAI marketplace source. Precedence: env `OPEN_BUILD_OFFICIAL_MARKETPLACE_AUTO_REGISTER` > remote settings > default off.
     /// The off default means only remote settings-targeted teams get it pre-public. No managed `.requirement` pin: `marketplace_allowlist` already gates sources.
     pub(crate) fn resolve_official_marketplace_auto_register(&self) -> Resolved<bool> {
         let ff = self
             .remote_settings
             .as_ref()
             .and_then(|s| s.official_marketplace_auto_register);
-        BoolFlag::env("GROK_OFFICIAL_MARKETPLACE_AUTO_REGISTER")
+        BoolFlag::env("OPEN_BUILD_OFFICIAL_MARKETPLACE_AUTO_REGISTER")
             .feature_flag(ff)
             .default(false)
             .resolve()
@@ -1900,7 +1895,7 @@ impl Config {
     /// Unset it follows `turn_summary`; set it to decouple them.
     pub(crate) fn resolve_title_refresh(&self) -> Resolved<bool> {
         let ff = self.remote_settings.as_ref().and_then(|s| s.title_refresh);
-        BoolFlag::env("DEEPSEEK_BUILD_TITLE_REFRESH")
+        BoolFlag::env("OPEN_BUILD_TITLE_REFRESH")
             .requirement(self.requirements.title_refresh.pinned())
             .config(self.features.title_refresh)
             .feature_flag(ff)
@@ -1915,7 +1910,7 @@ impl Config {
         if ff == Some(false) {
             return Resolved::new(false, ConfigSource::Remote);
         }
-        BoolFlag::env("GROK_GOAL")
+        BoolFlag::env("OPEN_BUILD_GOAL")
             .config(self.goal.enabled)
             .feature_flag(ff)
             .default(true)
@@ -1931,7 +1926,7 @@ impl Config {
         if ff == Some(false) {
             return Resolved::new(false, ConfigSource::Remote);
         }
-        BoolFlag::env("DEEPSEEK_BUILD_WORKFLOWS")
+        BoolFlag::env("OPEN_BUILD_WORKFLOWS")
             .config(self.workflows.enabled)
             .feature_flag(ff)
             .default(true)
@@ -1941,7 +1936,7 @@ impl Config {
     /// `goal_enabled` is the session's already-resolved master switch (the same value the actor stores).
     /// It is passed in so a sub-role default can never disagree with whether `/goal` is on.
     pub(crate) fn resolve_goal_classifier_enabled(&self, goal_enabled: bool) -> Resolved<bool> {
-        BoolFlag::env("GROK_GOAL_CLASSIFIER")
+        BoolFlag::env("OPEN_BUILD_GOAL_CLASSIFIER")
             .config(self.goal.classifier_enabled)
             .feature_flag(
                 self.remote_settings
@@ -1952,7 +1947,7 @@ impl Config {
             .resolve()
     }
     pub(crate) fn resolve_goal_planner_enabled(&self, goal_enabled: bool) -> Resolved<bool> {
-        BoolFlag::env("GROK_GOAL_PLANNER")
+        BoolFlag::env("OPEN_BUILD_GOAL_PLANNER")
             .config(self.goal.planner_enabled)
             .feature_flag(
                 self.remote_settings
@@ -1963,7 +1958,7 @@ impl Config {
             .resolve()
     }
     pub(crate) fn resolve_goal_summary_enabled(&self, goal_enabled: bool) -> Resolved<bool> {
-        BoolFlag::env("GROK_GOAL_SUMMARY")
+        BoolFlag::env("OPEN_BUILD_GOAL_SUMMARY")
             .config(self.goal.summary_enabled)
             .feature_flag(
                 self.remote_settings
@@ -2001,7 +1996,7 @@ impl Config {
             GOAL_VERIFIER_SKEPTIC_COUNT, GOAL_VERIFIER_SKEPTIC_MAX, GOAL_VERIFIER_SKEPTIC_MIN,
         };
         Self::resolve_goal_u32(
-            "GROK_GOAL_VERIFIER_N",
+            "OPEN_BUILD_GOAL_VERIFIER_N",
             self.goal.verifier_count,
             self.remote_settings
                 .as_ref()
@@ -2016,7 +2011,7 @@ impl Config {
             GOAL_CLASSIFIER_MAX_RUNS_DEFAULT, GOAL_CLASSIFIER_MAX_RUNS_MIN,
         };
         Self::resolve_goal_u32(
-            "GROK_GOAL_CLASSIFIER_MAX",
+            "OPEN_BUILD_GOAL_CLASSIFIER_MAX",
             self.goal.classifier_max_runs,
             self.remote_settings
                 .as_ref()
@@ -2029,7 +2024,7 @@ impl Config {
     /// Default tracks the resolved classifier cap (`max(1, cap / 2)`); floored at 1 so it can never silently disable.
     pub(crate) fn resolve_goal_strategist_every(&self, classifier_max_runs: u32) -> Resolved<u32> {
         Self::resolve_goal_u32(
-            "GROK_GOAL_STRATEGIST_EVERY",
+            "OPEN_BUILD_GOAL_STRATEGIST_EVERY",
             self.goal.strategist_every,
             self.remote_settings
                 .as_ref()
@@ -2041,7 +2036,7 @@ impl Config {
     /// Re-verify escalation threshold; floored at 1. No remote layer.
     pub(crate) fn resolve_goal_reverify_after(&self) -> Resolved<u32> {
         Self::resolve_goal_u32(
-            "GROK_GOAL_REVERIFY_AFTER",
+            "OPEN_BUILD_GOAL_REVERIFY_AFTER",
             self.goal.reverify_after,
             None,
             crate::session::acp_session::GOAL_REVERIFY_AFTER_DEFAULT,
@@ -2050,7 +2045,7 @@ impl Config {
     }
     /// When `true`, every `/goal` role inherits the current model regardless of configured pairs.
     pub(crate) fn resolve_goal_use_current_model_only(&self) -> Resolved<bool> {
-        BoolFlag::env("GROK_GOAL_USE_CURRENT_MODEL_ONLY")
+        BoolFlag::env("OPEN_BUILD_GOAL_USE_CURRENT_MODEL_ONLY")
             .config(self.goal.use_current_model_only)
             .default(false)
             .resolve()
@@ -2133,11 +2128,11 @@ impl Config {
             _ => Resolved::new(Vec::new(), ConfigSource::Default),
         }
     }
-    /// Resolve the mode: env `DEEPSEEK_BUILD_COMPACTION_MODE` > config > remote settings > default, with unrecognized values falling through.
+    /// Resolve the mode: env `OPEN_BUILD_COMPACTION_MODE` > config > remote settings > default, with unrecognized values falling through.
     /// For `Segments`, attach the separately-resolved detail level.
     pub(crate) fn resolve_compaction_mode(&self) -> xai_chat_state::CompactionMode {
         resolve_compaction_mode_from(
-            env_string("DEEPSEEK_BUILD_COMPACTION_MODE").as_deref(),
+            env_string("OPEN_BUILD_COMPACTION_MODE").as_deref(),
             self.features.compaction_mode.as_deref(),
             self.remote_settings
                 .as_ref()
@@ -2156,11 +2151,11 @@ impl Config {
                 .and_then(|r| r.compaction_tool_choice.as_deref()),
         )
     }
-    /// Precedence: env `DEEPSEEK_BUILD_COMPACTION_DETAIL` > config `features.compaction_detail` > remote `compaction_detail` > default (`verbose`).
+    /// Precedence: env `OPEN_BUILD_COMPACTION_DETAIL` > config `features.compaction_detail` > remote `compaction_detail` > default (`verbose`).
     /// Drives the `segments` verbatim detail level.
     fn resolve_compaction_detail(&self) -> xai_chat_state::CompactionDetail {
         resolve_compaction_detail_from(
-            env_string("DEEPSEEK_BUILD_COMPACTION_DETAIL").as_deref(),
+            env_string("OPEN_BUILD_COMPACTION_DETAIL").as_deref(),
             self.features.compaction_detail.as_deref(),
             self.remote_settings
                 .as_ref()
@@ -2169,15 +2164,15 @@ impl Config {
     }
     /// Resolve whether to use grok's default OAuth2 (xAI api.deepseek.com).
     /// Enterprise OIDC (`oidc` in config.toml) always wins; this only gates the default xAI OAuth2 fallback when no enterprise OIDC is configured.
-    /// Priority: `--oauth` > GROK_OAUTH_ENABLED env > default (true, meaning OAuth).
+    /// Priority: `--oauth` > OPEN_BUILD_OAUTH_ENABLED env > default (true, meaning OAuth).
     pub(crate) fn resolve_grok_oauth(&self, cli_oidc: Option<bool>) -> Resolved<bool> {
-        BoolFlag::env("GROK_OAUTH_ENABLED")
+        BoolFlag::env("OPEN_BUILD_OAUTH_ENABLED")
             .cli(cli_oidc)
             .default(true)
             .resolve()
     }
 }
-/// Canonical resolver for `mcp.liveness_watchers`. Stacks the full 7-step `BoolFlag` precedence: `requirement > cli > env (GROK_MCP_LIVENESS_WATCHERS) > config > managed > feature_flag > default (true)`.
+/// Canonical resolver for `mcp.liveness_watchers`. Stacks the full 7-step `BoolFlag` precedence: `requirement > cli > env (OPEN_BUILD_MCP_LIVENESS_WATCHERS) > config > managed > feature_flag > default (true)`.
 /// `util::config::resolve_mcp_liveness_watchers` delegates here so the precedence is single-sourced.
 /// The default is `true`, turning the watcher and dispatcher on by default; the flag exists primarily as a kill switch during the rollout.
 pub(crate) fn resolve_mcp_liveness_watchers(
@@ -2187,7 +2182,7 @@ pub(crate) fn resolve_mcp_liveness_watchers(
     managed: Option<bool>,
     feature_flag: Option<bool>,
 ) -> Resolved<bool> {
-    BoolFlag::env("GROK_MCP_LIVENESS_WATCHERS")
+    BoolFlag::env("OPEN_BUILD_MCP_LIVENESS_WATCHERS")
         .requirement(requirement)
         .cli(cli)
         .config(config)
@@ -2196,9 +2191,9 @@ pub(crate) fn resolve_mcp_liveness_watchers(
         .default(true)
         .resolve()
 }
-/// Canonical resolver for `mcp.auto_restart`. Stacks the full 7-step `BoolFlag` precedence: `requirement > cli > env (DEEPSEEK_BUILD_MCP_AUTO_RESTART) > config > managed > feature_flag > default (true)`.
+/// Canonical resolver for `mcp.auto_restart`. Stacks the full 7-step `BoolFlag` precedence: `requirement > cli > env (OPEN_BUILD_MCP_AUTO_RESTART) > config > managed > feature_flag > default (true)`.
 /// Mirrors [`resolve_mcp_liveness_watchers`]. `util::config::resolve_mcp_auto_restart` delegates here so the precedence is single-sourced.
-/// Recovery is on by default; opt out via `DEEPSEEK_BUILD_MCP_AUTO_RESTART=false`, `[features] mcp_auto_restart`, or `requirements.toml`.
+/// Recovery is on by default; opt out via `OPEN_BUILD_MCP_AUTO_RESTART=false`, `[features] mcp_auto_restart`, or `requirements.toml`.
 pub(crate) fn resolve_mcp_auto_restart(
     requirement: Option<bool>,
     cli: Option<bool>,
@@ -2206,7 +2201,7 @@ pub(crate) fn resolve_mcp_auto_restart(
     managed: Option<bool>,
     feature_flag: Option<bool>,
 ) -> Resolved<bool> {
-    BoolFlag::env("DEEPSEEK_BUILD_MCP_AUTO_RESTART")
+    BoolFlag::env("OPEN_BUILD_MCP_AUTO_RESTART")
         .requirement(requirement)
         .cli(cli)
         .config(config)
@@ -2216,7 +2211,7 @@ pub(crate) fn resolve_mcp_auto_restart(
         .resolve()
 }
 /// Kill switch for the transient turn-resubmit arm.
-/// Standard `BoolFlag` precedence; env `GROK_TURN_TRANSIENT_RETRY`; default on.
+/// Standard `BoolFlag` precedence; env `OPEN_BUILD_TURN_TRANSIENT_RETRY`; default on.
 pub(crate) fn resolve_turn_transient_retry(
     requirement: Option<bool>,
     cli: Option<bool>,
@@ -2224,7 +2219,7 @@ pub(crate) fn resolve_turn_transient_retry(
     managed: Option<bool>,
     feature_flag: Option<bool>,
 ) -> Resolved<bool> {
-    BoolFlag::env("GROK_TURN_TRANSIENT_RETRY")
+    BoolFlag::env("OPEN_BUILD_TURN_TRANSIENT_RETRY")
         .requirement(requirement)
         .cli(cli)
         .config(config)
@@ -2234,8 +2229,8 @@ pub(crate) fn resolve_turn_transient_retry(
         .resolve()
 }
 /// Canonical resolver for `mcp.push_server_status`.
-/// Stacks the same 7-step `BoolFlag` precedence as [`resolve_mcp_liveness_watchers`]: `requirement > cli > env (DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS) > config > managed > feature_flag > default (true)`.
-/// `util::config::resolve_mcp_push_server_status` delegates here so the precedence is single-sourced. The default is `true`: the pager's subscription to `deepseek-build/mcp/server_status` is wired on by default. The flag exists primarily as a kill switch.
+/// Stacks the same 7-step `BoolFlag` precedence as [`resolve_mcp_liveness_watchers`]: `requirement > cli > env (OPEN_BUILD_MCP_PUSH_SERVER_STATUS) > config > managed > feature_flag > default (true)`.
+/// `util::config::resolve_mcp_push_server_status` delegates here so the precedence is single-sourced. The default is `true`: the pager's subscription to `open-build/mcp/server_status` is wired on by default. The flag exists primarily as a kill switch.
 pub fn resolve_mcp_push_server_status(
     requirement: Option<bool>,
     cli: Option<bool>,
@@ -2243,7 +2238,7 @@ pub fn resolve_mcp_push_server_status(
     managed: Option<bool>,
     feature_flag: Option<bool>,
 ) -> Resolved<bool> {
-    BoolFlag::env("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS")
+    BoolFlag::env("OPEN_BUILD_MCP_PUSH_SERVER_STATUS")
         .requirement(requirement)
         .cli(cli)
         .config(config)
@@ -2253,7 +2248,7 @@ pub fn resolve_mcp_push_server_status(
         .resolve()
 }
 /// Canonical resolver for `mcp.recursive_config_watch`.
-/// Stacks the same 7-step `BoolFlag` precedence as [`resolve_mcp_liveness_watchers`]: `requirement > cli > env (GROK_MCP_RECURSIVE_CONFIG_WATCH) > config > managed > feature_flag > default (true)`.
+/// Stacks the same 7-step `BoolFlag` precedence as [`resolve_mcp_liveness_watchers`]: `requirement > cli > env (OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH) > config > managed > feature_flag > default (true)`.
 /// `util::config::resolve_mcp_recursive_config_watch` delegates here so the precedence is single-sourced. The default is `true`. It turns the two narrow non-recursive cwd watches on by default. The leader then falls back to the prior behavior: no cwd watches, and user-triggered refresh is the only project-config reload path.
 pub(crate) fn resolve_mcp_recursive_config_watch(
     requirement: Option<bool>,
@@ -2262,7 +2257,7 @@ pub(crate) fn resolve_mcp_recursive_config_watch(
     managed: Option<bool>,
     feature_flag: Option<bool>,
 ) -> Resolved<bool> {
-    BoolFlag::env("GROK_MCP_RECURSIVE_CONFIG_WATCH")
+    BoolFlag::env("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH")
         .requirement(requirement)
         .cli(cli)
         .config(config)
@@ -2297,7 +2292,7 @@ impl SyncBoolFlag {
         self.disable_env = Some(name);
         self
     }
-    /// Either-direction env resolver (typically `GROK_*`).
+    /// Either-direction env resolver (typically `OPEN_BUILD_*`).
     /// Returns `Some(enabled)` for an explicit signal, `None` to fall through.
     pub(crate) const fn enable_env(mut self, resolver: fn() -> Option<bool>) -> Self {
         self.enable_env = Some(resolver);
@@ -2367,7 +2362,7 @@ pub fn is_error_reporting_disabled_sync() -> bool {
     !Distribution::current().allows(Capability::ErrorReporting)
         || !SyncBoolFlag::new(error_reporting_enabled_from_toml)
             .disable_env("DISABLE_ERROR_REPORTING")
-            .enable_env(|| env_bool("GROK_ERROR_REPORTING"))
+            .enable_env(|| env_bool("OPEN_BUILD_ERROR_REPORTING"))
             .inherit(|| !is_telemetry_disabled_sync())
             .resolve()
 }
@@ -3019,7 +3014,7 @@ pub struct ModelEntryConfig {
     pub inference_idle_timeout_secs: Option<u64>,
     /// Maximum number of retries for transient API errors (429, 500, 502, etc.)
     /// during a single inference request. Default: 5.
-    /// Can also be set via the `GROK_MAX_RETRIES` environment variable.
+    /// Can also be set via the `OPEN_BUILD_MAX_RETRIES` environment variable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_retries: Option<u32>,
     /// Total-attempt ceiling for rate-limited requests.
@@ -3839,7 +3834,7 @@ pub struct Features {
     /// Default: true (index any git repo). Patterns can explicitly match non-git directories.
     #[serde(default)]
     pub codebase_indexing: CodebaseIndexingSetting,
-    /// Show a blocking warning when deepseek-build starts outside a Git repository. Default: false. Used as the local fallback when the `non_git_warning` remote settings flag in `grok_build_settings` is absent.
+    /// Show a blocking warning when open-build starts outside a Git repository. Default: false. Used as the local fallback when the `non_git_warning` remote settings flag in `grok_build_settings` is absent.
     /// When the remote flag is present it takes precedence: `Some(false)` from remote settings overrides `true` here.
     #[serde(default)]
     pub non_git_warning: bool,
@@ -3862,19 +3857,19 @@ pub struct Features {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_edit_model_override: Option<String>,
     /// `summary` | `transcript` | `segments` (default).
-    /// `None` defers to CLI / env (`DEEPSEEK_BUILD_COMPACTION_MODE`).
+    /// `None` defers to CLI / env (`OPEN_BUILD_COMPACTION_MODE`).
     /// Parsed via `CompactionMode::parse`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compaction_mode: Option<String>,
     /// `none` | `minimal` | `balanced` | `verbose` (default).
-    /// `None` defers to env (`DEEPSEEK_BUILD_COMPACTION_DETAIL`).
+    /// `None` defers to env (`OPEN_BUILD_COMPACTION_DETAIL`).
     /// The `segments` verbatim detail level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compaction_detail: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compaction_tool_choice: Option<String>,
     /// Per-`Ready`-client transport-liveness pollers and the session-actor `StatusDispatcher`. When `true` (default), each successfully-handshaken MCP client gets a poller.
-    /// The poller detects rmcp service-loop termination and pushes `deepseek-build/mcp/server_status` updates to the client.
+    /// The poller detects rmcp service-loop termination and pushes `open-build/mcp/server_status` updates to the client.
     /// When `false`, neither watchers nor the dispatcher are spawned, useful as an emergency kill switch for the rollout. `None` defers to env / default (true). Not read through this struct: the live resolver re-reads the `[features]` key out-of-band from raw TOML in `util::config::resolve::mcp`. Declared so `serde_ignored` does not report it as an unrecognized key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp_liveness_watchers: Option<bool>,
@@ -3887,9 +3882,9 @@ pub struct Features {
     /// The resolver reads raw TOML; declared only so `serde_ignored` allows the key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_transient_retry: Option<bool>,
-    /// Pager-side subscription to the `deepseek-build/mcp/server_status` push. Not read through this struct. The pager-side gate (`acp_handler::push_server_status_enabled`) uses an **env-only** OnceLock cache.
+    /// Pager-side subscription to the `open-build/mcp/server_status` push. Not read through this struct. The pager-side gate (`acp_handler::push_server_status_enabled`) uses an **env-only** OnceLock cache.
     /// The `[features]` key itself is honoured out-of-band, re-read from raw TOML in `util::config::resolve::mcp`. This field is declared so `serde_ignored` does not report the key as unrecognized.
-    /// Practical consequence: setting `[features] mcp_push_server_status = false` in `~/.grok/config.toml` will NOT disable the pager's subscription on a freshly-launched process. To disable the pager subscription, set `DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS=0` in the env before launch.
+    /// Practical consequence: setting `[features] mcp_push_server_status = false` in `~/.grok/config.toml` will NOT disable the pager's subscription on a freshly-launched process. To disable the pager subscription, set `OPEN_BUILD_MCP_PUSH_SERVER_STATUS=0` in the env before launch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp_push_server_status: Option<bool>,
     /// Whether the leader's `ConfigFileWatcher` adds the two narrow non-recursive watches for `<cwd>/` and `<cwd>/.grok/`. The only way to pick up a project-config edit is then the user-triggered refresh button.
@@ -4325,7 +4320,7 @@ pub(crate) fn resolve_chat_state_auth_type(
         .unwrap_or(fallback)
 }
 /// Selects xAI-only Responses extensions for trusted backend-search routes.
-/// DeepSeek Build no longer speaks the Responses API, so no extension is ever selected.
+/// Open Build no longer speaks the Responses API, so no extension is ever selected.
 /// The parameters are retained so existing call sites compile unchanged.
 pub(crate) fn response_include_extensions(
     _supports_backend_search: bool,

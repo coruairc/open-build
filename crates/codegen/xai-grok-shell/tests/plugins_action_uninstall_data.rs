@@ -1,4 +1,4 @@
-//! E2E: the pager modal Uninstall (`deepseek-build/plugins/action`) must clean up
+//! E2E: the pager modal Uninstall (`open-build/plugins/action`) must clean up
 //! `~/.grok/plugin-data/<id>/` like the CLI uninstall path, not orphan it.
 
 mod acp_harness;
@@ -16,7 +16,7 @@ fn action_outcome(response: &serde_json::Value) -> xai_hooks_plugins_types::Acti
 fn plugins_action_uninstall_removes_plugin_data_dir() {
     acp_harness::run_agent_test(|cwd, _server| async move {
         let grok_home = std::path::PathBuf::from(
-            std::env::var("DEEPSEEK_BUILD_HOME").expect("harness sets DEEPSEEK_BUILD_HOME"),
+            std::env::var("OPEN_BUILD_HOME").expect("harness sets OPEN_BUILD_HOME"),
         );
 
         let plugin_dir = cwd.join("data-demo");
@@ -28,7 +28,7 @@ fn plugins_action_uninstall_removes_plugin_data_dir() {
 
         let response = ext_method(
             &conn,
-            "deepseek-build/plugins/action",
+            "open-build/plugins/action",
             json!({
                 "sessionId": session_id.0.to_string(),
                 "action": {"type": "install", "source": plugin_dir.display().to_string()},
@@ -62,7 +62,7 @@ fn plugins_action_uninstall_removes_plugin_data_dir() {
 
         let response = ext_method(
             &conn,
-            "deepseek-build/plugins/action",
+            "open-build/plugins/action",
             json!({
                 "sessionId": session_id.0.to_string(),
                 "action": {"type": "uninstall", "plugin_id": "data-demo", "confirmed": false},

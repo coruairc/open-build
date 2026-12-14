@@ -144,7 +144,7 @@ where
     }
 }
 
-/// Async [`marketplace_install`] (the `deepseek-build/marketplace/action` Install
+/// Async [`marketplace_install`] (the `open-build/marketplace/action` Install
 /// handler).
 pub(crate) async fn run_marketplace_install(
     source_url_or_path: String,
@@ -156,7 +156,7 @@ pub(crate) async fn run_marketplace_install(
     .await
 }
 
-/// Async [`marketplace_update`] (the `deepseek-build/marketplace/action` Update
+/// Async [`marketplace_update`] (the `open-build/marketplace/action` Update
 /// handler).
 pub(crate) async fn run_marketplace_update(
     provenance: MarketplaceProvenance,
@@ -458,7 +458,7 @@ pub(crate) enum DirectInstallError {
     Install(InstallError),
 }
 
-/// Direct install (git URL / local path) — the CLI `deepseek-build plugin install` path; registry mutated
+/// Direct install (git URL / local path) — the CLI `open-build plugin install` path; registry mutated
 /// but NOT saved: the caller owns the save, holding the registry lock across load→install→save.
 pub(crate) fn direct_install(
     source: &git_install::InstallSource,
@@ -522,7 +522,7 @@ impl std::fmt::Display for ProvenanceUpdateError {
             Self::NotConfigured { source } => write!(
                 f,
                 "marketplace source is no longer configured: {source}; \
-                 re-add it with `deepseek-build plugin marketplace add` or reinstall the plugin"
+                 re-add it with `open-build plugin marketplace add` or reinstall the plugin"
             ),
         }
     }
@@ -561,7 +561,7 @@ pub(crate) fn provenance_update_source(
 }
 
 /// The require-sha pin for remote plugin code: disk config + env, both tighten-only, read from
-/// the overlay-free layer merge so no `DEEPSEEK_BUILD_CONFIG` overlay can relax a disk-set `true`.
+/// the overlay-free layer merge so no `OPEN_BUILD_CONFIG` overlay can relax a disk-set `true`.
 pub(crate) fn marketplace_require_sha() -> bool {
     require_sha_policy(xai_grok_config::ConfigLayers::load())
 }

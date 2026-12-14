@@ -159,7 +159,7 @@ fn internal_reload_request_line(
 ) -> String {
     crate::leader::protocol::internal_request_line(id, method, params)
 }
-/// Start a skills file watcher and wire it to inject `deepseek-build/internal/reload_skills` messages into the shared ACP incoming stream.
+/// Start a skills file watcher and wire it to inject `open-build/internal/reload_skills` messages into the shared ACP incoming stream.
 /// The messages fire when SKILL.md files change on disk.
 /// Returns the watcher task, or `None` if no directories could be watched.
 fn spawn_skills_file_watcher<W>(
@@ -229,9 +229,9 @@ pub async fn run_stdio_agent(
         );
     }
     xai_grok_telemetry::unified_log::set_version(xai_grok_version::VERSION);
-    if let Ok(version) = std::env::var("GROK_CLIENT_VERSION") {
+    if let Ok(version) = std::env::var("OPEN_BUILD_CLIENT_VERSION") {
         crate::unified_log::info(
-            "GROK_CLIENT_VERSION",
+            "OPEN_BUILD_CLIENT_VERSION",
             None,
             Some(serde_json::json!({ "version": version })),
         );
@@ -338,7 +338,7 @@ pub struct LeaderRunOptions {
 }
 /// Another process is wedged inside its own open+flock of the leader lock (stalled grok home). Only `tracing`
 /// here: a socket probe, pid read, or log open under the grok home could wedge this process too. Best effort: a
-/// client-spawned leader's stderr is `$DEEPSEEK_BUILD_HOME/leader.log`, so even this line can park in `write(2)` there.
+/// client-spawned leader's stderr is `$OPEN_BUILD_HOME/leader.log`, so even this line can park in `write(2)` there.
 fn refuse_in_flight_leader_lock(e: crate::leader::LockError) -> anyhow::Error {
     tracing::error!(
         error = %e,
@@ -906,7 +906,7 @@ pub async fn run_leader(
                             info!("UI config change detected by watcher");
                             let notification = serde_json::json!({
                                 "jsonrpc": "2.0",
-                                "method": "deepseek-build/config_changed",
+                                "method": "open-build/config_changed",
                                 "params": {
                                     "section": "ui",
                                     "changes": {

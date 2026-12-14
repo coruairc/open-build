@@ -109,7 +109,7 @@ impl ConfigFileWatcher {
         // We snapshot `$HOME` here so the closure can tell `<home>/.claude.json` apart from a project-level `<cwd>/.claude.json` purely by path Canonicalize `$HOME` ONCE up front. `notify` backends may deliver canonicalized event paths. macOS FSEvents resolves symlinks, returning `/private/var/...` where `xai_dirs::home_dir()` returned `/var/...`
         let user_home_buf: Option<PathBuf> =
             xai_dirs::home_dir().map(|h| dunce::canonicalize(&h).unwrap_or(h));
-        // Follow dest may live outside `$DEEPSEEK_BUILD_HOME`. Classify against the live
+        // Follow dest may live outside `$OPEN_BUILD_HOME`. Classify against the live
         // dest (not a startup snapshot) so A→B retargets still match B writes.
         let dest_watch = FollowDestWatch::start(&grok_home_buf, tx.clone());
 
@@ -222,7 +222,7 @@ impl ConfigFileWatcher {
     }
 }
 
-/// Snapshot the follow dest of `$DEEPSEEK_BUILD_HOME/config.toml`. Canonicalize for notify path match.
+/// Snapshot the follow dest of `$OPEN_BUILD_HOME/config.toml`. Canonicalize for notify path match.
 fn resolve_global_config_dest(grok_home: &Path) -> Option<PathBuf> {
     let slot = grok_home.join("config.toml");
     xai_grok_config::fs_atomic::resolve_atomic_destination(&slot)
@@ -607,7 +607,7 @@ impl ProjectDiscoveryWatcher {
             .into_iter()
             .map(|name| project_root.join(name))
             .collect();
-        // deepseek-build home's root sees constant unrelated writes from every grok process
+        // open-build home's root sees constant unrelated writes from every grok process
         if let Some(home_project_dir) = project_dirs.iter().find(|dir| paths_equal(dir, grok_home))
         {
             tracing::debug!(

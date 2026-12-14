@@ -1,6 +1,6 @@
-//! `deepseek-build inspect`: configuration introspection.
+//! `open-build inspect`: configuration introspection.
 //!
-//! Shows everything deepseek-build discovers in the current directory.
+//! Shows everything open-build discovers in the current directory.
 //! That covers project instructions, permissions, hooks, skills, agents, plugins, MCP servers, LSP config, and config.toml sources.
 //! Supports `--json` for machine output.
 
@@ -226,7 +226,7 @@ pub(crate) struct SkippedRule {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LoginPolicyReport {
-    /// Raw `disable_api_key_auth` knob (env `GROK_DISABLE_API_KEY_AUTH`).
+    /// Raw `disable_api_key_auth` knob (env `OPEN_BUILD_DISABLE_API_KEY_AUTH`).
     pub disable_api_key_auth: Option<bool>,
     /// Configured team pin: single string, list, or null when unset.
     pub force_login_team_uuid: Option<ForceLoginTeam>,
@@ -348,7 +348,7 @@ pub(crate) struct ConfigSources {
     pub layers: Vec<ConfigLayer>,
 }
 
-/// A single config layer entry for `deepseek-build inspect`.
+/// A single config layer entry for `open-build inspect`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ConfigLayer {
@@ -366,7 +366,7 @@ pub async fn inspect(cwd: &Path, json: bool) -> anyhow::Result<()> {
     write_inspect(&report, json, &mut std::io::stdout().lock())
 }
 
-/// A closed stdout (`deepseek-build inspect | head`) is a clean stop.
+/// A closed stdout (`open-build inspect | head`) is a clean stop.
 fn write_inspect(report: &InspectReport, json: bool, out: &mut impl Write) -> anyhow::Result<()> {
     let written = if json {
         writeln!(out, "{}", serde_json::to_string_pretty(report)?)
@@ -1169,7 +1169,7 @@ fn list_lsp_servers(
 
     // Folder-trust gate, display-only: inspect never spawns servers
     // Mark the repo-local (project-scoped) entries a session would skip in an untrusted clone, so the listing matches the live gate
-    // `remote = None` mirrors `deepseek-build mcp doctor` (no loaded RemoteSettings in a standalone command)
+    // `remote = None` mirrors `open-build mcp doctor` (no loaded RemoteSettings in a standalone command)
     crate::agent::folder_trust::resolve_and_record(cwd, None, false);
     let project_allowed = crate::agent::folder_trust::project_scope_allowed(cwd);
 
@@ -1231,8 +1231,8 @@ fn list_config_sources(cwd: &Path) -> ConfigSources {
         }
     }
 
-    let inline_env = crate::config::GROK_CONFIG_ENV;
-    let path_env = crate::config::GROK_CONFIG_PATH_ENV;
+    let inline_env = crate::config::OPEN_BUILD_CONFIG_ENV;
+    let path_env = crate::config::OPEN_BUILD_CONFIG_PATH_ENV;
     if let Some(overlay) = crate::config::resolved_env_overlay() {
         if !overlay.sections.is_empty() {
             let path = match overlay.source {
@@ -1734,7 +1734,7 @@ fn print_human(r: &InspectReport, out: &mut impl Write) -> std::io::Result<()> {
         writeln!(out, "  MCP Servers (0)")?;
         writeln!(
             out,
-            "  {TREE} (none) \u{2014} see `deepseek-build mcp add --help`"
+            "  {TREE} (none) \u{2014} see `open-build mcp add --help`"
         )?;
     } else {
         print_columns(

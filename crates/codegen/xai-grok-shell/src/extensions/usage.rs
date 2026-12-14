@@ -1,4 +1,4 @@
-//! `deepseek-build/session/usage`: cumulative session token and cost totals as [`PromptUsage`].
+//! `open-build/session/usage`: cumulative session token and cost totals as [`PromptUsage`].
 //!
 //! Reads the in-memory [`xai_chat_state::UsageLedger`] (main-loop and folded subagent spend).
 //! Partial costs are scrubbed, since an absent cost does not mean free.
@@ -17,7 +17,7 @@ struct SessionUsageRequest {
     session_id: String,
 }
 
-/// Wire response for `deepseek-build/session/usage`.
+/// Wire response for `open-build/session/usage`.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionUsageResponse {
@@ -27,7 +27,7 @@ pub struct SessionUsageResponse {
 #[tracing::instrument(skip_all, fields(method = %args.method))]
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        "deepseek-build/session/usage" => handle_session_usage(agent, args).await,
+        "open-build/session/usage" => handle_session_usage(agent, args).await,
         _ => Err(acp::Error::method_not_found()),
     }
 }

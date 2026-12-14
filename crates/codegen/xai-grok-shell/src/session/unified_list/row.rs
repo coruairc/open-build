@@ -85,7 +85,7 @@ fn effective_local_ts(m: &MergedSession) -> Option<String> {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct RowMeta {
-    #[serde(rename = "deepseek-build/session")]
+    #[serde(rename = "open-build/session")]
     pub session: SessionMetaEnvelope,
 }
 

@@ -1,4 +1,4 @@
-//! `deepseek-build/subagent/message` — queue or steer literal text to an owned child.
+//! `open-build/subagent/message` — queue or steer literal text to an owned child.
 
 use agent_client_protocol as acp;
 use serde::{Deserialize, Serialize};

@@ -33,7 +33,7 @@ pub(crate) struct NotificationBridgeConfig {
     /// Persistence handle for FIFO ordinary writes and durable tombstone barriers.
     pub persistence: PersistenceHandle,
     /// When true, send incremental `output_delta` instead of full `output` in bash streaming updates.
-    /// The client must opt in via the `deepseek-build/incrementalBashOutput` capability.
+    /// The client must opt in via the `open-build/incrementalBashOutput` capability.
     pub incremental_bash_output: bool,
     /// Plan mode tracker shared with the session actor.
     /// Used to transition state on `PlanModeEntered` / `PlanModeExited` tool notifications.
@@ -60,7 +60,7 @@ pub(crate) struct NotificationBridgeConfig {
     /// When `false`, bash task completions fall back to the idle-gated `InjectNotification` path instead of immediate synthetic prompts.
     pub auto_wake_enabled: bool,
     /// When `true`, an approved `PlanModeExited` also queues the tracker's next-turn exit reminder.
-    /// deepseek-build-build leaves this `false`: its exit-plan tool result already informs the model, and a deferred reminder would arrive stale. Shared with the session actor (the `gateway_enabled` pattern).
+    /// open-build-build leaves this `false`: its exit-plan tool result already informs the model, and a deferred reminder would arrive stale. Shared with the session actor (the `gateway_enabled` pattern).
     /// Refreshed on zero-turn rebuilds so the bridge always agrees with the live session gate.
     pub queue_exit_reminder_on_approved_exit: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// When `true`, suppress the bash auto-wake synthetic prompt.
@@ -110,13 +110,10 @@ fn stamp_scheduler_meta(
     stamp_event_id(config, meta);
     let meta = meta.get_or_insert_with(acp::Meta::new);
     meta.insert(
-        "deepseek-build/schedulerGeneration".to_owned(),
+        "open-build/schedulerGeneration".to_owned(),
         generation.into(),
     );
-    meta.insert(
-        "deepseek-build/schedulerRevision".to_owned(),
-        revision.into(),
-    );
+    meta.insert("open-build/schedulerRevision".to_owned(), revision.into());
 }
 fn durable_append_landed(result: Result<(), DurableAppendError>) -> Result<(), String> {
     match result {
@@ -174,7 +171,7 @@ async fn handle_scheduled_task_removed(
             config
                 .gateway
                 .forward_fire_and_forget(acp::ExtNotification::new(
-                    "deepseek-build/scheduled_task_deleted",
+                    "open-build/scheduled_task_deleted",
                     params.into(),
                 ));
             Ok(())
@@ -343,7 +340,7 @@ async fn handle_notification(
                 .ok();
             if let Some(params) = params {
                 let ext_notification =
-                    acp::ExtNotification::new("deepseek-build/task_backgrounded", params.into());
+                    acp::ExtNotification::new("open-build/task_backgrounded", params.into());
                 config.gateway.forward_fire_and_forget(ext_notification);
             }
             request_background_tasks_snapshot(config);
@@ -674,7 +671,7 @@ async fn handle_notification(
                 config
                     .gateway
                     .forward_fire_and_forget(acp::ExtNotification::new(
-                        "deepseek-build/scheduled_task_fired",
+                        "open-build/scheduled_task_fired",
                         params.into(),
                     ));
             }
@@ -714,7 +711,7 @@ async fn handle_notification(
                 config
                     .gateway
                     .forward_fire_and_forget(acp::ExtNotification::new(
-                        "deepseek-build/monitor_event",
+                        "open-build/monitor_event",
                         params.into(),
                     ));
             }
@@ -768,7 +765,7 @@ async fn handle_notification(
                 config
                     .gateway
                     .forward_fire_and_forget(acp::ExtNotification::new(
-                        "deepseek-build/scheduled_task_created",
+                        "open-build/scheduled_task_created",
                         params.into(),
                     ));
             }

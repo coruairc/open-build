@@ -1,6 +1,6 @@
 //! Session-level proof for the two new backends.
 //!
-//! Each test writes `$DEEPSEEK_BUILD_HOME/config.toml` so `[model."test-model"].api_backend`
+//! Each test writes `$OPEN_BUILD_HOME/config.toml` so `[model."test-model"].api_backend`
 //! selects the wire, then drives a real ACP session against the in-process mock. The mock
 //! `/v1/models` catalog never selects the backend here: `ModelsManager::from_config` calls
 //! `resolve_model_catalog(cfg, None)`, `is_models_fetch_enabled()` is false, and
@@ -16,13 +16,13 @@ use xai_grok_test_support::{MockInferenceServer, ScriptedResponse, SseEvent, sse
 const MODEL: &str = "test-model";
 const MESSAGES_PATH: &str = "/v1/messages";
 const RESPONSES_PATH: &str = "/v1/responses";
-const REQ_ID_HEADER: &str = "x-deepseek-build-req-id";
+const REQ_ID_HEADER: &str = "x-open-build-req-id";
 const WAIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Write the sandbox-home config that selects `backend` for `test-model` and keeps the
 /// turn-summary side call on the same model, so every request stays on the session wire.
 fn write_session_config(server: &MockInferenceServer, backend: &str) {
-    let home = std::env::var_os("DEEPSEEK_BUILD_HOME").expect("harness sets DEEPSEEK_BUILD_HOME");
+    let home = std::env::var_os("OPEN_BUILD_HOME").expect("harness sets OPEN_BUILD_HOME");
     let config = format!(
         r#"[models]
 default = "{MODEL}"
@@ -244,7 +244,7 @@ fn run_side_call_proof(backend: &'static str, endpoint: &'static str) {
         // SAFETY: the harness holds the process-global env lock for this body, and the
         // only live threads are the mock's HTTP workers, which never read this var.
         unsafe {
-            std::env::set_var("DEEPSEEK_BUILD_TURN_SUMMARY", "true");
+            std::env::set_var("OPEN_BUILD_TURN_SUMMARY", "true");
         }
 
         let (conn, _init) = connect_and_auth(AutoApproveClient, "test-client").await;

@@ -30,7 +30,7 @@ pub fn campaign_driven_models_default() -> Option<CampaignModelsDefault> {
     )
 }
 
-/// Env-free resolution core of [`campaign_driven_models_default`] (unit-testable without touching `DEEPSEEK_BUILD_HOME` or the process-global cache).
+/// Env-free resolution core of [`campaign_driven_models_default`] (unit-testable without touching `OPEN_BUILD_HOME` or the process-global cache).
 fn campaign_driven_models_default_from(
     layers: &ConfigLayers,
     sources: &CampaignSources,

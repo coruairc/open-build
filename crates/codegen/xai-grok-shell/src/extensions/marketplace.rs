@@ -19,8 +19,8 @@ fn load_filtered_marketplace_sources() -> Vec<xai_grok_plugin_marketplace::Marke
 
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        "deepseek-build/marketplace/list" => handle_list().await,
-        "deepseek-build/marketplace/action" => handle_action(agent, args).await,
+        "open-build/marketplace/list" => handle_list().await,
+        "open-build/marketplace/action" => handle_action(agent, args).await,
         _ => Err(acp::Error::method_not_found()),
     }
 }
@@ -746,7 +746,7 @@ async fn handle_add_source(url: &str) -> xai_hooks_plugins_types::ActionOutcome 
                     status: OutcomeStatus::ValidationError,
                     message: format!(
                         "{e}. Not a reachable git repository — to add it anyway (e.g. a \
-                         VPN-gated host), run: deepseek-build plugin marketplace add {url} --force"
+                         VPN-gated host), run: open-build plugin marketplace add {url} --force"
                     ),
                     requires_reload: false,
                     requires_restart: false,

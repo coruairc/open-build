@@ -494,7 +494,7 @@ pub enum SessionCommand {
     },
     /// Signals then report the override model rather than the agent-level default.
     /// `SetSessionModel` does NOT update `primaryModelId` in signals; the resolved model is already tracked via inference responses.
-    /// Keeps the existing base_url, api_key, and other config; only the `model` field in the `x-deepseek-build-model-override` header changes.
+    /// Keeps the existing base_url, api_key, and other config; only the `model` field in the `x-open-build-model-override` header changes.
     OverrideModelName {
         model_name: String,
         extra_headers: indexmap::IndexMap<String, String>,
@@ -529,24 +529,24 @@ pub enum SessionCommand {
     ReloadHooks,
     /// Re-discover skills from disk and update the session's skill baseline.
     RefreshSkillBaseline,
-    /// Capture every finished or stopped turn now for `deepseek-build/memory/flush`.
+    /// Capture every finished or stopped turn now for `open-build/memory/flush`.
     FlushMemory {
         respond_to: oneshot::Sender<crate::extensions::memory::MemoryFlushResponse>,
     },
-    /// Consolidate memory now for `deepseek-build/memory/dream`, bypassing the automatic gates.
+    /// Consolidate memory now for `open-build/memory/dream`, bypassing the automatic gates.
     MemoryDream {
         respond_to: oneshot::Sender<crate::extensions::memory::MemoryDreamResponse>,
     },
-    /// List memory files and state for `deepseek-build/memory/list`.
+    /// List memory files and state for `open-build/memory/list`.
     MemoryList {
         respond_to: oneshot::Sender<Result<crate::extensions::memory::MemoryListing, String>>,
     },
-    /// Turn memory on or off for `deepseek-build/memory/toggle`.
+    /// Turn memory on or off for `open-build/memory/toggle`.
     MemoryToggle {
         enabled: bool,
         respond_to: oneshot::Sender<crate::extensions::memory::MemoryToggleResponse>,
     },
-    /// Delete one memory note for `deepseek-build/memory/forget`.
+    /// Delete one memory note for `open-build/memory/forget`.
     MemoryForget {
         path: String,
         expected_content_hash: String,
@@ -565,7 +565,7 @@ pub enum SessionCommand {
         request: RewindRequest,
         respond_to: oneshot::Sender<anyhow::Result<RewindResponse>>,
     },
-    /// Out-of-band history repair (`deepseek-build/session/repair`): fix tool-pairing violations that would otherwise 400 on every request.
+    /// Out-of-band history repair (`open-build/session/repair`): fix tool-pairing violations that would otherwise 400 on every request.
     /// The violations: orphaned or displaced `ToolResult`s, duplicates, and unanswered calls.
     /// `dry_run` only reports.
     RepairHistory {
@@ -649,7 +649,7 @@ pub enum SessionCommand {
         elapsed_ms: Option<u64>,
         processed: oneshot::Sender<()>,
     },
-    /// Update MCP servers for an existing session (used during reconnect or mid-session via the `deepseek-build/session/update_mcp_servers` extension method).
+    /// Update MCP servers for an existing session (used during reconnect or mid-session via the `open-build/session/update_mcp_servers` extension method).
     /// This replaces the current MCP server configuration and triggers re-initialization.
     /// The caller is notified via `respond_to` once MCP re-initialization completes (or immediately if configs are unchanged).
     UpdateMcpServers {
@@ -758,7 +758,7 @@ pub enum SessionCommand {
         respond_to: oneshot::Sender<Option<Vec<xai_grok_tools::types::TaskSnapshot>>>,
     },
     /// Persist + broadcast the current background-task list via
-    /// `deepseek-build/session_notification` (`SessionUpdate::BackgroundTasks`).
+    /// `open-build/session_notification` (`SessionUpdate::BackgroundTasks`).
     ///
     /// `respond_to` means load enqueued the persist+broadcast before returning.
     /// It is not a client-delivery ack. Live incremental follow-ups leave it `None`.
@@ -793,7 +793,7 @@ pub enum SessionCommand {
         action: xai_hooks_plugins_types::PluginsAction,
         respond_to: oneshot::Sender<xai_hooks_plugins_types::ActionOutcome>,
     },
-    /// This session's plugin registry, as served by `deepseek-build/plugins/list`.
+    /// This session's plugin registry, as served by `open-build/plugins/list`.
     PluginsList {
         respond_to:
             oneshot::Sender<Option<std::sync::Arc<xai_grok_agent::plugins::PluginRegistry>>>,
@@ -846,7 +846,7 @@ pub enum SessionCommand {
         owner: Option<String>,
     },
     /// Replace the text of a queued (not-yet-running) prompt in place (server-side LWW).
-    /// Last write wins via the actor's serialized mailbox; the rebroadcast of `deepseek-build/queue/changed` is the truth signal for every attached client.
+    /// Last write wins via the actor's serialized mailbox; the rebroadcast of `open-build/queue/changed` is the truth signal for every attached client.
     /// The original `owner` attribution is preserved; `editor` is recorded as the most recent editor (for future "alice edited this" UX).
     EditQueuedPrompt {
         id: String,
@@ -947,7 +947,7 @@ pub enum SessionCommand {
     /// Fire-and-forget: no response channel needed since the command just pushes to a Mutex.
     Interject {
         text: String,
-        /// Client-minted id echoed back on the broadcast `deepseek-build/session/interjection` so the originating pager can dedup its optimistic local block.
+        /// Client-minted id echoed back on the broadcast `open-build/session/interjection` so the originating pager can dedup its optimistic local block.
         /// `None` from older clients.
         id: Option<String>,
         /// Pasted images attached to the interjection.

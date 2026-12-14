@@ -71,17 +71,17 @@ pub async fn list_models(
     .await?;
     fetch_model_state(acp_tx).await
 }
-/// Fetch model state via `deepseek-build/models/list` over an initialized channel.
+/// Fetch model state via `open-build/models/list` over an initialized channel.
 pub async fn fetch_model_state(acp_tx: &AcpAgentTx) -> Result<acp::SessionModelState> {
     let params = serde_json::value::to_raw_value(&serde_json::json!({}))?;
     let resp: acp::ExtResponse = acp_send(
-        acp::ExtRequest::new("deepseek-build/models/list", params.into()),
+        acp::ExtRequest::new("open-build/models/list", params.into()),
         acp_tx,
     )
     .await?;
     parse_models_list_response(resp.0.get())
 }
-/// Parse an `deepseek-build/models/list` payload; a handler error wins over a missing result.
+/// Parse an `open-build/models/list` payload; a handler error wins over a missing result.
 fn parse_models_list_response(raw: &str) -> Result<acp::SessionModelState> {
     let parsed: crate::session::ExtMethodResult<acp::SessionModelState> =
         serde_json::from_str(raw)?;
@@ -112,7 +112,7 @@ mod tests {
         }
     }
     /// Isolate process-global auth sources that `AuthStatus::resolve` consults.
-    /// Uses `GROK_AUTH_PATH` (not `DEEPSEEK_BUILD_HOME`) so a OnceLock-cached real home with `auth.json` cannot leak into these tests.
+    /// Uses `GROK_AUTH_PATH` (not `OPEN_BUILD_HOME`) so a OnceLock-cached real home with `auth.json` cannot leak into these tests.
     fn isolate_auth_sources() -> (tempfile::TempDir, [EnvGuard; 8]) {
         let dir = tempfile::tempdir().unwrap();
         let auth_path = dir.path().join("no-auth.json");
@@ -122,9 +122,9 @@ mod tests {
             EnvGuard::unset(VENDOR_API_KEY_ENV_VAR),
             EnvGuard::unset("DEEPSEEK_BUILD_AUTH"),
             EnvGuard::set("GROK_AUTH_PATH", auth_path.to_str().unwrap()),
-            EnvGuard::unset("DEEPSEEK_BUILD_DEPLOYMENT_KEY"),
-            EnvGuard::unset("GROK_WS_ORIGIN"),
-            EnvGuard::unset("GROK_DISABLE_API_KEY_AUTH"),
+            EnvGuard::unset("OPEN_BUILD_DEPLOYMENT_KEY"),
+            EnvGuard::unset("OPEN_BUILD_WS_ORIGIN"),
+            EnvGuard::unset("OPEN_BUILD_DISABLE_API_KEY_AUTH"),
         ];
         (dir, guards)
     }
@@ -214,7 +214,7 @@ mod tests {
             acp::ModelId::new("deepseek-4"),
             vec![acp::ModelInfo::new(
                 acp::ModelId::new("deepseek-4"),
-                "deepseek-build 4",
+                "open-build 4",
             )],
         );
         let ok = crate::session::ExtMethodResult::success(state)

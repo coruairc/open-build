@@ -42,7 +42,7 @@ pub(crate) fn resolve_deployment_id(deployment_key: Option<&str>) -> Option<Stri
         .or_else(|| Some(xai_grok_telemetry::config::deployment_id_from_key(key)))
 }
 
-/// The DEEPSEEK_BUILD_DEPLOYMENT_KEY env beats the config file. A blank value is unset.
+/// The OPEN_BUILD_DEPLOYMENT_KEY env beats the config file. A blank value is unset.
 pub(crate) fn resolve_deployment_key() -> Option<String> {
     let config_val = xai_grok_config::effective_config::load_effective_config()
         .map_err(|e| tracing::warn!("failed to load config files for deployment key: {e}"))
@@ -489,7 +489,7 @@ impl ModelsManager {
                 acp::SessionModelState::new(current, available.values().cloned().collect());
             if let Ok(params) = serde_json::value::to_raw_value(&model_state) {
                 gw.forward_fire_and_forget(acp::ExtNotification::new(
-                    "deepseek-build/models/update",
+                    "open-build/models/update",
                     params.into(),
                 ));
             }

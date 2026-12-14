@@ -1,9 +1,9 @@
 //! MCP extension methods and business logic.
 //!
-//! - `deepseek-build/mcp/list`: list available MCP servers (agent-scoped or session-annotated)
-//! - `deepseek-build/mcp/call`: invoke an MCP tool directly, outside the LLM loop
-//! - `deepseek-build/mcp/servers_updated`: the local and plugin catalog after launch-dir discovery or a folder-trust grant (not gateway connectors)
-//! - `deepseek-build/mcp/server_status`: per-server delta pushed by the `StatusDispatcher`.
+//! - `open-build/mcp/list`: list available MCP servers (agent-scoped or session-annotated)
+//! - `open-build/mcp/call`: invoke an MCP tool directly, outside the LLM loop
+//! - `open-build/mcp/servers_updated`: the local and plugin catalog after launch-dir discovery or a folder-trust grant (not gateway connectors)
+//! - `open-build/mcp/server_status`: per-server delta pushed by the `StatusDispatcher`.
 //!   The triggers: transport-closed pollers, handshake failures, config diffs, and server-pushed list-changed notifications.
 //!   See [`crate::session::mcp_dispatcher`] for the coalescing and payload-shaping logic.
 //!   Re-exported below so other crates have a single import point.
@@ -21,25 +21,25 @@ use xai_grok_mcp::wire;
 
 use super::{ExtResult, parse_params, to_ext_response};
 
-/// Agent-only `deepseek-build/mcp/*` ACP method/notification names. Unlike [`wire::MCP_CALL`] (the cross-SDK contract, which stays in `xai_grok_mcp::wire`), these methods are NOT spoken by the SDK.
+/// Agent-only `open-build/mcp/*` ACP method/notification names. Unlike [`wire::MCP_CALL`] (the cross-SDK contract, which stays in `xai_grok_mcp::wire`), these methods are NOT spoken by the SDK.
 /// They are private to the channel between the agent and the client. They are centralized here only to avoid scattering the same string literal across dispatch and notification send sites.
 pub mod mcp_methods {
     /// Shared prefix that routes every MCP ext method to this module's dispatcher.
-    pub const PREFIX: &str = "deepseek-build/mcp/";
+    pub const PREFIX: &str = "open-build/mcp/";
 
-    pub const LIST: &str = "deepseek-build/mcp/list";
-    pub const READ_RESOURCE: &str = "deepseek-build/mcp/read_resource";
-    pub const AUTH_STATUS: &str = "deepseek-build/mcp/auth_status";
-    pub const AUTH_TRIGGER: &str = "deepseek-build/mcp/auth_trigger";
-    pub const SETUP: &str = "deepseek-build/mcp/setup";
-    pub const TOGGLE: &str = "deepseek-build/mcp/toggle";
-    pub const TOGGLE_TOOL: &str = "deepseek-build/mcp/toggle_tool";
-    pub const UPSERT: &str = "deepseek-build/mcp/upsert";
-    pub const DELETE: &str = "deepseek-build/mcp/delete";
+    pub const LIST: &str = "open-build/mcp/list";
+    pub const READ_RESOURCE: &str = "open-build/mcp/read_resource";
+    pub const AUTH_STATUS: &str = "open-build/mcp/auth_status";
+    pub const AUTH_TRIGGER: &str = "open-build/mcp/auth_trigger";
+    pub const SETUP: &str = "open-build/mcp/setup";
+    pub const TOGGLE: &str = "open-build/mcp/toggle";
+    pub const TOGGLE_TOOL: &str = "open-build/mcp/toggle_tool";
+    pub const UPSERT: &str = "open-build/mcp/upsert";
+    pub const DELETE: &str = "open-build/mcp/delete";
 
-    pub const SERVERS_UPDATED: &str = "deepseek-build/mcp/servers_updated";
-    pub const TOOLS_CHANGED: &str = "deepseek-build/mcp/tools_changed";
-    pub const INIT_PROGRESS: &str = "deepseek-build/mcp/init_progress";
+    pub const SERVERS_UPDATED: &str = "open-build/mcp/servers_updated";
+    pub const TOOLS_CHANGED: &str = "open-build/mcp/tools_changed";
+    pub const INIT_PROGRESS: &str = "open-build/mcp/init_progress";
 }
 use crate::agent::MvpAgent;
 use crate::session::mcp_servers::{MCP_TOOL_NAME_DELIMITER, McpClient, McpState, SharedMcpState};
@@ -253,7 +253,7 @@ pub struct McpToolsChanged {
     pub tools: Vec<McpToolEntry>,
 }
 
-// Re-export the `deepseek-build/mcp/server_status` schema and method constant from the dispatcher module External callers then have a single import point alongside the other `deepseek-build/mcp/*` types
+// Re-export the `open-build/mcp/server_status` schema and method constant from the dispatcher module External callers then have a single import point alongside the other `open-build/mcp/*` types
 // The canonical definitions stay in [`crate::session::mcp_dispatcher`]: their primary consumer is the dispatcher loop and its unit tests
 // This import from `session` into `extensions` inverts the typical `extensions` to `session` flow Moving the types here would require either making the dispatcher import from `extensions` (the same inversion) or duplicating the schema Leaving the re-export here keeps the single import point without duplicating definitions
 pub use crate::session::mcp_dispatcher::{
@@ -303,13 +303,13 @@ pub async fn notify_servers_updated(
     if let Ok(params) = serde_json::value::to_raw_value(&payload) {
         let notification = acp::ExtNotification::new(mcp_methods::SERVERS_UPDATED, params.into());
         let _ = gateway.ext_notification(notification).await;
-        tracing::info!("Sent deepseek-build/mcp/servers_updated notification to client");
+        tracing::info!("Sent open-build/mcp/servers_updated notification to client");
     }
 }
 
 // ── Dispatch ────────────────────────────────────────────────────────
 
-/// Inbound `deepseek-build/mcp/*` methods this agent services, resolved from the wire string. Single source of truth for forward-method routing: [`handle`] maps each variant to its handler.
+/// Inbound `open-build/mcp/*` methods this agent services, resolved from the wire string. Single source of truth for forward-method routing: [`handle`] maps each variant to its handler.
 /// An unknown method yields `None`, which `handle` answers with `method_not_found`. The reverse method [`wire::MCP_SDK_CALL`] is emit-only (agent to client) and has no variant here.
 /// A stray inbound reverse call is therefore never misrouted to the forward `handle_call`.
 #[derive(Debug, PartialEq, Eq)]
@@ -2249,7 +2249,7 @@ async fn handle_delete(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
 mod tests {
     use super::*;
 
-    /// The emit-only reverse method (`deepseek-build/mcp/sdk_call`) shares the `deepseek-build/mcp/` prefix. `mvp_agent`'s dispatcher therefore routes an inbound copy of it to this module's `handle`.
+    /// The emit-only reverse method (`open-build/mcp/sdk_call`) shares the `open-build/mcp/` prefix. `mvp_agent`'s dispatcher therefore routes an inbound copy of it to this module's `handle`.
     /// It must NOT collide with any forward route, so it has no `McpRoute`. `handle` then returns `method_not_found` instead of misrouting a stray inbound reverse call to `handle_call`.
     #[test]
     fn inbound_sdk_call_has_no_forward_route() {
@@ -2260,7 +2260,7 @@ mod tests {
         assert_eq!(
             route_mcp_method(wire::MCP_SDK_CALL),
             None,
-            "inbound deepseek-build/mcp/sdk_call must not resolve to a forward handler"
+            "inbound open-build/mcp/sdk_call must not resolve to a forward handler"
         );
         // Sanity: the forward sibling on the same prefix DOES route.
         assert_eq!(route_mcp_method(wire::MCP_CALL), Some(McpRoute::Call));
@@ -2824,7 +2824,7 @@ mod tests {
                         url: "https://mcp.linear.app".to_string(),
                         scope: Some("team".to_string()),
                         scope_id: Some("team-uuid-123".to_string()),
-                        scope_name: Some("deepseek-build CLI".to_string()),
+                        scope_name: Some("open-build CLI".to_string()),
                     },
                     source_label: None,
                     setup: None,
@@ -2887,7 +2887,7 @@ mod tests {
         );
         assert_eq!(
             json.pointer("/servers/0/scopeName"),
-            Some(&serde_json::json!("deepseek-build CLI"))
+            Some(&serde_json::json!("open-build CLI"))
         );
         assert!(json.pointer("/servers/0/session").is_none());
         // Managed gateway connectors are not serialized as local transports.

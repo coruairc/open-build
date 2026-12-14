@@ -158,7 +158,7 @@ fn split_exit_plan_tail(
 pub(super) enum PlanEditGate {
     /// Execute normally (plan mode inactive, not an edit, or allowed target).
     Allow,
-    /// deepseek-build-toolset edit outside the plan file (plan-file-only rule).
+    /// open-build-toolset edit outside the plan file (plan-file-only rule).
     RejectNonPlanFile,
 }
 /// Compat-toolset `Delete` is not on the markdown carve-out: it maps to `AccessKind::Edit` and is plan-file-only (same as grok edits).
@@ -264,7 +264,7 @@ pub(super) struct BridgeToolSuccess<'a> {
     pub model_output_override: Option<String>,
 }
 impl SessionActor {
-    /// Merge the canonical `deepseek-build/tool` identity envelope into a tool-call event's `_meta`, resolving the tool from the live toolset by wire name.
+    /// Merge the canonical `open-build/tool` identity envelope into a tool-call event's `_meta`, resolving the tool from the live toolset by wire name.
     pub(super) fn stamp_tool_meta(
         &self,
         existing: Option<acp::Meta>,
@@ -2091,7 +2091,7 @@ impl SessionActor {
         };
         Ok(Ok(prepared))
     }
-    /// Issue the `deepseek-build/exit_plan_mode` reverse-request and await the user's decision.
+    /// Issue the `open-build/exit_plan_mode` reverse-request and await the user's decision.
     /// Shared by the mid-turn intercept and the resume re-park.
     /// Marks `awaiting_plan_approval` while the request is outstanding and clears it on every exit path via [`AwaitingApprovalGuard`].
     pub(super) async fn request_plan_approval(
@@ -2116,7 +2116,7 @@ impl SessionActor {
             "exit_plan_mode reverse-request must carry a non-empty sessionId (design §5.4)"
         );
         let ext_request = acp::ExtRequest::new(
-            "deepseek-build/exit_plan_mode",
+            "open-build/exit_plan_mode",
             serde_json::value::to_raw_value(&ext_req)
                 .expect("ExitPlanModeExtRequest serialization should not fail")
                 .into(),
@@ -3465,7 +3465,7 @@ mod plan_mode_edit_gate_tests {
             content: "x".into(),
         })
     }
-    /// deepseek-build edit tools are plan-file-only while plan mode is active: the enforcement that makes plan mode read-only even under always-approve.
+    /// open-build edit tools are plan-file-only while plan mode is active: the enforcement that makes plan mode read-only even under always-approve.
     #[test]
     fn grok_edits_outside_plan_file_rejected() {
         let t = active_tracker();

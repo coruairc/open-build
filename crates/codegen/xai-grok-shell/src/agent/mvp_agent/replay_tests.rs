@@ -230,13 +230,13 @@ async fn stale_task_reconcile_keeps_incrementals_without_list() {
     let notifs = drain_ext_notifications(&mut rx);
     assert!(
         notifs.iter().any(|(method, params)| {
-            method == "deepseek-build/task_completed" && params.contains("session_restart")
+            method == "open-build/task_completed" && params.contains("session_restart")
         }),
         "incremental completion must stay: {notifs:?}"
     );
     assert!(
         !notifs.iter().any(|(method, params)| {
-            method == "deepseek-build/session_notification"
+            method == "open-build/session_notification"
                 && params.contains("\"sessionUpdate\":\"background_tasks\"")
         }),
         "reconcile is not the last-wins list writer: {notifs:?}"

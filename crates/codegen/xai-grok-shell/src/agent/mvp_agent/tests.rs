@@ -439,9 +439,9 @@ async fn first_subagent_turn_allocation_does_not_walk_the_sessions_index() {
 #[test]
 #[serial_test::serial]
 fn resolve_agent_definition_defaults_to_grok_build() {
-    let prev = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+    let prev = std::env::var("OPEN_BUILD_AGENT").ok();
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_AGENT");
+        std::env::remove_var("OPEN_BUILD_AGENT");
     }
     let tmp = tempfile::tempdir().unwrap();
     let def = MvpAgent::resolve_agent_definition(
@@ -453,16 +453,16 @@ fn resolve_agent_definition_defaults_to_grok_build() {
     );
     assert_eq!(def.name, config::DEFAULT_AGENT_TYPE);
     if let Some(v) = prev {
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT", v) }
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT", v) }
     }
 }
 /// When model_agent_type = Some("codex"), the codex agent is selected even though the default chain would return grok-build.
 #[test]
 #[serial_test::serial]
 fn resolve_agent_definition_model_agent_type_overrides_default() {
-    let prev = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+    let prev = std::env::var("OPEN_BUILD_AGENT").ok();
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_AGENT");
+        std::env::remove_var("OPEN_BUILD_AGENT");
     }
     let tmp = tempfile::tempdir().unwrap();
     let def = MvpAgent::resolve_agent_definition(
@@ -474,7 +474,7 @@ fn resolve_agent_definition_model_agent_type_overrides_default() {
     );
     assert_eq!(def.name, "codex");
     if let Some(v) = prev {
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT", v) }
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT", v) }
     }
 }
 /// When model_agent_type is None, the chain-resolved default agent is NOT overridden.
@@ -482,9 +482,9 @@ fn resolve_agent_definition_model_agent_type_overrides_default() {
 #[test]
 #[serial_test::serial]
 fn resolve_agent_definition_none_agent_type_does_not_override() {
-    let prev = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+    let prev = std::env::var("OPEN_BUILD_AGENT").ok();
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_AGENT");
+        std::env::remove_var("OPEN_BUILD_AGENT");
     }
     let tmp = tempfile::tempdir().unwrap();
     let def = MvpAgent::resolve_agent_definition(
@@ -496,16 +496,16 @@ fn resolve_agent_definition_none_agent_type_does_not_override() {
     );
     assert_eq!(def.name, config::DEFAULT_AGENT_TYPE);
     if let Some(v) = prev {
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT", v) }
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT", v) }
     }
 }
 /// Regression for the web-client devbox bug: an ACP profile must win when the model's `agent_type` is the default value.
 #[test]
 #[serial_test::serial]
 fn resolve_agent_definition_acp_profile_wins_when_model_agent_type_is_default() {
-    let prev = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+    let prev = std::env::var("OPEN_BUILD_AGENT").ok();
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_AGENT");
+        std::env::remove_var("OPEN_BUILD_AGENT");
     }
     let tmp = tempfile::tempdir().unwrap();
     let acp_profile = xai_grok_agent::AgentDefinition::from_json(&serde_json::json!(
@@ -526,7 +526,7 @@ fn resolve_agent_definition_acp_profile_wins_when_model_agent_type_is_default() 
         "ACP _meta.agentProfile must win when model_agent_type is the default value"
     );
     if let Some(v) = prev {
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT", v) }
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT", v) }
     }
 }
 /// Regression: `DEFAULT_AGENT_TYPE` flipped to `grok-build-plan`.
@@ -535,9 +535,9 @@ fn resolve_agent_definition_acp_profile_wins_when_model_agent_type_is_default() 
 #[test]
 #[serial_test::serial]
 fn resolve_agent_definition_acp_profile_wins_for_explicit_grok_build_family() {
-    let prev = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+    let prev = std::env::var("OPEN_BUILD_AGENT").ok();
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_AGENT");
+        std::env::remove_var("OPEN_BUILD_AGENT");
     }
     let tmp = tempfile::tempdir().unwrap();
     let acp_profile = xai_grok_agent::AgentDefinition::from_json(&serde_json::json!({
@@ -559,7 +559,7 @@ fn resolve_agent_definition_acp_profile_wins_for_explicit_grok_build_family() {
         );
     }
     if let Some(v) = prev {
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT", v) }
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT", v) }
     }
 }
 /// A non-strict (stock / vision-capable) model leaves the template alone, so such models keep native image input.
@@ -588,9 +588,9 @@ fn inherited_harness_template_respects_explicit_template() {
 #[test]
 #[serial_test::serial]
 fn resolve_agent_definition_cli_agent_profile_wins_when_model_agent_type_is_default() {
-    let prev = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+    let prev = std::env::var("OPEN_BUILD_AGENT").ok();
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_AGENT");
+        std::env::remove_var("OPEN_BUILD_AGENT");
     }
     let tmp = tempfile::tempdir().unwrap();
     let profile_path = tmp.path().join("cli-profile.md");
@@ -608,16 +608,16 @@ fn resolve_agent_definition_cli_agent_profile_wins_when_model_agent_type_is_defa
     );
     assert_eq!(def.name, "cli-profile");
     if let Some(v) = prev {
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT", v) }
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT", v) }
     }
 }
 /// Agent profile with `model: Override(id)` preserves the field through resolution.
 #[test]
 #[serial_test::serial]
 fn resolve_agent_definition_agent_profile_with_model_override() {
-    let prev = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+    let prev = std::env::var("OPEN_BUILD_AGENT").ok();
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_AGENT");
+        std::env::remove_var("OPEN_BUILD_AGENT");
     }
     let tmp = tempfile::tempdir().unwrap();
     let agents_dir = tmp.path().join(".grok").join("agents");
@@ -640,8 +640,8 @@ fn resolve_agent_definition_agent_profile_with_model_override() {
         "agent profile model override must be preserved through resolution"
     );
     match prev {
-        Some(v) => unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT", v) },
-        None => unsafe { std::env::remove_var("DEEPSEEK_BUILD_AGENT") },
+        Some(v) => unsafe { std::env::set_var("OPEN_BUILD_AGENT", v) },
+        None => unsafe { std::env::remove_var("OPEN_BUILD_AGENT") },
     }
 }
 #[test]
@@ -1558,17 +1558,17 @@ async fn yolo_toggle_scoped_by_client_identifier() {
     let mut sessions: HashMap<acp::SessionId, crate::session::SessionHandle> = [
         (
             sid_tui.clone(),
-            make_test_handle("deepseek-3", false, Some("deepseek-build-tui")),
+            make_test_handle("deepseek-3", false, Some("open-build-tui")),
         ),
         (
             sid_vscode.clone(),
-            make_test_handle("deepseek-3", false, Some("deepseek-build-extension")),
+            make_test_handle("deepseek-3", false, Some("open-build-extension")),
         ),
     ]
     .into();
     let updated = apply_yolo_mode_to_matching_sessions(
         sessions.values_mut(),
-        Some("deepseek-build-tui"),
+        Some("open-build-tui"),
         true,
     );
     assert_eq!(updated, 1, "exactly one matching session should be updated");
@@ -1589,17 +1589,17 @@ async fn yolo_toggle_can_disable_session_started_with_yolo_enabled() {
     let mut sessions: HashMap<acp::SessionId, crate::session::SessionHandle> = [
         (
             sid_tui.clone(),
-            make_test_handle("deepseek-3", true, Some("deepseek-build-tui")),
+            make_test_handle("deepseek-3", true, Some("open-build-tui")),
         ),
         (
             sid_other.clone(),
-            make_test_handle("deepseek-3", true, Some("deepseek-build-extension")),
+            make_test_handle("deepseek-3", true, Some("open-build-extension")),
         ),
     ]
     .into();
     let updated = apply_yolo_mode_to_matching_sessions(
         sessions.values_mut(),
-        Some("deepseek-build-tui"),
+        Some("open-build-tui"),
         false,
     );
     assert_eq!(updated, 1, "only the sender's session should be updated");
@@ -1691,7 +1691,7 @@ async fn drain_respects_deadline() {
 fn parse_code_nav_capability_present_and_true() {
     let mut meta = serde_json::Map::new();
     meta.insert(
-        "deepseek-build/codeNavigation".to_string(),
+        "open-build/codeNavigation".to_string(),
         serde_json::json!({ "enabled": true }),
     );
     let init = acp::InitializeRequest::new(acp::ProtocolVersion::V1).client_capabilities(
@@ -1715,7 +1715,7 @@ fn parse_code_nav_capability_absent_returns_false() {
 fn parse_code_nav_capability_false_returns_false() {
     let mut meta = serde_json::Map::new();
     meta.insert(
-        "deepseek-build/codeNavigation".to_string(),
+        "open-build/codeNavigation".to_string(),
         serde_json::json!({ "enabled": false }),
     );
     let init = acp::InitializeRequest::new(acp::ProtocolVersion::V1).client_capabilities(
@@ -1732,12 +1732,12 @@ fn parse_code_nav_capability_false_returns_false() {
 #[tokio::test]
 async fn test_per_session_code_nav_isolation() {
     let web_handle = {
-        let mut h = make_test_handle("model", false, Some("deepseek-build-web"));
+        let mut h = make_test_handle("model", false, Some("open-build-web"));
         h.code_nav_enabled = true;
         h
     };
     let tui_handle = {
-        let mut h = make_test_handle("model", false, Some("deepseek-build-tui"));
+        let mut h = make_test_handle("model", false, Some("open-build-tui"));
         h.code_nav_enabled = false;
         h
     };
@@ -1790,7 +1790,7 @@ async fn ext_method_routes_auth_cleared_and_refreshes_resident_sessions() {
             let params = serde_json::json!({});
             agent
                 .ext_method(acp::ExtRequest::new(
-                    "deepseek-build/internal/auth_cleared",
+                    "open-build/internal/auth_cleared",
                     std::sync::Arc::from(serde_json::value::to_raw_value(&params).unwrap()),
                 ))
                 .await
@@ -2001,7 +2001,7 @@ async fn skills_list_refreshes_session_skill_baseline() {
     let (handle, _tx, mut cmd_rx) = make_live_session_handle(&sid, None);
     agent.insert_resident(&sid, handle);
     let req = acp::ExtRequest::new(
-        "deepseek-build/skills/list",
+        "open-build/skills/list",
         serde_json::value::to_raw_value(&serde_json::json!({ "cwd": "/tmp" }))
             .unwrap()
             .into(),
@@ -2075,7 +2075,7 @@ fn build_minimal_agent_for_tests() -> MvpAgent {
 }
 fn session_usage_request(session_id: &str) -> acp::ExtRequest {
     acp::ExtRequest::new(
-        "deepseek-build/session/usage",
+        "open-build/session/usage",
         serde_json::value::to_raw_value(&serde_json::json!({ "sessionId": session_id }))
             .unwrap()
             .into(),
@@ -2142,7 +2142,7 @@ async fn ensure_plugin_registry_lazily_populates_snapshot() {
     use xai_grok_login::{AuthManager, GrokComConfig};
     use xai_grok_test_support::EnvGuard;
     let grok_home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", grok_home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", grok_home.path());
     let plugin_dir = tempfile::tempdir().unwrap();
     std::fs::write(
         plugin_dir.path().join("plugin.json"),
@@ -2167,7 +2167,7 @@ async fn ensure_plugin_registry_lazily_populates_snapshot() {
         "snapshot must start empty (boot discovery deferred past initialize)"
     );
     let list_req = acp::ExtRequest::new(
-        "deepseek-build/plugins/list",
+        "open-build/plugins/list",
         serde_json::value::to_raw_value(&serde_json::json!({ "sessionId": "no-such-session" }))
             .unwrap()
             .into(),
@@ -2209,7 +2209,7 @@ async fn ensure_plugin_registry_lazily_populates_snapshot() {
 /// Regression: the shared snapshot was built from the boot-time in-memory `[plugins]` config, which
 /// `config.toml` edits never refresh. A plugin toggled after the agent started (marketplace install,
 /// `grok plugin enable|disable`, a client editing the file) kept its boot-time `enabled` for
-/// session-less `deepseek-build/plugins/list` / `deepseek-build/skills/list` callers until restart, while per-session
+/// session-less `open-build/plugins/list` / `open-build/skills/list` callers until restart, while per-session
 /// registries, which read disk, were right. The shared rebuild must read disk too.
 ///
 /// Exercised through a project `.grok/config.toml` (merged by `resolve_effective_plugins_config` for
@@ -2261,8 +2261,8 @@ async fn shared_plugin_registry_snapshot_reads_plugins_config_from_disk() {
         "rebuild must take `disabled` from config on disk, not the boot-time config"
     );
 }
-/// Scaffolding for the session-less `deepseek-build/plugins/reload` regressions: a hermetic DEEPSEEK_BUILD_HOME, the
-/// folder-trust feature in its release-build default (`DEEPSEEK_BUILD_FOLDER_TRUST` unset), and an agent whose
+/// Scaffolding for the session-less `open-build/plugins/reload` regressions: a hermetic OPEN_BUILD_HOME, the
+/// folder-trust feature in its release-build default (`OPEN_BUILD_FOLDER_TRUST` unset), and an agent whose
 /// launch dir is `repo` (captured from the process cwd at construction, so callers hold `serial`).
 struct ReloadHarness {
     _env: Vec<xai_grok_test_support::EnvGuard>,
@@ -2277,8 +2277,8 @@ impl ReloadHarness {
         use xai_grok_test_support::EnvGuard;
         let home = tempfile::tempdir().unwrap();
         let env = vec![
-            EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path()),
-            EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST"),
+            EnvGuard::set("OPEN_BUILD_HOME", home.path()),
+            EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST"),
             EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0.0-sim"),
         ];
         let previous_cwd = std::env::current_dir().unwrap();
@@ -2305,7 +2305,7 @@ impl ReloadHarness {
     }
     async fn reload(&self) {
         let req = acp::ExtRequest::new(
-            "deepseek-build/plugins/reload",
+            "open-build/plugins/reload",
             serde_json::value::to_raw_value(&serde_json::json!({}))
                 .unwrap()
                 .into(),
@@ -2319,7 +2319,7 @@ fn write_plugin_manifest(dir: &std::path::Path, name: &str) {
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join("plugin.json"), format!(r#"{{"name": "{name}"}}"#)).unwrap();
 }
-/// Kill-switch ordering through the production session-less `deepseek-build/plugins/reload` path (no resident
+/// Kill-switch ordering through the production session-less `open-build/plugins/reload` path (no resident
 /// session, so the rebuild targets the launch dir). The folder-trust gate's cold-key backstop
 /// resolves WITHOUT remote settings and records a durable verdict; if it ran before the real-remote
 /// resolve, a cold launch dir under an org
@@ -2362,7 +2362,7 @@ async fn plugins_reload_resolves_real_remote_trust_before_reading_disk_config() 
         "kill-switched folder counts trusted, so the project [plugins].paths plugin must be discovered"
     );
 }
-/// A session-less `deepseek-build/plugins/reload` must re-resolve the launch dir's folder trust rather than
+/// A session-less `open-build/plugins/reload` must re-resolve the launch dir's folder trust rather than
 /// reuse the startup primer's memoized verdict. The primer records a point-in-time answer, and a
 /// no-configs launch dir yields a non-durable "trusted" allow; if repo-local plugin configs appear
 /// afterwards, a reload that reused that allow would grant them executable trust with no check.
@@ -2417,7 +2417,7 @@ async fn plugins_reload_rechecks_launch_dir_trust() {
 }
 /// The lazy boot build reads disk config through the folder-trust gate. It must not lean on the
 /// startup primer: with the gate on, a no-configs launch dir leaves the primer's allow non-durable
-/// (nothing recorded), so a later lazy build — reachable from a session-less `deepseek-build/plugins/list`
+/// (nothing recorded), so a later lazy build — reachable from a session-less `open-build/plugins/list`
 /// long after startup, once repo-local configs have appeared and remote settings have moved to the
 /// kill-switch — would hit the gate's cold-key backstop, which resolves WITHOUT remote settings and
 /// records a kill-switch-blind deny that no reconcile can lift.
@@ -2577,7 +2577,7 @@ async fn resident_activity_reports_needs_input_when_pending() {
     pending.lock().unwrap().clear();
     assert_eq!(agent.resident_activity(&sid), RosterActivity::Working);
 }
-/// Drain the agent gateway, returning the first `deepseek-build/sessions/changed` payload that carries an upserted entry.
+/// Drain the agent gateway, returning the first `open-build/sessions/changed` payload that carries an upserted entry.
 /// Unrelated notifications parse into an empty `RosterChanged` and are ignored.
 fn drain_roster_changed(
     rx: &mut tokio::sync::mpsc::UnboundedReceiver<xai_acp_lib::AcpClientMessage>,
@@ -2598,7 +2598,7 @@ fn drain_roster_changed(
     }
     found
 }
-/// A turn-boundary activity delta (`push_roster_activity_delta`) broadcasts an `deepseek-build/sessions/changed` upsert carrying the *overridden* activity.
+/// A turn-boundary activity delta (`push_roster_activity_delta`) broadcasts an `open-build/sessions/changed` upsert carrying the *overridden* activity.
 /// Every attached dashboard then reflects Working/Idle immediately instead of waiting out the roster poll's up-to-1s lag (turn-start/turn-end).
 /// The override matters because at turn-start the actor has not yet published `current_prompt_id`. A natural `resident_activity` read would emit `Idle` for a session that is in fact starting a turn.
 #[tokio::test]
@@ -2694,7 +2694,7 @@ fn check_nav_eligibility_from_sessions(
 #[tokio::test]
 async fn test_web_session_with_capability_is_eligible() {
     let sid = acp::SessionId::new("sess-web");
-    let mut handle = make_test_handle("model", false, Some("deepseek-build-web"));
+    let mut handle = make_test_handle("model", false, Some("open-build-web"));
     handle.code_nav_enabled = true;
     let sessions = [(sid.clone(), handle)].into();
     assert!(
@@ -2706,7 +2706,7 @@ async fn test_web_session_with_capability_is_eligible() {
 #[tokio::test]
 async fn test_tui_session_is_rejected() {
     let sid = acp::SessionId::new("sess-tui");
-    let mut handle = make_test_handle("model", false, Some("deepseek-build-tui"));
+    let mut handle = make_test_handle("model", false, Some("open-build-tui"));
     handle.code_nav_enabled = true;
     let sessions = [(sid.clone(), handle)].into();
     assert_eq!(
@@ -2719,7 +2719,7 @@ async fn test_tui_session_is_rejected() {
 #[tokio::test]
 async fn test_web_session_without_capability_is_rejected() {
     let sid = acp::SessionId::new("sess-web-no-cap");
-    let mut handle = make_test_handle("model", false, Some("deepseek-build-web"));
+    let mut handle = make_test_handle("model", false, Some("open-build-web"));
     handle.code_nav_enabled = false;
     let sessions = [(sid.clone(), handle)].into();
     assert_eq!(
@@ -2733,9 +2733,9 @@ async fn test_web_session_without_capability_is_rejected() {
 async fn test_leader_mode_two_sessions_stay_isolated() {
     let web_sid = acp::SessionId::new("web");
     let tui_sid = acp::SessionId::new("tui");
-    let mut web_handle = make_test_handle("model", false, Some("deepseek-build-web"));
+    let mut web_handle = make_test_handle("model", false, Some("open-build-web"));
     web_handle.code_nav_enabled = true;
-    let mut tui_handle = make_test_handle("model", false, Some("deepseek-build-tui"));
+    let mut tui_handle = make_test_handle("model", false, Some("open-build-tui"));
     tui_handle.code_nav_enabled = false;
     let sessions = [(web_sid.clone(), web_handle), (tui_sid.clone(), tui_handle)].into();
     assert!(
@@ -2753,7 +2753,7 @@ async fn test_leader_mode_two_sessions_stay_isolated() {
 #[tokio::test]
 async fn test_unknown_session_id_returns_session_required() {
     let known_sid = acp::SessionId::new("known");
-    let mut known_handle = make_test_handle("model", false, Some("deepseek-build-web"));
+    let mut known_handle = make_test_handle("model", false, Some("open-build-web"));
     known_handle.code_nav_enabled = true;
     let sessions = [(known_sid.clone(), known_handle)].into();
     let stale_sid = acp::SessionId::new("stale-or-evicted");
@@ -2983,7 +2983,7 @@ fn on_demand_enabled_from_remote_settings() {
 async fn auth_type_session_based_no_current_returns_session_token() {
     for method_id in [
         crate::agent::auth_method::CACHED_TOKEN_AUTH_METHOD_ID,
-        crate::agent::auth_method::GROK_COM_METHOD_ID,
+        crate::agent::auth_method::OPEN_BUILD_COM_METHOD_ID,
         crate::agent::auth_method::OIDC_METHOD_ID,
     ] {
         let agent = build_minimal_agent_for_tests();
@@ -3073,7 +3073,7 @@ fn build_agent_with_api_key_auth_disabled() -> MvpAgent {
 async fn cached_token_fallthrough_prefers_api_key_for_deployment_key() {
     use crate::agent::auth_method::{XAI_API_KEY_ENV_VAR, XAI_API_KEY_METHOD_ID};
     use xai_grok_test_support::EnvGuard;
-    let _lockdown = EnvGuard::unset("GROK_DISABLE_API_KEY_AUTH");
+    let _lockdown = EnvGuard::unset("OPEN_BUILD_DISABLE_API_KEY_AUTH");
     let _key = EnvGuard::set(XAI_API_KEY_ENV_VAR, "test-deployment-key");
     let agent = build_minimal_agent_for_tests();
     assert_eq!(
@@ -3091,9 +3091,9 @@ async fn cached_token_fallthrough_prefers_api_key_for_deployment_key() {
 #[tokio::test(flavor = "current_thread")]
 #[serial_test::serial]
 async fn cached_token_fallthrough_respects_kill_switch() {
-    use crate::agent::auth_method::{GROK_COM_METHOD_ID, XAI_API_KEY_ENV_VAR};
+    use crate::agent::auth_method::{OPEN_BUILD_COM_METHOD_ID, XAI_API_KEY_ENV_VAR};
     use xai_grok_test_support::EnvGuard;
-    let _lockdown = EnvGuard::unset("GROK_DISABLE_API_KEY_AUTH");
+    let _lockdown = EnvGuard::unset("OPEN_BUILD_DISABLE_API_KEY_AUTH");
     let _key = EnvGuard::set(XAI_API_KEY_ENV_VAR, "test-deployment-key");
     let agent = build_agent_with_api_key_auth_disabled();
     assert_eq!(
@@ -3101,7 +3101,7 @@ async fn cached_token_fallthrough_respects_kill_switch() {
             .cached_token_fallthrough_method_id()
             .as_ref()
             .map(|id| id.0.as_ref()),
-        Some(GROK_COM_METHOD_ID),
+        Some(OPEN_BUILD_COM_METHOD_ID),
         "disable_api_key_auth must keep the cached_token fallthrough on \
          interactive api.deepseek.com so XAI_API_KEY can't bypass forced IdP login",
     );
@@ -3112,10 +3112,10 @@ async fn cached_token_fallthrough_respects_kill_switch() {
 #[serial_test::serial]
 async fn cached_token_fallthrough_falls_to_grok_com_without_credentials() {
     use crate::agent::auth_method::{
-        GROK_COM_METHOD_ID, LEGACY_XAI_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR,
+        OPEN_BUILD_COM_METHOD_ID, LEGACY_XAI_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR,
     };
     use xai_grok_test_support::EnvGuard;
-    let _lockdown = EnvGuard::unset("GROK_DISABLE_API_KEY_AUTH");
+    let _lockdown = EnvGuard::unset("OPEN_BUILD_DISABLE_API_KEY_AUTH");
     let _new = EnvGuard::unset(XAI_API_KEY_ENV_VAR);
     let _legacy = EnvGuard::unset(LEGACY_XAI_API_KEY_ENV_VAR);
     let _vendor = EnvGuard::unset(VENDOR_API_KEY_ENV_VAR);
@@ -3125,7 +3125,7 @@ async fn cached_token_fallthrough_falls_to_grok_com_without_credentials() {
             .cached_token_fallthrough_method_id()
             .as_ref()
             .map(|id| id.0.as_ref()),
-        Some(GROK_COM_METHOD_ID),
+        Some(OPEN_BUILD_COM_METHOD_ID),
         "no API-key creds and no kill switch -> interactive api.deepseek.com login",
     );
 }
@@ -3142,7 +3142,7 @@ async fn auth_info_returns_profile_when_token_expired() {
     let resp = crate::extensions::auth::handle(
         &agent,
         &acp::ExtRequest::new(
-            "deepseek-build/auth/info",
+            "open-build/auth/info",
             std::sync::Arc::from(serde_json::value::to_raw_value(&serde_json::json!({})).unwrap()),
         ),
     )
@@ -3267,8 +3267,8 @@ fn search_index_env() -> (tempfile::TempDir, [xai_grok_test_support::EnvGuard; 2
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
     let guards = [
-        EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path()),
-        EnvGuard::unset("DEEPSEEK_BUILD_SESSION_SEARCH"),
+        EnvGuard::set("OPEN_BUILD_HOME", home.path()),
+        EnvGuard::unset("OPEN_BUILD_SESSION_SEARCH"),
     ];
     (home, guards)
 }
@@ -3277,7 +3277,7 @@ fn search_index_env() -> (tempfile::TempDir, [xai_grok_test_support::EnvGuard; 2
 async fn search_index_honors_the_session_search_feature() {
     let (_home, _env) = search_index_env();
     {
-        let _off = xai_grok_test_support::EnvGuard::set("DEEPSEEK_BUILD_SESSION_SEARCH", "0");
+        let _off = xai_grok_test_support::EnvGuard::set("OPEN_BUILD_SESSION_SEARCH", "0");
         let agent = build_agent_with_auth(xai_grok_login::GrokAuth::test_default());
         agent.decide_search_index();
         assert!(
@@ -3375,22 +3375,22 @@ fn parse_session_kind_matrix() {
     let cases: &[(&str, serde_json::Value, SessionKind)] = &[
         (
             "chat",
-            json!({"deepseek-build/session": {"kind": "chat"}}),
+            json!({"open-build/session": {"kind": "chat"}}),
             SessionKind::Chat,
         ),
         (
             "build",
-            json!({"deepseek-build/session": {"kind": "build"}}),
+            json!({"open-build/session": {"kind": "build"}}),
             SessionKind::Build,
         ),
         (
             "chat_malformed_sibling",
-            json!({"deepseek-build/session": {"kind": "chat", "facets": "not-a-map"}}),
+            json!({"open-build/session": {"kind": "chat", "facets": "not-a-map"}}),
             SessionKind::Chat,
         ),
         (
             "unknown_kind",
-            json!({"deepseek-build/session": {"kind": "frob"}}),
+            json!({"open-build/session": {"kind": "frob"}}),
             SessionKind::Build,
         ),
         ("absent", json!({}), SessionKind::Build),
@@ -3405,14 +3405,14 @@ fn reject_chat_kind_without_feature_errors_without_chat_feature() {
     use serde_json::json;
     assert!(
         reject_chat_kind_without_feature(
-            json!({"deepseek-build/session": {"kind": "chat"}}).as_object()
+            json!({"open-build/session": {"kind": "chat"}}).as_object()
         )
         .is_err()
     );
     assert!(reject_chat_kind_without_feature(None).is_ok());
     assert!(
         reject_chat_kind_without_feature(
-            json!({ "deepseek-build/session" : { "kind" : "build" } }).as_object()
+            json!({ "open-build/session" : { "kind" : "build" } }).as_object()
         )
         .is_ok()
     );
@@ -3487,7 +3487,7 @@ fn chat_new_session_model_state_matrix() {
         );
     }
 }
-/// A valid `deepseek-build/local_workspace` parses to ExistingWorkspace only.
+/// A valid `open-build/local_workspace` parses to ExistingWorkspace only.
 /// It never reads `envId` and never emits SandboxEnvironment.
 #[cfg(feature = "local-workspace")]
 #[test]
@@ -3504,7 +3504,7 @@ fn parse_session_computer_sessions_local_workspace_matrix() {
         (
             "attach_server_id_on_local",
             json!({
-                "deepseek-build/local_workspace": {
+                "open-build/local_workspace": {
                     "mode": "attach",
                     "server_id": "lw-attach-1",
                     "cwd": "/repo",
@@ -3516,11 +3516,11 @@ fn parse_session_computer_sessions_local_workspace_matrix() {
         (
             "attach_server_id_from_cloud_existing",
             json!({
-                "deepseek-build/local_workspace": {
+                "open-build/local_workspace": {
                     "mode": "attach",
                     "cwd": "/repo",
                 },
-                "deepseek-build/cloud_existing_workspace": {
+                "open-build/cloud_existing_workspace": {
                     "server_id": "lw-attach-2",
                     "cwd": "/repo-existing",
                 },
@@ -3531,7 +3531,7 @@ fn parse_session_computer_sessions_local_workspace_matrix() {
         (
             "own_with_server_id_ignores_envid",
             json!({
-                "deepseek-build/local_workspace": {
+                "open-build/local_workspace": {
                     "mode": "own",
                     "server_id": "lw-own-1",
                     "cwd": "/Users/me/src",
@@ -3543,7 +3543,7 @@ fn parse_session_computer_sessions_local_workspace_matrix() {
         (
             "own_without_server_id_no_sandbox_fallback",
             json!({
-                "deepseek-build/local_workspace": {
+                "open-build/local_workspace": {
                     "mode": "own",
                     "cwd": "/Users/me/src",
                 },
@@ -3554,7 +3554,7 @@ fn parse_session_computer_sessions_local_workspace_matrix() {
         (
             "invalid_mode_falls_through_to_envid",
             json!({
-                "deepseek-build/local_workspace": {
+                "open-build/local_workspace": {
                     "mode": "bogus",
                     "server_id": "lw-x",
                 },
@@ -3567,7 +3567,7 @@ fn parse_session_computer_sessions_local_workspace_matrix() {
         (
             "non_object_local_falls_through_to_envid",
             json!({
-                "deepseek-build/local_workspace": "not-an-object",
+                "open-build/local_workspace": "not-an-object",
                 "envId": "env-prod",
             }),
             Some(vec![ComputerSession::SandboxEnvironment {
@@ -3590,8 +3590,8 @@ fn parse_session_computer_sessions_local_workspace_matrix() {
 fn resolve_local_workspace_missing_server_id_fails_closed() {
     use serde_json::json;
     let meta = json!({
-        "deepseek-build/session": { "kind": "chat" },
-        "deepseek-build/local_workspace": {
+        "open-build/session": { "kind": "chat" },
+        "open-build/local_workspace": {
             "mode": "own",
             "cwd": "/repo",
         }
@@ -3676,12 +3676,12 @@ fn start_own_registers_and_stamps_server_id() {
         let server_id = handle.server_id.clone();
         let mut meta = acp::Meta::new();
         meta.insert(
-            "deepseek-build/local_workspace".into(),
+            "open-build/local_workspace".into(),
             serde_json::json!({"mode": "own", "cwd": "/tmp/repo"}),
         );
         stamp_server_id_into_meta(&mut meta, &server_id);
         assert_eq!(
-            meta.get("deepseek-build/local_workspace")
+            meta.get("open-build/local_workspace")
                 .and_then(|v| v.get("server_id"))
                 .and_then(|v| v.as_str()),
             Some(server_id.as_str())
@@ -4753,13 +4753,13 @@ async fn remove_session_releases_workspace_binding_and_side_maps() {
 #[test]
 fn ext_method_rewind_uses_local_dispatch_without_bridge() {
     use acp::Agent as _;
-    let _env = crate::env::EnvVarGuard::remove(crate::env::GROK_DISABLE_CUSTOM_BRIDGE_ENV);
+    let _env = crate::env::EnvVarGuard::remove(crate::env::OPEN_BUILD_DISABLE_CUSTOM_BRIDGE_ENV);
     run_local_for_bridge_test(|| async {
         let agent = build_minimal_agent_for_tests();
         let params = serde_json::json!({ "sessionId": "sess-local" });
         let err = agent
             .ext_method(acp::ExtRequest::new(
-                "deepseek-build/rewind/points",
+                "open-build/rewind/points",
                 std::sync::Arc::from(serde_json::value::to_raw_value(&params).unwrap()),
             ))
             .await
@@ -4944,7 +4944,7 @@ fn make_live_session_handle(
     tokio::sync::mpsc::UnboundedReceiver<TestSessionCommand>,
 ) {
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut handle = make_test_handle("test-model", false, Some("deepseek-build-tui"));
+    let mut handle = make_test_handle("test-model", false, Some("open-build-tui"));
     handle.cmd_tx = cmd_tx.clone();
     handle.info = crate::session::info::Info {
         id: sid.clone(),
@@ -4993,12 +4993,12 @@ fn spawn_active_work_actor(
         }
     });
 }
-/// Drive `deepseek-build/internal/evict_sessions` through the real `ext_notification` handler path (not the internal helper).
+/// Drive `open-build/internal/evict_sessions` through the real `ext_notification` handler path (not the internal helper).
 /// This matches how the leader server signals a client disconnect.
 async fn drive_disconnect(agent: &MvpAgent, sid: &acp::SessionId) {
     drive_disconnect_many(agent, &[sid]).await;
 }
-/// Like `drive_disconnect`, but evicts several sessions in a single `deepseek-build/internal/evict_sessions` notification.
+/// Like `drive_disconnect`, but evicts several sessions in a single `open-build/internal/evict_sessions` notification.
 /// That is the realistic shape of a real client disconnect.
 /// It is also the path that exercises `handle_evict_sessions`' concurrent `join_all` check pass followed by the sequential act pass.
 async fn drive_disconnect_many(agent: &MvpAgent, sids: &[&acp::SessionId]) {
@@ -5008,7 +5008,7 @@ async fn drive_disconnect_many(agent: &MvpAgent, sids: &[&acp::SessionId]) {
     let params_json = serde_json::value::to_raw_value(&params).unwrap();
     agent
         .ext_notification(acp::ExtNotification::new(
-            "deepseek-build/internal/evict_sessions",
+            "open-build/internal/evict_sessions",
             params_json.into(),
         ))
         .await
@@ -5039,30 +5039,30 @@ async fn ext_notification_forwards_each_queue_method_to_session_actor() {
     let session_id = sid.0.as_ref();
     let cases: [(&str, serde_json::Value); 7] = [
         (
-            "deepseek-build/queue/remove",
+            "open-build/queue/remove",
             serde_json::json!({
                 "sessionId": session_id,
                 "id": "p-remove",
                 "expectedVersion": 3,
-                "owner": "deepseek-build-tui",
+                "owner": "open-build-tui",
             }),
         ),
         (
-            "deepseek-build/queue/reorder",
+            "open-build/queue/reorder",
             serde_json::json!({
                 "sessionId": session_id,
                 "orderedIds": ["a", "b"],
             }),
         ),
         (
-            "deepseek-build/queue/clear",
+            "open-build/queue/clear",
             serde_json::json!({
                 "sessionId": session_id,
-                "clientIdentifier": "deepseek-build-desktop",
+                "clientIdentifier": "open-build-desktop",
             }),
         ),
         (
-            "deepseek-build/queue/edit",
+            "open-build/queue/edit",
             serde_json::json!({
                 "sessionId": session_id,
                 "id": "p-edit",
@@ -5071,24 +5071,24 @@ async fn ext_notification_forwards_each_queue_method_to_session_actor() {
             }),
         ),
         (
-            "deepseek-build/queue/interject",
+            "open-build/queue/interject",
             serde_json::json!({
                 "sessionId": session_id,
                 "id": "p-interject",
                 "expectedVersion": 2,
-                "owner": "deepseek-build-tui",
+                "owner": "open-build-tui",
                 "newText": "now",
             }),
         ),
         (
-            "deepseek-build/queue/hold_edit",
+            "open-build/queue/hold_edit",
             serde_json::json!({
                 "sessionId": session_id,
                 "id": "p-hold",
             }),
         ),
         (
-            "deepseek-build/queue/release_edit",
+            "open-build/queue/release_edit",
             serde_json::json!({
                 "sessionId": session_id,
                 "id": "p-release",
@@ -5106,7 +5106,7 @@ async fn ext_notification_forwards_each_queue_method_to_session_actor() {
         });
         match (method, cmd) {
             (
-                "deepseek-build/queue/remove",
+                "open-build/queue/remove",
                 SessionCommand::RemoveQueuedPrompt {
                     id,
                     expected_version,
@@ -5115,16 +5115,16 @@ async fn ext_notification_forwards_each_queue_method_to_session_actor() {
             ) => {
                 assert_eq!(id, "p-remove");
                 assert_eq!(expected_version, 3);
-                assert_eq!(owner.as_deref(), Some("deepseek-build-tui"));
+                assert_eq!(owner.as_deref(), Some("open-build-tui"));
             }
-            ("deepseek-build/queue/reorder", SessionCommand::ReorderQueue { ordered_ids }) => {
+            ("open-build/queue/reorder", SessionCommand::ReorderQueue { ordered_ids }) => {
                 assert_eq!(ordered_ids, vec!["a", "b"]);
             }
-            ("deepseek-build/queue/clear", SessionCommand::ClearQueue { owner }) => {
-                assert_eq!(owner.as_deref(), Some("deepseek-build-desktop"));
+            ("open-build/queue/clear", SessionCommand::ClearQueue { owner }) => {
+                assert_eq!(owner.as_deref(), Some("open-build-desktop"));
             }
             (
-                "deepseek-build/queue/edit",
+                "open-build/queue/edit",
                 SessionCommand::EditQueuedPrompt {
                     id,
                     new_text,
@@ -5136,7 +5136,7 @@ async fn ext_notification_forwards_each_queue_method_to_session_actor() {
                 assert_eq!(editor.as_deref(), Some("grok-vscode"));
             }
             (
-                "deepseek-build/queue/interject",
+                "open-build/queue/interject",
                 SessionCommand::InterjectQueuedPrompt {
                     id,
                     expected_version,
@@ -5146,13 +5146,13 @@ async fn ext_notification_forwards_each_queue_method_to_session_actor() {
             ) => {
                 assert_eq!(id, "p-interject");
                 assert_eq!(expected_version, 2);
-                assert_eq!(owner.as_deref(), Some("deepseek-build-tui"));
+                assert_eq!(owner.as_deref(), Some("open-build-tui"));
                 assert_eq!(new_text.as_deref(), Some("now"));
             }
-            ("deepseek-build/queue/hold_edit", SessionCommand::HoldEdit { id }) => {
+            ("open-build/queue/hold_edit", SessionCommand::HoldEdit { id }) => {
                 assert_eq!(id, "p-hold");
             }
-            ("deepseek-build/queue/release_edit", SessionCommand::ReleaseEdit { id }) => {
+            ("open-build/queue/release_edit", SessionCommand::ReleaseEdit { id }) => {
                 assert_eq!(id, "p-release");
             }
             (method, _) => {
@@ -5179,11 +5179,11 @@ async fn ext_notification_queue_rejects_unknown_method_missing_id_and_unknown_se
     let session_id = sid.0.as_ref();
     let negatives: [(&str, serde_json::Value); 9] = [
         (
-            "deepseek-build/queue/bogus",
+            "open-build/queue/bogus",
             serde_json::json!({ "sessionId": session_id, "id": "p1" }),
         ),
         (
-            "deepseek-build/queue/changed",
+            "open-build/queue/changed",
             serde_json::json!({
                 "sessionId": session_id,
                 "entries": [{
@@ -5196,31 +5196,31 @@ async fn ext_notification_queue_rejects_unknown_method_missing_id_and_unknown_se
             }),
         ),
         (
-            "deepseek-build/queue/hold_edit",
+            "open-build/queue/hold_edit",
             serde_json::json!({ "sessionId": session_id }),
         ),
         (
-            "deepseek-build/queue/release_edit",
+            "open-build/queue/release_edit",
             serde_json::json!({ "sessionId": session_id }),
         ),
         (
-            "deepseek-build/queue/remove",
+            "open-build/queue/remove",
             serde_json::json!({ "sessionId": session_id }),
         ),
         (
-            "deepseek-build/queue/edit",
+            "open-build/queue/edit",
             serde_json::json!({ "sessionId": session_id, "newText": "x" }),
         ),
         (
-            "deepseek-build/queue/edit",
+            "open-build/queue/edit",
             serde_json::json!({ "sessionId": session_id, "id": "p-edit" }),
         ),
         (
-            "deepseek-build/queue/interject",
+            "open-build/queue/interject",
             serde_json::json!({ "sessionId": session_id }),
         ),
         (
-            "deepseek-build/queue/hold_edit",
+            "open-build/queue/hold_edit",
             serde_json::json!({ "sessionId": "no-such-session", "id": "p1" }),
         ),
     ];
@@ -5246,7 +5246,7 @@ async fn ext_notification_queue_rejects_unknown_method_missing_id_and_unknown_se
     .expect("serialize");
     agent_empty
         .ext_notification(acp::ExtNotification::new(
-            "deepseek-build/queue/release_edit",
+            "open-build/queue/release_edit",
             params_json.into(),
         ))
         .await
@@ -5269,7 +5269,7 @@ async fn ext_notification_queue_edit_survives_dropped_actor_mailbox() {
     let params_json = serde_json::value::to_raw_value(&params).expect("serialize queue params");
     agent
         .ext_notification(acp::ExtNotification::new(
-            "deepseek-build/queue/hold_edit",
+            "open-build/queue/hold_edit",
             params_json.into(),
         ))
         .await
@@ -5582,7 +5582,7 @@ fn disconnect_keeps_the_workflow_session_and_evicts_the_idle_one() {
         );
     });
 }
-/// Mixed batch in a *single* `deepseek-build/internal/evict_sessions` notification, the realistic disconnect shape.
+/// Mixed batch in a *single* `open-build/internal/evict_sessions` notification, the realistic disconnect shape.
 /// This is the path that exercises `handle_evict_sessions`' `join_all` two-pass (concurrent `IsBusy` checks, then sequential act).
 /// One session's actor reports busy (kept resident, `Working`, no `Shutdown`); the other is idle (unloaded, `Dormant`, `Shutdown` sent). Each must get its own outcome with no cross-contamination between the concurrent check pass and the sequential act pass.
 #[test]
@@ -5799,7 +5799,7 @@ fn supervisor_reaps_panicked_resident_actor() {
 }
 /// The tier re-check work is single-flight across every caller: back-to-back gated initializes run at most one live check.
 /// An awaited authenticate-path check skips (rather than doubles or waits out) a check already wedged on a stalled subscription endpoint. Drives the exact block `initialize` runs when `tier_allowed` is false.
-/// The full `initialize` fires once-per-process DEEPSEEK_BUILD_HOME cleanup work that a unit test must not run against the developer's real home.
+/// The full `initialize` fires once-per-process OPEN_BUILD_HOME cleanup work that a unit test must not run against the developer's real home.
 pub(super) fn build_agent_with_auth_and_proxy(
     auth: xai_grok_login::GrokAuth,
     proxy_url: String,
@@ -5871,7 +5871,7 @@ fn reload_after_terminal_removal_starts_clean() {
     });
 }
 /// Build an agent whose gateway is wired to a live receiver.
-/// A test can observe (and answer) agent-to-client reverse-requests like the dormant `deepseek-build/folder_trust/request` round-trip.
+/// A test can observe (and answer) agent-to-client reverse-requests like the dormant `open-build/folder_trust/request` round-trip.
 fn build_agent_with_gateway_rx() -> (
     MvpAgent,
     tokio::sync::mpsc::UnboundedReceiver<xai_acp_lib::AcpClientMessage>,
@@ -5986,9 +5986,9 @@ fn subagent_spawn_context_reloads_project_definitions_after_trust_changes() {
 fn project_roles_personas_gated_via_resolve_and_record_chain() {
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = tempfile::tempdir().unwrap();
     git2::Repository::init(repo.path()).unwrap();
     write_project_subagent_definitions(repo.path());
@@ -6041,7 +6041,7 @@ fn project_roles_personas_gated_via_resolve_and_record_chain() {
         );
     });
 }
-/// Pull the next `deepseek-build/folder_trust/request` reverse-request off the gateway and answer it with `outcome`.
+/// Pull the next `open-build/folder_trust/request` reverse-request off the gateway and answer it with `outcome`.
 /// Returns the request's decoded params.
 async fn answer_folder_trust_request(
     gw_rx: &mut tokio::sync::mpsc::UnboundedReceiver<xai_acp_lib::AcpClientMessage>,
@@ -6056,7 +6056,7 @@ async fn answer_folder_trust_request(
     };
     assert_eq!(
         args.request.method.as_ref(),
-        "deepseek-build/folder_trust/request"
+        "open-build/folder_trust/request"
     );
     let params: serde_json::Value = serde_json::from_str(args.request.params.get()).unwrap();
     let resp: acp::ExtResponse = acp::ExtResponse::new(std::sync::Arc::from(
@@ -6071,9 +6071,9 @@ fn interactive_trust_prompt_grant_reloads_project_mcp() {
     use xai_grok_test_support::EnvGuard;
     use xai_grok_workspace::trust::{TrustStore, workspace_key};
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let repo_path = repo.path().to_path_buf();
     let remote = folder_trust_on();
@@ -6152,9 +6152,9 @@ fn interactive_trust_prompt_reject_keeps_gated() {
     use xai_grok_test_support::EnvGuard;
     use xai_grok_workspace::trust::{TrustStore, workspace_key};
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let repo_path = repo.path().to_path_buf();
     let remote = folder_trust_on();
@@ -6189,9 +6189,9 @@ fn interactive_trust_prompt_reject_keeps_gated() {
 fn interactive_trust_prompt_dormant_when_feature_off() {
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let repo_path = repo.path().to_path_buf();
     let remote = crate::util::config::RemoteSettings {
@@ -6219,9 +6219,9 @@ fn interactive_trust_prompt_dormant_when_feature_off() {
 fn interactive_trust_prompt_no_request_without_capability() {
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let repo_path = repo.path().to_path_buf();
     let remote = folder_trust_on();
@@ -6247,9 +6247,9 @@ fn interactive_trust_prompt_client_error_fails_closed() {
     use xai_grok_test_support::EnvGuard;
     use xai_grok_workspace::trust::{TrustStore, workspace_key};
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let repo_path = repo.path().to_path_buf();
     let remote = folder_trust_on();
@@ -6288,9 +6288,9 @@ fn interactive_trust_prompt_client_error_fails_closed() {
 fn interactive_trust_prompt_dedups_same_workspace() {
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let repo_path = repo.path().to_path_buf();
     let remote = folder_trust_on();
@@ -6362,9 +6362,9 @@ async fn drain_reload_commands(
 fn interactive_trust_prompt_reloads_all_same_workspace_sessions() {
     use xai_grok_test_support::EnvGuard;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let root = repo.path().to_path_buf();
     let subdir = root.join("sub");
@@ -6424,9 +6424,9 @@ fn interactive_trust_prompt_reprompts_after_untrust() {
     use xai_grok_test_support::EnvGuard;
     use xai_hooks_plugins_types::HooksAction;
     let home = tempfile::tempdir().unwrap();
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _env = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let _sim = EnvGuard::set(xai_grok_version::TEST_VERSION_ENV, "0.0-sim");
-    let _flag = EnvGuard::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+    let _flag = EnvGuard::unset("OPEN_BUILD_FOLDER_TRUST");
     let repo = repo_with_project_mcp_server();
     let repo_path = repo.path().to_path_buf();
     let remote = folder_trust_on();

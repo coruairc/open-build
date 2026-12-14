@@ -1,4 +1,4 @@
-//! `deepseek-build/privacy/setCodingDataRetention` extension handler.
+//! `open-build/privacy/setCodingDataRetention` extension handler.
 //!
 //! PUTs the new opt-out flag to model-proxy and updates local auth state to match.
 //! The local update only refreshes the cached copy, so its errors are ignored.
@@ -12,7 +12,7 @@ use crate::agent::MvpAgent;
 #[tracing::instrument(skip_all, fields(method = %args.method))]
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        "deepseek-build/privacy/setCodingDataRetention" => handle_set(agent, args).await,
+        "open-build/privacy/setCodingDataRetention" => handle_set(agent, args).await,
         _ => Err(acp::Error::method_not_found()),
     }
 }
@@ -29,7 +29,7 @@ async fn handle_set(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     let auth = agent.auth_manager.auth().await.map_err(|e| {
         tracing::warn!(error = %e, "privacy: auth resolution failed");
         acp::Error::auth_required()
-            .data("Authentication required. Run `deepseek-build login` to re-authenticate.")
+            .data("Authentication required. Run `open-build login` to re-authenticate.")
     })?;
 
     let proxy_url = agent.cfg.borrow().endpoints.proxy_url();
@@ -50,7 +50,7 @@ async fn handle_set(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
 
     let resp = client
         .put(&url)
-        .header("x-deepseek-build-client-version", xai_grok_version::VERSION)
+        .header("x-open-build-client-version", xai_grok_version::VERSION)
         .header(
             crate::http::CLIENT_MODE_HEADER,
             crate::http::process_client_mode(),

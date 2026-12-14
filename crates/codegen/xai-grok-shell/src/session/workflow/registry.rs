@@ -344,7 +344,7 @@ pub(crate) fn resolve_by_path(
     if !in_project && !in_user_or_session {
         return Err(ResolveError::UntrustedPath {
             path: candidate.display().to_string(),
-            reason: "outside the project, deepseek-build home, and session workflow runs".into(),
+            reason: "outside the project, open-build home, and session workflow runs".into(),
         });
     }
 
@@ -763,7 +763,7 @@ mod tests {
     fn deepseek_project_workflow_wins_over_legacy_grok_same_name() {
         let dir = tempfile::tempdir().unwrap();
         git2::Repository::init(dir.path()).unwrap();
-        for (name, label) in [(".deepseek", "current"), (".grok", "legacy")] {
+        for (name, label) in [(".ob", "current"), (".grok", "legacy")] {
             let workflows = dir.path().join(name).join("workflows");
             std::fs::create_dir_all(&workflows).unwrap();
             std::fs::write(
@@ -779,7 +779,7 @@ mod tests {
         let resolved = registry.resolve_by_name("dup").unwrap();
         assert_eq!(
             "current", resolved.meta.description,
-            "`.deepseek/workflows` must win over `.grok/workflows`"
+            "`.ob/workflows` must win over `.grok/workflows`"
         );
     }
 

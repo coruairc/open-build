@@ -17,16 +17,16 @@ fn home() -> &'static std::path::Path {
     static HOME: OnceLock<(tempfile::TempDir, EnvGuard)> = OnceLock::new();
     HOME.get_or_init(|| {
         let dir = tempfile::TempDir::new().unwrap();
-        let guard = EnvGuard::set("DEEPSEEK_BUILD_HOME", dir.path());
+        let guard = EnvGuard::set("OPEN_BUILD_HOME", dir.path());
         (dir, guard)
     })
     .0
     .path()
 }
 
-/// `start_if_enabled` is the only way to get a manager, so the test calls it with `DEEPSEEK_BUILD_SESSION_SEARCH` left at its default.
+/// `start_if_enabled` is the only way to get a manager, so the test calls it with `OPEN_BUILD_SESSION_SEARCH` left at its default.
 fn start_index() -> SearchIndexManager {
-    let _default_on = EnvGuard::unset("DEEPSEEK_BUILD_SESSION_SEARCH");
+    let _default_on = EnvGuard::unset("OPEN_BUILD_SESSION_SEARCH");
     match start_if_enabled(&xai_grok_shell::agent::config::Config::default()) {
         SearchIndex::Started(index) => index,
         SearchIndex::Off { reason } => {

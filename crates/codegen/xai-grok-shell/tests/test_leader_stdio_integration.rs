@@ -1172,7 +1172,7 @@ async fn test_set_model_broadcasts_to_session_subscribers() {
     // Two TUIs connected to the same leader, sharing one session.
     let mut invoker = LeaderClient::connect(
         sock_path.clone(),
-        "deepseek-build-tui-A",
+        "open-build-tui-A",
         ClientMode::Stdio,
         ClientCapabilities::default(),
     )
@@ -1180,7 +1180,7 @@ async fn test_set_model_broadcasts_to_session_subscribers() {
     .unwrap();
     let mut follower = LeaderClient::connect(
         sock_path,
-        "deepseek-build-tui-B",
+        "open-build-tui-B",
         ClientMode::Stdio,
         ClientCapabilities::default(),
     )
@@ -1232,7 +1232,7 @@ async fn test_set_model_broadcasts_to_session_subscribers() {
     // The `SetSessionModelResponse`, routed by the leader to the invoker only via namespaced-id matching.
     // Order matters: `model_switch::apply` fires the broadcast BEFORE the response, so it arrives at each subscriber's recv() first
     let broadcast = format!(
-        r#"{{"jsonrpc":"2.0","method":"deepseek-build/session_notification","params":{{"sessionId":"{}","update":{{"sessionUpdate":"model_changed","model_id":"deepseek-4","reasoning_effort":"high"}}}}}}"#,
+        r#"{{"jsonrpc":"2.0","method":"open-build/session_notification","params":{{"sessionId":"{}","update":{{"sessionUpdate":"model_changed","model_id":"deepseek-4","reasoning_effort":"high"}}}}}}"#,
         shared_sid
     );
     response_tx.send(broadcast.clone()).unwrap();
@@ -1250,7 +1250,7 @@ async fn test_set_model_broadcasts_to_session_subscribers() {
         .expect("timeout waiting for broadcast on invoker")
         .expect("invoker channel closed");
     let inv1: serde_json::Value = serde_json::from_str(&invoker_msg1).unwrap();
-    assert_eq!(inv1["method"], "deepseek-build/session_notification");
+    assert_eq!(inv1["method"], "open-build/session_notification");
     assert_eq!(inv1["params"]["sessionId"], shared_sid);
     assert_eq!(inv1["params"]["update"]["sessionUpdate"], "model_changed");
     assert_eq!(inv1["params"]["update"]["model_id"], "deepseek-4");
@@ -1278,7 +1278,7 @@ async fn test_set_model_broadcasts_to_session_subscribers() {
         )
         .expect("follower channel closed");
     let f: serde_json::Value = serde_json::from_str(&follower_msg).unwrap();
-    assert_eq!(f["method"], "deepseek-build/session_notification");
+    assert_eq!(f["method"], "open-build/session_notification");
     assert_eq!(f["params"]["sessionId"], shared_sid);
     assert_eq!(f["params"]["update"]["sessionUpdate"], "model_changed");
     assert_eq!(f["params"]["update"]["model_id"], "deepseek-4");
@@ -1434,7 +1434,7 @@ async fn test_cancel_prompt_id_meta_passes_through_with_two_clients() {
 
     let client_a = LeaderClient::connect(
         sock_path.clone(),
-        "deepseek-build-pager",
+        "open-build-pager",
         ClientMode::Stdio,
         ClientCapabilities::default(),
     )
@@ -1442,7 +1442,7 @@ async fn test_cancel_prompt_id_meta_passes_through_with_two_clients() {
     .unwrap();
     let client_b = LeaderClient::connect(
         sock_path,
-        "deepseek-build-pager",
+        "open-build-pager",
         ClientMode::Stdio,
         ClientCapabilities::default(),
     )
@@ -1711,7 +1711,7 @@ async fn test_session_ownership_cleanup_on_disconnect() {
 
     // client2 should NOT receive the dead-session notification.
     // Send a second notification without a sessionId; this one SHOULD arrive via fallback routing, proving client2 is alive and connected
-    let probe = r#"{"jsonrpc":"2.0","method":"deepseek-build/probe","params":{"ping":true}}"#;
+    let probe = r#"{"jsonrpc":"2.0","method":"open-build/probe","params":{"ping":true}}"#;
     response_tx.send(probe.to_string()).unwrap();
 
     let recv = tokio::time::timeout(Duration::from_secs(2), client2.recv())
@@ -1738,7 +1738,7 @@ async fn test_code_nav_capable_client_gets_true_injected_into_session_new() {
     // Web client that advertised code-nav capability during registration.
     let web_client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-web",
+        "open-build-web",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: true,
@@ -1774,7 +1774,7 @@ async fn test_non_code_nav_client_gets_false_injected_into_session_new() {
     // TUI client with no code-nav capability.
     let tui_client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: false,
@@ -1812,7 +1812,7 @@ async fn test_leader_code_nav_client_isolation() {
     // Web client with code-nav capability.
     let web_client = LeaderClient::connect(
         sock_path.clone(),
-        "deepseek-build-web",
+        "open-build-web",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: true,
@@ -1825,7 +1825,7 @@ async fn test_leader_code_nav_client_isolation() {
     // TUI client without code-nav capability.
     let tui_client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: false,
@@ -1872,7 +1872,7 @@ async fn test_code_nav_capability_injected_into_session_load() {
 
     let web_client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-web",
+        "open-build-web",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: true,
@@ -1899,7 +1899,7 @@ async fn test_code_nav_capability_injected_into_session_load() {
     cancel.cancel();
 }
 
-/// Verify that an `deepseek-build/code/status` extension request is forwarded to the agent with the correct method, sessionId, and cwd in the params.
+/// Verify that an `open-build/code/status` extension request is forwarded to the agent with the correct method, sessionId, and cwd in the params.
 /// This tests the routing boundary between leader and agent for code-nav extension requests without requiring a live agent.
 #[tokio::test]
 async fn test_code_status_ext_request_forwarded_to_agent() {
@@ -1908,7 +1908,7 @@ async fn test_code_status_ext_request_forwarded_to_agent() {
 
     let web_client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-web",
+        "open-build-web",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: true,
@@ -1918,15 +1918,15 @@ async fn test_code_status_ext_request_forwarded_to_agent() {
     .await
     .unwrap();
 
-    // Send deepseek-build/code/status with a sessionId; the leader must forward it to the agent
-    let status_req = r#"{"jsonrpc":"2.0","id":42,"method":"extensions/ext","params":{"method":"deepseek-build/code/status","params":{"sessionId":"sess-web-1","cwd":"/repo"}}}"#;
+    // Send open-build/code/status with a sessionId; the leader must forward it to the agent
+    let status_req = r#"{"jsonrpc":"2.0","id":42,"method":"extensions/ext","params":{"method":"open-build/code/status","params":{"sessionId":"sess-web-1","cwd":"/repo"}}}"#;
     web_client.send(status_req.to_string()).unwrap();
 
     let forwarded = acp_rx.recv().await.unwrap();
     let json: serde_json::Value = serde_json::from_str(&forwarded).unwrap();
 
     assert_eq!(json["method"], "extensions/ext");
-    assert_eq!(json["params"]["method"], "deepseek-build/code/status");
+    assert_eq!(json["params"]["method"], "open-build/code/status");
     assert_eq!(json["params"]["params"]["sessionId"], "sess-web-1");
     assert_eq!(json["params"]["params"]["cwd"], "/repo");
 
@@ -2142,7 +2142,7 @@ async fn test_connect_waits_for_leader_ready() {
     let connect_start = tokio::time::Instant::now();
     let mut client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientMode::Stdio,
         ClientCapabilities::default(),
     )
@@ -2194,7 +2194,7 @@ async fn test_connect_waits_for_leader_ready() {
 
 // ── Version mismatch notification ────────────────────────────────────
 
-/// A connected client receives `deepseek-build/leader/version_mismatch` when its `client_version` differs from the leader's version.
+/// A connected client receives `open-build/leader/version_mismatch` when its `client_version` differs from the leader's version.
 /// Uses `leader_version_override` so the test bypasses the `"unknown"` constant that appears in dev builds where `VERSION_WITH_COMMIT` is not set.
 #[tokio::test]
 async fn test_version_mismatch_notification_sent_to_client() {
@@ -2260,7 +2260,7 @@ async fn test_version_mismatch_notification_sent_to_client() {
         .expect("channel closed");
 
     let json: serde_json::Value = serde_json::from_str(&msg).unwrap();
-    assert_eq!(json["method"], "deepseek-build/leader/version_mismatch");
+    assert_eq!(json["method"], "open-build/leader/version_mismatch");
     assert_eq!(json["params"]["clientVersion"], "test-client-0.1.157");
     assert_eq!(json["params"]["leaderVersion"], "test-leader-0.1.150");
 
@@ -2570,7 +2570,7 @@ async fn test_initialize_injected_when_not_first_message() {
 
     let client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientMode::Stdio,
         ClientCapabilities::default(),
     )
@@ -2601,7 +2601,7 @@ async fn test_initialize_injected_when_not_first_message() {
         .and_then(|v| v.as_str());
     assert_eq!(
         client_id,
-        Some("deepseek-build-tui"),
+        Some("open-build-tui"),
         "clientIdentifier must be injected into initialize even when it is not the first message"
     );
 
@@ -2619,7 +2619,7 @@ async fn test_leader_code_nav_isolation_end_to_end() {
     // Web client with code-nav capability.
     let web_client = LeaderClient::connect(
         sock_path.clone(),
-        "deepseek-build-web",
+        "open-build-web",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: true,
@@ -2632,7 +2632,7 @@ async fn test_leader_code_nav_isolation_end_to_end() {
     // TUI client without code-nav capability.
     let tui_client = LeaderClient::connect(
         sock_path,
-        "deepseek-build-tui",
+        "open-build-tui",
         ClientMode::Stdio,
         ClientCapabilities {
             code_nav_enabled: false,
@@ -2661,16 +2661,13 @@ async fn test_leader_code_nav_isolation_end_to_end() {
         serde_json::json!(false)
     );
 
-    // Web client sends deepseek-build/code/status
-    let status_with_session = r#"{"jsonrpc":"2.0","id":10,"method":"extensions/ext","params":{"method":"deepseek-build/code/status","params":{"sessionId":"web-session","cwd":"/repo"}}}"#;
+    // Web client sends open-build/code/status
+    let status_with_session = r#"{"jsonrpc":"2.0","id":10,"method":"extensions/ext","params":{"method":"open-build/code/status","params":{"sessionId":"web-session","cwd":"/repo"}}}"#;
     web_client.send(status_with_session.to_string()).unwrap();
 
     let status_fwd = acp_rx.recv().await.unwrap();
     let status_json: serde_json::Value = serde_json::from_str(&status_fwd).unwrap();
-    assert_eq!(
-        status_json["params"]["method"],
-        "deepseek-build/code/status"
-    );
+    assert_eq!(status_json["params"]["method"], "open-build/code/status");
     assert_eq!(status_json["params"]["params"]["sessionId"], "web-session");
 
     web_client.cancel();
@@ -2861,7 +2858,7 @@ async fn raw_recv_acp(reader: &mut tokio::io::ReadHalf<UnixStream>) -> serde_jso
 }
 
 /// Count `unified.jsonl` orphan-drop entries for `request_id`. Namespaced request ids are unique per process (global `ClientId` counter). The pid filter fences off other test processes appending to the same shared log.
-/// This binary does not sandbox DEEPSEEK_BUILD_HOME, so on a dev machine these entries land in the real `~/.grok` log — accepted: the server already writes `leader.client.*` lines there from every test in this file, and the pid+request-id fence keeps the counting sound regardless of what else is in the file. (Bazel sandboxes HOME, so CI writes stay test-scoped.)
+/// This binary does not sandbox OPEN_BUILD_HOME, so on a dev machine these entries land in the real `~/.grok` log — accepted: the server already writes `leader.client.*` lines there from every test in this file, and the pid+request-id fence keeps the counting sound regardless of what else is in the file. (Bazel sandboxes HOME, so CI writes stay test-scoped.)
 fn orphan_log_count(request_id: &str) -> usize {
     let Some(bytes) = xai_grok_telemetry::unified_log::snapshot_log() else {
         return 0;
@@ -2961,7 +2958,7 @@ async fn test_hung_agent_leaves_transport_healthy_and_forwards_cancel() {
     assert_eq!(cancel_json["method"], "session/cancel");
 
     // Unrelated traffic still round-trips on the same connection.
-    let probe = r#"{"jsonrpc":"2.0","method":"deepseek-build/probe","params":{"ping":true}}"#;
+    let probe = r#"{"jsonrpc":"2.0","method":"open-build/probe","params":{"ping":true}}"#;
     response_tx.send(probe.to_string()).unwrap();
     let recv = tokio::time::timeout(Duration::from_secs(2), client.recv())
         .await

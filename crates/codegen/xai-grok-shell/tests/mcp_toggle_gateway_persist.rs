@@ -1,4 +1,4 @@
-//! E2E: a gateway-connector enable via `deepseek-build/mcp/toggle` must propagate a failed
+//! E2E: a gateway-connector enable via `open-build/mcp/toggle` must propagate a failed
 //! `disabled_mcp_servers` clear as an error, like the local-server sibling (PersistFailed).
 
 mod acp_harness;
@@ -13,7 +13,7 @@ use serde_json::json;
 fn gateway_toggle_propagates_failed_enable_persist() {
     acp_harness::run_agent_test(|cwd, _server| async move {
         let grok_home = std::path::PathBuf::from(
-            std::env::var("DEEPSEEK_BUILD_HOME").expect("harness sets DEEPSEEK_BUILD_HOME"),
+            std::env::var("OPEN_BUILD_HOME").expect("harness sets OPEN_BUILD_HOME"),
         );
 
         let (conn, _init) = connect_and_auth(AutoApproveClient, "gateway-persist-test").await;
@@ -35,7 +35,7 @@ fn gateway_toggle_propagates_failed_enable_persist() {
         let err = tokio::time::timeout(
             RPC_TIMEOUT,
             conn.ext_method(acp::ExtRequest::new(
-                "deepseek-build/mcp/toggle",
+                "open-build/mcp/toggle",
                 Arc::from(params),
             )),
         )

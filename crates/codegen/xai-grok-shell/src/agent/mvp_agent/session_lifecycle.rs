@@ -570,7 +570,7 @@ impl MvpAgent {
             .await
             .unwrap_or(true)
     }
-    /// Counts for `deepseek-build/debug/agent`, including maps outside the registry.
+    /// Counts for `open-build/debug/agent`, including maps outside the registry.
     pub(crate) async fn registry_snapshot(&self) -> RegistrySnapshot {
         let subagents =
             xai_grok_tools::implementations::grok_build::task::backend::ChannelBackend::new(
@@ -608,7 +608,7 @@ impl MvpAgent {
         }
     }
 }
-/// Field names are the wire contract of `deepseek-build/debug/agent`'s `registries` object; each maps to the same-named registry.
+/// Field names are the wire contract of `open-build/debug/agent`'s `registries` object; each maps to the same-named registry.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct RegistrySnapshot {
     pub sessions: usize,

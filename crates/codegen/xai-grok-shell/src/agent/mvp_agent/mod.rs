@@ -78,7 +78,7 @@ use tokio_util::sync::CancellationToken;
 use xai_grok_paths::AbsPathBuf;
 use xai_grok_workspace::session::git::GitDiscoveryResult;
 use xai_hunk_tracker::HunkTrackerActor;
-/// Hard-error message for legacy Direct hub-bind sessions (`deepseek-build/cloud_server_id`).
+/// Hard-error message for legacy Direct hub-bind sessions (`open-build/cloud_server_id`).
 pub(crate) const DIRECT_HUB_CLOUD_REMOVED_MSG: &str = "Direct hub cloud removed; use Gateway (envId or existing-workspace attach)";
 /// Reject session `_meta` that still requests Direct hub bind.
 ///
@@ -86,7 +86,7 @@ pub(crate) const DIRECT_HUB_CLOUD_REMOVED_MSG: &str = "Direct hub cloud removed;
 pub(crate) fn reject_direct_hub_cloud_meta(
     session_meta: Option<&acp::Meta>,
 ) -> Result<(), acp::Error> {
-    if session_meta.and_then(|m| m.get("deepseek-build/cloud_server_id")).is_some() {
+    if session_meta.and_then(|m| m.get("open-build/cloud_server_id")).is_some() {
         return Err(acp::Error::invalid_params().data(DIRECT_HUB_CLOUD_REMOVED_MSG));
     }
     Ok(())
@@ -152,7 +152,7 @@ pub(crate) fn jwt_claim_matches_user_subscription_tier(
 }
 /// ACP `_meta` key for the intent to run a chat session on a local workspace (pager stamps it on chat create).
 #[cfg(feature = "local-workspace")]
-const LOCAL_WORKSPACE_META_KEY: &str = "deepseek-build/local_workspace";
+const LOCAL_WORKSPACE_META_KEY: &str = "open-build/local_workspace";
 /// True when `_meta` carries a valid local-workspace intent object (`mode` is `"own"` or `"attach"`).
 #[cfg(feature = "local-workspace")]
 fn local_workspace_intent_present(meta: Option<&acp::Meta>) -> bool {
@@ -260,13 +260,13 @@ impl BridgeAttach {
         !matches!(self, Self::NotAttached)
     }
 }
-/// Parse `_meta["deepseek-build/session"].kind` into [`SessionKind`]; absent, unknown, or malformed maps to `Build`.
+/// Parse `_meta["open-build/session"].kind` into [`SessionKind`]; absent, unknown, or malformed maps to `Build`.
 fn parse_session_kind(
     meta: Option<&acp::Meta>,
 ) -> crate::session::unified_list::SessionKind {
     use crate::session::unified_list::SessionKind;
     use serde::Deserialize;
-    meta.and_then(|m| m.get("deepseek-build/session"))
+    meta.and_then(|m| m.get("open-build/session"))
         .and_then(|s| s.get("kind"))
         .and_then(|k| SessionKind::deserialize(k).ok())
         .unwrap_or(SessionKind::Build)
@@ -339,7 +339,7 @@ fn chat_new_session_model_state(
     state
 }
 /// `initialize` response `_meta` key advertising `pluginDirs` support.
-pub(crate) const SESSION_PLUGIN_DIRS_CAPABILITY_KEY: &str = "deepseek-build/pluginDirs";
+pub(crate) const SESSION_PLUGIN_DIRS_CAPABILITY_KEY: &str = "open-build/pluginDirs";
 /// Thin chat-kind profile shared by [`MvpAgent::load_chat_session`] and chat-kind `session/new`.
 /// Noop persistence, no MCP, no client FS / terminal / code-nav.
 /// Keeps spawn options from drifting between new and load.
@@ -392,7 +392,7 @@ fn parse_no_replay(meta: Option<&acp::Meta>) -> bool {
     meta.and_then(|m| m.get("noReplay")).and_then(|v| v.as_bool()).unwrap_or(false)
 }
 /// Insert `key`/`value` into a notification's `_meta`, creating the map if absent.
-/// Used to stamp `deepseek-build/leaderClientId` onto replay notifications so the leader can unicast them to the loading client only.
+/// Used to stamp `open-build/leaderClientId` onto replay notifications so the leader can unicast them to the loading client only.
 /// See `forward_raw_replay_line`.
 fn stamp_meta_value(meta: &mut Option<acp::Meta>, key: &str, value: &serde_json::Value) {
     meta.get_or_insert_with(acp::Meta::new).insert(key.to_string(), value.clone());
@@ -405,7 +405,7 @@ fn mark_as_replay(
     let obj = meta.get_or_insert_with(acp::Meta::new);
     obj.insert("isReplay".to_string(), is_replay);
     if let Some(persist) = persist_data {
-        obj.insert("deepseek-build/persist".to_string(), persist.clone());
+        obj.insert("open-build/persist".to_string(), persist.clone());
     }
 }
 /// Typed `_meta` payload for `PromptResponse`.
@@ -515,7 +515,7 @@ pub(crate) fn build_prompt_response_meta(
     };
     serde_json::to_value(meta).expect("PromptResponseMeta is always serializable")
 }
-/// Typed payload for the `deepseek-build/settings/update` notification sent to pager clients after remote settings are refreshed on `/new`.
+/// Typed payload for the `open-build/settings/update` notification sent to pager clients after remote settings are refreshed on `/new`.
 ///
 /// Keeping this as a `#[derive(Serialize)]` struct gives compile-time contract safety between the shell and the pager deserializer.
 #[derive(serde::Serialize)]
@@ -626,17 +626,17 @@ pub struct MvpAgent {
     pub(crate) auth_manager: Arc<AuthManager>,
     pub(crate) models_manager: crate::agent::model_catalog::ModelsManager,
     /// Single-flight guard for interactive login (device poll / loopback wait).
-    /// Owns the active attempt's cancel token and its code/url channels; a new `authenticate` or `deepseek-build/auth/cancel` cancels the prior attempt.
+    /// Owns the active attempt's cancel token and its code/url channels; a new `authenticate` or `open-build/auth/cancel` cancels the prior attempt.
     pub(crate) interactive_auth: xai_grok_login::single_flight::AuthSingleFlight,
     /// Client type. LEADER-SAFE(init-once): set once during `initialize` from `_meta.clientIdentifier` (injected by the IPC server in leader mode).
     /// **Known limitation (leader mode)**: with multiple concurrent clients, the last `initialize` call wins and overwrites the global value.
     /// Per-client telemetry attribution (AB experiments, analytics, worktree-pool eligibility) then uses whichever client most recently initialized. That may not be the client that owns the current session. This is considered acceptable because `client_type` is used only for non-safety-critical telemetry and experiment filtering.
     client_type: RefCell<ClientType>,
-    /// Whether the current client advertised `deepseek-build/codeNavigation.enabled`.
+    /// Whether the current client advertised `open-build/codeNavigation.enabled`.
     /// Updated on every `initialize()` call, with the same last-client-wins rule as `client_type`.
     /// Using `Cell<bool>` (not `RefCell`) so `.get()` is a plain copy with no borrow that could be held across an await point.
     code_nav_enabled: std::cell::Cell<bool>,
-    /// Whether the current client advertised `deepseek-build/folderTrust.interactive` (it can render the interactive folder-trust prompt). Set on every `initialize()` (last-client-wins, like `code_nav_enabled`).
+    /// Whether the current client advertised `open-build/folderTrust.interactive` (it can render the interactive folder-trust prompt). Set on every `initialize()` (last-client-wins, like `code_nav_enabled`).
     /// Gates the DORMANT agent-to-client trust round-trip in `new_session`/`load_session`. `Cell<bool>` so `.get()` is a borrow-free copy across await points.
     interactive_trust_client: std::cell::Cell<bool>,
     /// Workspaces (canonical `workspace_key`) already prompted/decided for the interactive folder-trust round-trip this process. Dedups re-prompts on `load_session` reconnect and concurrent same-workspace sessions.
@@ -722,7 +722,7 @@ pub struct MvpAgent {
     /// Shared plugin registry handle.
     pub(crate) plugin_registry_handle: xai_grok_agent::plugins::SharedPluginRegistryHandle,
     /// One-shot guard for the lazy launch-dir population of `plugin_registry_handle`. Boot-time plugin discovery is deferred past ACP `initialize`, so the shared snapshot starts empty.
-    /// The walk (cwd to git root, plus user and marketplace dirs) stalled deepseek-build-desktop's first `initialize`.
+    /// The walk (cwd to git root, plus user and marketplace dirs) stalled open-build-desktop's first `initialize`.
     /// It is built once on the first session-creating call via [`Self::ensure_plugin_registry`]; this flag keeps that to a single discovery walk.
     plugin_registry_initialized: std::cell::Cell<bool>,
     /// Single-flight guard for [`spawn_post_unblock_jwt_and_catalog_retry`]. After a free-to-paid unblock the JWT may still lack a `tier` claim for several seconds.
@@ -992,7 +992,7 @@ struct AuthRequestMeta {
     #[serde(default)]
     force_interactive: bool,
     /// Pager auth `request_seq` for this attempt.
-    /// Scopes `deepseek-build/auth/cancel` so a delayed cancel cannot tear down a successor login.
+    /// Scopes `open-build/auth/cancel` so a delayed cancel cannot tear down a successor login.
     #[serde(default)]
     request_seq: Option<u64>,
 }
@@ -1048,7 +1048,7 @@ pub(crate) fn resolve_subagent_rate_limit_max_attempts(
 }
 pub(crate) fn subagent_rate_limit_max_attempts_env() -> Option<u32> {
     parse_subagent_rate_limit_max_attempts(
-        std::env::var("DEEPSEEK_BUILD_SUBAGENT_RATE_LIMIT_MAX_ATTEMPTS").ok().as_deref(),
+        std::env::var("OPEN_BUILD_SUBAGENT_RATE_LIMIT_MAX_ATTEMPTS").ok().as_deref(),
     )
 }
 /// Empty is unset; an invalid value (non-numeric, negative, or overflowing `u32`) is ignored with one warning per spawn.
@@ -1063,7 +1063,7 @@ fn parse_subagent_rate_limit_max_attempts(raw: Option<&str>) -> Option<u32> {
         Err(_) => {
             tracing::warn!(
                 value,
-                "ignoring invalid DEEPSEEK_BUILD_SUBAGENT_RATE_LIMIT_MAX_ATTEMPTS"
+                "ignoring invalid OPEN_BUILD_SUBAGENT_RATE_LIMIT_MAX_ATTEMPTS"
             );
             None
         }
@@ -1085,7 +1085,7 @@ impl MvpAgent {
         )
     }
 }
-/// Parse the client-advertised `deepseek-build/hunkTracker.mode` string.
+/// Parse the client-advertised `open-build/hunkTracker.mode` string.
 /// Case-insensitive and trimmed.
 /// Absent, blank, `off`, or `disabled` yields `None`; unknown yields `AllDirty`.
 fn resolve_hunk_tracking_mode(
@@ -1311,7 +1311,7 @@ impl MvpAgent {
                             .gateway
                             .forward_with_completion(
                                 acp::ExtNotification::new(
-                                    "deepseek-build/task_completed",
+                                    "open-build/task_completed",
                                     params.into_inner().into(),
                                 ),
                             ),
@@ -1400,7 +1400,7 @@ impl MvpAgent {
             self.retry_subscription_check().await;
         }
     }
-    /// Single-shot subscription check called by the pager's "Check subscription" button (`deepseek-build/auth/check_subscription`). The pager calls this every 5s while the paywall is shown, acting as the poller.
+    /// Single-shot subscription check called by the pager's "Check subscription" button (`open-build/auth/check_subscription`). The pager calls this every 5s while the paywall is shown, acting as the poller.
     /// Queries `/user?include=subscription` for the live tier from the subscription API. If a qualifying tier is found, does a best-effort JWT refresh and settings re-fetch, then lifts the gate.
     /// The match test is [`jwt_claim_matches_user_subscription_tier`]; a bare `refresh_chain` Ok or any older paid claim is not enough. Catalog refresh is not awaited so gate lift / auth meta are not blocked on `/v1/models`.
     pub(crate) async fn retry_subscription_check(&self) {
@@ -1757,7 +1757,7 @@ impl MvpAgent {
             auto_gc_policy,
         ));
     }
-    /// The caller resolves the home: read here, $DEEPSEEK_BUILD_HOME would be read when the blocking thread starts.
+    /// The caller resolves the home: read here, $OPEN_BUILD_HOME would be read when the blocking thread starts.
     /// This deletes worktrees under what it finds.
     pub(super) fn reclaim_worktrees(
         grok_home: anyhow::Result<std::path::PathBuf>,
@@ -1770,7 +1770,7 @@ impl MvpAgent {
             tracing::warn!(error = %e, "auto worktree gc failed");
         }
     }
-    /// Fire-and-forget `deepseek-build/settings/update` from the current remote snapshot.
+    /// Fire-and-forget `open-build/settings/update` from the current remote snapshot.
     pub(super) fn emit_settings_update_notification(&self) {
         let payload = {
             let cfg = self.cfg.borrow();
@@ -1814,7 +1814,7 @@ impl MvpAgent {
         if let Ok(params) = serde_json::value::to_raw_value(&payload) {
             self.gateway
                 .forward_fire_and_forget(
-                    acp::ExtNotification::new("deepseek-build/settings/update", params.into()),
+                    acp::ExtNotification::new("open-build/settings/update", params.into()),
                 );
         }
     }

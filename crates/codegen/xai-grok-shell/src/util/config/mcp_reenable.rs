@@ -175,14 +175,14 @@ mod tests {
     fn project_repo(toml: &str) -> tempfile::TempDir {
         let tmp = tempfile::tempdir().unwrap();
         git2::Repository::init(tmp.path()).unwrap();
-        // Pin trust so ambient GROK_CLI_VERSION cannot drop project MCP names.
+        // Pin trust so ambient OPEN_BUILD_CLI_VERSION cannot drop project MCP names.
         crate::agent::folder_trust::record_for_test(tmp.path(), true);
         std::fs::create_dir_all(tmp.path().join(".grok")).unwrap();
         std::fs::write(tmp.path().join(".grok").join("config.toml"), toml).unwrap();
         tmp
     }
 
-    /// Isolate HOME/DEEPSEEK_BUILD_HOME so ambient user MCP config cannot pad discovery.
+    /// Isolate HOME/OPEN_BUILD_HOME so ambient user MCP config cannot pad discovery.
     fn isolated_home() -> (
         tempfile::TempDir,
         xai_grok_test_support::EnvGuard,
@@ -193,7 +193,7 @@ mod tests {
         std::fs::create_dir_all(&grok_home).unwrap();
         std::fs::write(grok_home.join("config.toml"), "").unwrap();
         let home_guard = xai_grok_test_support::EnvGuard::set("HOME", home.path());
-        let grok_guard = xai_grok_test_support::EnvGuard::set("DEEPSEEK_BUILD_HOME", &grok_home);
+        let grok_guard = xai_grok_test_support::EnvGuard::set("OPEN_BUILD_HOME", &grok_home);
         (home, home_guard, grok_guard)
     }
 

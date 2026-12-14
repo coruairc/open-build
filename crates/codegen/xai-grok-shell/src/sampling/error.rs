@@ -1,7 +1,7 @@
 //! Sampling error types.
 //!
 //! The canonical error types live in `xai_grok_sampling_types::error`.
-//! This module re-exports them and adds `map_sampling_err_to_acp`, which depends on `agent_client_protocol::Error` (a deepseek-build dependency).
+//! This module re-exports them and adds `map_sampling_err_to_acp`, which depends on `agent_client_protocol::Error` (a open-build dependency).
 
 pub use xai_grok_sampling_types::error::*;
 
@@ -109,13 +109,13 @@ pub(crate) fn map_sampling_err_to_acp(err: SamplingError) -> acp::Error {
             // Examples: content-safety blocks, ZDR-gated operations, remote-settings-blocked users
             // Passing the proxy's message via internal_error keeps the explanation visible without triggering the client's re-auth flow on -32000
             StatusCode::FORBIDDEN => {
-                let message = if message.contains("requires a deepseek-build subscription")
+                let message = if message.contains("requires a open-build subscription")
                     && crate::agent::auth_method::has_xai_api_key_env()
                 {
                     format!(
                         "{message}\n\nYou have an API key set (XAI_API_KEY). \
                          Your cached OAuth session is being used instead. \
-                         To use your API key, run `deepseek-build logout` or type /logout in the TUI."
+                         To use your API key, run `open-build logout` or type /logout in the TUI."
                     )
                 } else {
                     message
@@ -525,7 +525,7 @@ mod tests {
         assert_eq!(format_rate_limited_user_message(Some(&wire), true), body);
 
         // Team console rate-limit copy has no personal deepseek upsell; it passes through as-is
-        let team = "resource-exhausted: Too many requests for team abc. See https://console.deepseek-build/team/default/rate-limits.";
+        let team = "resource-exhausted: Too many requests for team abc. See https://console.open-build/team/default/rate-limits.";
         let team_wire = format!("API error (status 429 Too Many Requests): {team}");
         assert_eq!(
             format_rate_limited_user_message(Some(&team_wire), true),
@@ -772,7 +772,7 @@ mod tests {
         with_api_key_env(None, || {
             let err = SamplingError::Api {
                 status: StatusCode::FORBIDDEN,
-                message: "The model 'grok-build' requires a deepseek-build subscription.".into(),
+                message: "The model 'grok-build' requires a open-build subscription.".into(),
                 model_metadata: None,
                 retry_after_secs: None,
                 should_retry: None,
@@ -782,7 +782,7 @@ mod tests {
             let data = acp_err.data.unwrap();
             let msg = data.as_str().unwrap();
             assert!(
-                !msg.contains("deepseek-build logout"),
+                !msg.contains("open-build logout"),
                 "should NOT suggest logout when no API key is available: {msg}"
             );
         });
@@ -804,7 +804,7 @@ mod tests {
             let data = acp_err.data.unwrap();
             let msg = data.as_str().unwrap();
             assert!(
-                !msg.contains("deepseek-build logout"),
+                !msg.contains("open-build logout"),
                 "should NOT suggest logout for non-subscription 403: {msg}"
             );
         });

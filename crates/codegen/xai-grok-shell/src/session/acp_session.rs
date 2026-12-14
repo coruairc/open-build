@@ -275,7 +275,7 @@ mod spawn;
 use super::acp_types::*;
 pub use spawn::SessionThread;
 pub(crate) use spawn::*;
-/// Client-registered hook gates (the `deepseek-build/hooks/run` reverse request).
+/// Client-registered hook gates (the `open-build/hooks/run` reverse request).
 mod hooks;
 pub(crate) struct InputItem {
     pub(crate) prompt_id: String,
@@ -806,7 +806,7 @@ pub(crate) struct SessionActor {
     pub(crate) compaction_at_tokens:
         std::cell::Cell<Option<xai_grok_sampling_types::CompactionAtTokens>>,
     /// Server-side doom-loop check policy, resolved once at spawn by `Config::resolve_doom_loop_recovery`; `None` means disabled.
-    /// `reconstruct_full_config` threads it into the sampler config, and the sampler itself sends the matching `x-deepseek-build-doom-loop-check` header.
+    /// `reconstruct_full_config` threads it into the sampler config, and the sampler itself sends the matching `x-open-build-doom-loop-check` header.
     pub(crate) doom_loop_recovery: Option<xai_grok_sampling_types::DoomLoopRecoveryPolicy>,
     /// Telemetry-only per-turn detector/recovery tally (deduplicated labels, attempts, budget-spent accept, tightest recovery trigger).
     /// Accumulated by the event drainer and taken at turn end for analytics events.
@@ -883,12 +883,12 @@ pub(crate) struct SessionActor {
     /// Replaces the old `tool_bridge` and `agent_definition` fields.
     /// Wrapped in `RefCell` for mid-session mutation (skill refresh, prompt regen).
     pub(crate) agent: std::cell::RefCell<xai_grok_agent::Agent>,
-    /// Dedup slot for `deepseek-build/git_head_changed`, shared with the fs-watch `GitHead` consumer (see `git_head_dedup_key`).
+    /// Dedup slot for `open-build/git_head_changed`, shared with the fs-watch `GitHead` consumer (see `git_head_dedup_key`).
     pub(crate) last_reported_branch: Arc<parking_lot::Mutex<Option<String>>>,
-    /// Client opted into `deepseek-build/gitHeadChanged`.
+    /// Client opted into `open-build/gitHeadChanged`.
     /// When false (headless/SDK), `maybe_notify_git_branch` no-ops; no git subprocess runs.
     git_head_enabled: bool,
-    /// A client that will draw a status row has attached (`deepseek-build/statusLine`).
+    /// A client that will draw a status row has attached (`open-build/statusLine`).
     /// While false, the emitter wakes and returns without building anything: no git discovery, no chat-state round trips.
     /// Live rather than fixed at spawn, because a resident session outlives the client that created it.
     pub(crate) status_line_enabled: Arc<std::sync::atomic::AtomicBool>,
@@ -976,7 +976,7 @@ pub(crate) struct SessionActor {
     /// The kill-switch is already applied.
     /// Cached at actor construction from remote settings; `Default` (all `InheritCurrent`, empty pool) reproduces today's behavior.
     pub(crate) goal_role_models: GoalRoleModelConfig,
-    /// Kill-switch (`GROK_GOAL_USE_CURRENT_MODEL_ONLY` / `[features] goal_use_current_model_only`) resolved at actor build.
+    /// Kill-switch (`OPEN_BUILD_GOAL_USE_CURRENT_MODEL_ONLY` / `[features] goal_use_current_model_only`) resolved at actor build.
     /// When `true`, every `/goal` role inherits the current model.
     /// The skeptic panel also checks this flag directly so a previously-frozen `skeptic_model_assignment` is overridden too.
     pub(crate) goal_use_current_model_only: bool,
@@ -1060,11 +1060,11 @@ pub(crate) struct SessionActor {
     /// Set once by [`turn_end_hooks::TurnEndQueue::spawn`]; `None` before the loop starts.
     pub(crate) turn_end_tx:
         std::cell::RefCell<Option<tokio::sync::mpsc::UnboundedSender<turn_end_hooks::QueueItem>>>,
-    /// Client hooks from `session/new` `_meta["deepseek-build/hooks"]`; gated in [`crate::session::acp_session::hooks`].
+    /// Client hooks from `session/new` `_meta["open-build/hooks"]`; gated in [`crate::session::acp_session::hooks`].
     /// `RefCell` so `load_session` reconnect can replace the set on the live actor (see `SessionCommand::SetClientHooks`).
     pub(crate) client_hooks: std::cell::RefCell<crate::extensions::hooks::ClientHooks>,
     /// Resolved workspace root for hooks: git worktree root if in a git repo, otherwise session cwd.
-    /// Used for hook child process cwd, envelope fields, and DEEPSEEK_BUILD_WORKSPACE_ROOT env var.
+    /// Used for hook child process cwd, envelope fields, and OPEN_BUILD_WORKSPACE_ROOT env var.
     pub(crate) hook_resolved_workspace_root: String,
     /// Errors from last hook config load (parse failures, etc.).
     pub(crate) hook_load_errors: std::cell::RefCell<Vec<String>>,
@@ -1776,7 +1776,7 @@ mod subagent_usage_fold_tests;
 mod turn_completion_emit_tests;
 #[cfg(test)]
 mod tool_meta_stamp_tests {
-    //! Pin the `deepseek-build/tool` stamps on the harness emission paths.
+    //! Pin the `open-build/tool` stamps on the harness emission paths.
     //! Those are the early ToolCall registered by `prepare_tool_call` and the permission-request ToolCallUpdate.
     //! (A dropped `stamp_tool_meta` call would regress silently.)
     use super::replay_buffer_send_update_tests::make_replay_send_update_fixture;
@@ -1796,7 +1796,7 @@ mod tool_meta_stamp_tests {
             },
         }
     }
-    /// The `deepseek-build/tool` object from an event's `_meta`, if present.
+    /// The `open-build/tool` object from an event's `_meta`, if present.
     fn tool_meta(meta: Option<&acp::Meta>) -> Option<&serde_json::Value> {
         meta.and_then(|m| m.get(TOOL_META_KEY))
     }
@@ -1833,8 +1833,7 @@ mod tool_meta_stamp_tests {
                     }
                 }
                 let early = early.expect("early ToolCall emitted");
-                let t =
-                    tool_meta(early.as_ref()).expect("early ToolCall carries deepseek-build/tool");
+                let t = tool_meta(early.as_ref()).expect("early ToolCall carries open-build/tool");
                 assert_eq!(
                     t.pointer("/name").unwrap_or(&serde_json::Value::Null),
                     "read_file"
@@ -1849,8 +1848,7 @@ mod tool_meta_stamp_tests {
                 );
                 assert!(t.get("input").is_none(), "identity-only before parse");
                 let refined = refined.expect("refinement ToolCallUpdate emitted");
-                let t =
-                    tool_meta(refined.as_ref()).expect("refinement carries deepseek-build/tool");
+                let t = tool_meta(refined.as_ref()).expect("refinement carries open-build/tool");
                 assert_eq!(
                     t.pointer("/input/path").unwrap_or(&serde_json::Value::Null),
                     "/tmp/stamp.txt"
@@ -1916,7 +1914,7 @@ mod tool_meta_stamp_tests {
                     .take()
                     .expect("permission request must have been issued");
                 let t = tool_meta(update.meta.as_ref())
-                    .expect("permission-request ToolCallUpdate carries deepseek-build/tool");
+                    .expect("permission-request ToolCallUpdate carries open-build/tool");
                 assert_eq!(
                     t.pointer("/name").unwrap_or(&serde_json::Value::Null),
                     "read_file"

@@ -64,7 +64,7 @@ impl SessionActor {
         self.emit_transient_notification(notification);
     }
 
-    /// Emit `deepseek-build/git_head_changed` after an edit or shell command that may have moved HEAD (e.g. `git checkout`, `git commit`).
+    /// Emit `open-build/git_head_changed` after an edit or shell command that may have moved HEAD (e.g. `git checkout`, `git commit`).
     /// Clients then update their status bar and changes panel immediately instead of waiting for the debounced fs-watch refresh.
     pub(super) async fn maybe_notify_git_branch(&self) {
         if !self.git_head_enabled {
@@ -103,8 +103,7 @@ impl SessionActor {
             main_repo,
         };
         if let Ok(raw) = serde_json::value::to_raw_value(&params) {
-            let notification =
-                acp::ExtNotification::new("deepseek-build/git_head_changed", raw.into());
+            let notification = acp::ExtNotification::new("open-build/git_head_changed", raw.into());
             self.notifications
                 .gateway
                 .forward_fire_and_forget(notification);

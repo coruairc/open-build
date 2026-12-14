@@ -1,5 +1,5 @@
-//! Extension handlers for `deepseek-build/compact_conversation`, `deepseek-build/memory/flush`, `deepseek-build/memory/rewrite`,
-//! `deepseek-build/memory/list`, `deepseek-build/memory/toggle`, and `deepseek-build/memory/forget`.
+//! Extension handlers for `open-build/compact_conversation`, `open-build/memory/flush`, `open-build/memory/rewrite`,
+//! `open-build/memory/list`, `open-build/memory/toggle`, and `open-build/memory/forget`.
 //! `memory/rewrite` turns a raw memory note into structured markdown with a one-shot LLM call.
 //! `memory/list` and `memory/toggle` back the `/memory` modal without running a prompt turn, so
 //! opening it or flipping memory writes nothing to scrollback.
@@ -21,9 +21,7 @@ use crate::session::{
 #[tracing::instrument(skip_all, fields(method = %args.method))]
 pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     match args.method.as_ref() {
-        m if m.starts_with("deepseek-build/compact_conversation") => {
-            handle_compact(agent, args).await
-        }
+        m if m.starts_with("open-build/compact_conversation") => handle_compact(agent, args).await,
         MEMORY_FLUSH_METHOD => handle_flush(agent, args).await,
         MEMORY_DREAM_METHOD => handle_dream(agent, args).await,
         MEMORY_REWRITE_METHOD => handle_rewrite(agent, args).await,
@@ -34,12 +32,12 @@ pub async fn handle(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     }
 }
 
-pub const MEMORY_FLUSH_METHOD: &str = "deepseek-build/memory/flush";
-pub const MEMORY_DREAM_METHOD: &str = "deepseek-build/memory/dream";
-pub const MEMORY_REWRITE_METHOD: &str = "deepseek-build/memory/rewrite";
-pub const MEMORY_LIST_METHOD: &str = "deepseek-build/memory/list";
-pub const MEMORY_TOGGLE_METHOD: &str = "deepseek-build/memory/toggle";
-pub const MEMORY_FORGET_METHOD: &str = "deepseek-build/memory/forget";
+pub const MEMORY_FLUSH_METHOD: &str = "open-build/memory/flush";
+pub const MEMORY_DREAM_METHOD: &str = "open-build/memory/dream";
+pub const MEMORY_REWRITE_METHOD: &str = "open-build/memory/rewrite";
+pub const MEMORY_LIST_METHOD: &str = "open-build/memory/list";
+pub const MEMORY_TOGGLE_METHOD: &str = "open-build/memory/toggle";
+pub const MEMORY_FORGET_METHOD: &str = "open-build/memory/forget";
 
 /// How a `/dream` run ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,7 +206,7 @@ impl MemoryFlushResponse {
     }
 }
 
-/// Largest note `deepseek-build/memory/forget` will hash and delete, for both v2 and legacy stores.
+/// Largest note `open-build/memory/forget` will hash and delete, for both v2 and legacy stores.
 pub const MEMORY_FORGET_MAX_FILE_BYTES: u64 = xai_grok_memory::MAX_FORGET_FILE_BYTES;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -352,7 +350,7 @@ async fn handle_compact(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     to_raw_response(&CompactConversationResponse {})
 }
 
-/// Request body for `deepseek-build/memory/flush` and `deepseek-build/memory/dream` (snake_case, unlike the modal methods).
+/// Request body for `open-build/memory/flush` and `open-build/memory/dream` (snake_case, unlike the modal methods).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MemoryFlushRequest {
     pub session_id: String,
@@ -384,7 +382,7 @@ async fn handle_dream(agent: &MvpAgent, args: &acp::ExtRequest) -> ExtResult {
     to_raw_response(&response)
 }
 
-/// Request body for `deepseek-build/memory/rewrite`: a raw `/remember` note and the conversation summary the
+/// Request body for `open-build/memory/rewrite`: a raw `/remember` note and the conversation summary the
 /// model resolves references against.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -394,7 +392,7 @@ pub struct MemoryRewriteRequest {
     pub context_summary: String,
 }
 
-/// Response body for `deepseek-build/memory/rewrite`: the note as Markdown
+/// Response body for `open-build/memory/rewrite`: the note as Markdown
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MemoryRewriteResponse {
     pub rewritten: String,

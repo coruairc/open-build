@@ -314,7 +314,7 @@ impl MvpAgent {
     }
     /// Resolve folder trust and load launch-dir MCP configs after `initialize` returns.
     /// The walks are synchronous and expensive in large monorepos.
-    /// They must not block the ACP response (deepseek-build-desktop sends `initialize` immediately).
+    /// They must not block the ACP response (open-build-desktop sends `initialize` immediately).
     pub(super) fn spawn_initialize_launch_mcp_setup(&self) {
         let cwd = self.launch_cwd.clone();
         let compat = self.cfg.borrow().compat_resolved;
@@ -356,7 +356,7 @@ impl MvpAgent {
         self.agent_mcp_state.clone()
     }
     /// Build the launch-dir plugin registry snapshot on first use. Boot-time discovery was deferred past ACP `initialize`, leaving `plugin_registry_handle` empty.
-    /// The cwd-to-git-root and user/marketplace walks stalled deepseek-build-desktop's first `initialize`. That shared snapshot still backs the launch-dir plugin MCP/LSP merges read in `resolve_mcp_servers` and the session LSP build.
+    /// The cwd-to-git-root and user/marketplace walks stalled open-build-desktop's first `initialize`. That shared snapshot still backs the launch-dir plugin MCP/LSP merges read in `resolve_mcp_servers` and the session LSP build.
     /// So populate it lazily, off the `initialize` critical path, on the first session-creating call. Runs the discovery walk once; per-session `build_for_cwd` still re-resolves project-scoped plugins for each session's own cwd.
     pub(crate) fn ensure_plugin_registry(&self) {
         if self.plugin_registry_initialized.replace(true) {
@@ -378,7 +378,7 @@ impl MvpAgent {
     /// Inputs for a registry build scoped to `cwd`: a fresh real-remote trust verdict, then
     /// `[plugins]` from disk. Self-free so callers can run it on a blocking thread.
     /// `cfg.plugins` is boot-time state that `config.toml` edits never refresh, so a snapshot built
-    /// from it reports stale `enabled` flags to session-less `deepseek-build/plugins/list` / `deepseek-build/skills/list`.
+    /// from it reports stale `enabled` flags to session-less `open-build/plugins/list` / `open-build/skills/list`.
     /// The disk read gates project paths on this verdict, never on the folder-trust gate's cold-key
     /// backstop, which resolves remote-less and records a durable verdict that would make an org
     /// kill-switch unliftable for the process.
@@ -412,7 +412,7 @@ impl MvpAgent {
     /// [`Self::ensure_plugin_registry`] for async callers: the trust gather, config read and
     /// discovery walk run on a blocking thread so a pre-session pull never stalls the runtime. The
     /// result is published back on the runtime, and only if nothing else (a concurrent explicit
-    /// `deepseek-build/plugins/reload`) initialized the registry meanwhile — the newer build wins.
+    /// `open-build/plugins/reload`) initialized the registry meanwhile — the newer build wins.
     pub(crate) async fn ensure_plugin_registry_async(&self) {
         if self.plugin_registry_initialized.get() {
             return;
@@ -443,7 +443,7 @@ impl MvpAgent {
             }
         }
     }
-    /// Plugin registry for a pre-session pull (`deepseek-build/skills/*`, `deepseek-build/commands/list`) scoped to
+    /// Plugin registry for a pre-session pull (`open-build/skills/*`, `open-build/commands/list`) scoped to
     /// `cwd`: a fresh, non-shared build for that cwd when one is given — the launch dir is unrelated
     /// to the user's workspace in desktop-to-docker and ssh setups — else the shared launch-dir
     /// snapshot, built on demand. Trust is resolved before the disk read either way, and the walks
@@ -632,7 +632,7 @@ impl MvpAgent {
             );
         }
     }
-    /// Pre-session command availability snapshot. Used by the `deepseek-build/commands/list` ext method and the `InitializeResponse._meta` path (`builtin_commands()`). Both fire before any session exists.
+    /// Pre-session command availability snapshot. Used by the `open-build/commands/list` ext method and the `InitializeResponse._meta` path (`builtin_commands()`). Both fire before any session exists.
     /// The eventual agent's toolset is unknown (it depends on the model the user picks). So runtime/tool-dependent gates (`/flush`, `/loop`, `/memory`, …) fail closed.
     /// The session-scoped `available_commands_update` in `acp_session.rs` fills in the real per-model gating as soon as a session starts.
     pub(crate) fn command_availability(
@@ -1016,7 +1016,7 @@ impl MvpAgent {
                     .data(
                         serde_json::json!({
                 "code": "local_workspace_intent_missing",
-                "message": "deepseek-build/local_workspace intent required for mid-session add",
+                "message": "open-build/local_workspace intent required for mid-session add",
             }),
                     ),
             );
@@ -1185,7 +1185,7 @@ impl MvpAgent {
     /// Operator-attested FS-only toolset for mid-session attach.
     #[cfg(feature = "local-workspace")]
     fn ensure_attach_fs_only_advertised_tools() -> Result<(), String> {
-        const ENV: &str = "GROK_CHAT_LOCAL_WORKSPACE_ADVERTISED_TOOLS";
+        const ENV: &str = "OPEN_BUILD_CHAT_LOCAL_WORKSPACE_ADVERTISED_TOOLS";
         const ALLOW: &[&str] = &[
             "workspace.fs_list",
             "workspace.fs_exists",
@@ -1201,7 +1201,7 @@ impl MvpAgent {
             .filter(|s| !s.is_empty()) else {
             return Err(
                 "attached workspace_server advertised toolset is uncheckable; refuse attach \
-                 (set GROK_CHAT_LOCAL_WORKSPACE_ADVERTISED_TOOLS to a comma-separated FS-only catalog)"
+                 (set OPEN_BUILD_CHAT_LOCAL_WORKSPACE_ADVERTISED_TOOLS to a comma-separated FS-only catalog)"
                     .into(),
             );
         };
@@ -1233,7 +1233,7 @@ impl MvpAgent {
     }
     #[cfg(feature = "local-workspace")]
     /// After chat+local stamp, wait for handshake success.
-    /// Only fail-closed for `deepseek-build/local_workspace` intent (not generic GatewayAttach).
+    /// Only fail-closed for `open-build/local_workspace` intent (not generic GatewayAttach).
     /// Handshake errors propagate; the session and bridge are reaped on failure / timeout.
     pub(crate) async fn await_existing_workspace_handshake(
         &self,
@@ -1278,7 +1278,7 @@ impl MvpAgent {
     }
     /// Build the process-lifetime local `WorkspaceOps` on first use.
     /// Deferred past ACP wiring so `initialize` can respond before folder-trust scans and `WorkspaceHandle::new_minimal` run.
-    /// This is the same boot stall as plugin discovery on deepseek-build-desktop Windows.
+    /// This is the same boot stall as plugin discovery on open-build-desktop Windows.
     fn ensure_local_workspace_ops(
         &self,
     ) -> Result<xai_grok_workspace::WorkspaceOps, acp::Error> {
@@ -1395,7 +1395,7 @@ impl MvpAgent {
             );
             return Err(acp::Error::auth_required().data(msg));
         };
-        let meta = if method_id.0.as_ref() == auth_method::GROK_COM_METHOD_ID {
+        let meta = if method_id.0.as_ref() == auth_method::OPEN_BUILD_COM_METHOD_ID {
             serde_json::json!({ "use_oauth": true }).as_object().cloned()
         } else {
             arguments.meta
@@ -1415,7 +1415,7 @@ impl MvpAgent {
     pub(crate) fn deployment_key(&self) -> Option<String> {
         self.cfg.borrow().endpoints.deployment_key.clone()
     }
-    /// Apply settings side effects and push `deepseek-build/settings/update` to clients.
+    /// Apply settings side effects and push `open-build/settings/update` to clients.
     /// Shared tail for every settings-arrival site.
     pub(super) fn on_remote_settings_changed(&self) {
         self.sync_memory_config_from_agent_config();
@@ -1551,7 +1551,7 @@ impl MvpAgent {
             let _ = self
                 .gateway
                 .ext_notification(
-                    acp::ExtNotification::new("deepseek-build/session_notification", params.into()),
+                    acp::ExtNotification::new("open-build/session_notification", params.into()),
                 )
                 .await;
         }
@@ -1737,8 +1737,8 @@ impl MvpAgent {
         Ok(Self::with_models(gateway, &cfg, auth_manager, models_manager))
     }
     /// Prepare the web fetch configuration based on feature flags.
-    /// Enabled gate: `disable_web_search` kill-switch > `DEEPSEEK_BUILD_WEB_FETCH` env > remote settings `web_fetch_enabled` > default (false).
-    /// Params resolution (TOML > env > remote settings > default): `proxy_endpoint`: `[toolset.web_fetch] proxy_endpoint` > `DEEPSEEK_BUILD_WEB_FETCH_PROXY` > remote settings > None `allowed_domains`: `[toolset.web_fetch] allowed_domains` > remote settings > built-in defaults `allow_local`: `[toolset.web_fetch] allow_local` > `DEEPSEEK_BUILD_WEB_FETCH_ALLOW_LOCAL` > false
+    /// Enabled gate: `disable_web_search` kill-switch > `OPEN_BUILD_WEB_FETCH` env > remote settings `web_fetch_enabled` > default (false).
+    /// Params resolution (TOML > env > remote settings > default): `proxy_endpoint`: `[toolset.web_fetch] proxy_endpoint` > `OPEN_BUILD_WEB_FETCH_PROXY` > remote settings > None `allowed_domains`: `[toolset.web_fetch] allowed_domains` > remote settings > built-in defaults `allow_local`: `[toolset.web_fetch] allow_local` > `OPEN_BUILD_WEB_FETCH_ALLOW_LOCAL` > false
     pub(super) fn prepare_web_fetch_config(
         &self,
     ) -> xai_grok_tools::implementations::grok_build::web_fetch::WebFetchConfig {
@@ -2243,7 +2243,7 @@ impl MvpAgent {
             Err("session not found".to_string())
         }
     }
-    /// Cancel a subagent by id, returning a typed outcome that backs the pager's `deepseek-build/subagent/cancel`.
+    /// Cancel a subagent by id, returning a typed outcome that backs the pager's `open-build/subagent/cancel`.
     /// Active/pending becomes cancelled (a finish follows); already-finished returns its terminal status; an unknown id returns `NotFound`.
     pub(crate) async fn cancel_subagent(
         &self,
@@ -2358,7 +2358,7 @@ impl MvpAgent {
     ) -> Option<crate::session::SessionHandle> {
         self.resident_handle(session_id)
     }
-    /// Get hooks list for a session (for `deepseek-build/hooks/list` extension).
+    /// Get hooks list for a session (for `open-build/hooks/list` extension).
     pub(crate) async fn list_hooks(
         &self,
         session_id: &acp::SessionId,
@@ -2366,7 +2366,7 @@ impl MvpAgent {
         let handle = self.get_session_handle(session_id)?;
         handle.get_hooks_list().await
     }
-    /// Execute a hooks management action (for `deepseek-build/hooks/action`).
+    /// Execute a hooks management action (for `open-build/hooks/action`).
     pub(crate) async fn execute_hooks_action(
         &self,
         session_id: &acp::SessionId,
@@ -2382,7 +2382,7 @@ impl MvpAgent {
         let handle = self.get_session_handle(session_id)?;
         handle.execute_hooks_action(action).await
     }
-    /// Execute a plugins management action (for `deepseek-build/plugins/action`).
+    /// Execute a plugins management action (for `open-build/plugins/action`).
     pub(crate) async fn execute_plugins_action(
         &self,
         session_id: &acp::SessionId,
@@ -2400,7 +2400,7 @@ impl MvpAgent {
         }
         outcome
     }
-    /// Get a snapshot of the shared plugin registry (for `deepseek-build/plugins/list`).
+    /// Get a snapshot of the shared plugin registry (for `open-build/plugins/list`).
     pub(crate) fn plugin_registry_snapshot(
         &self,
     ) -> Option<std::sync::Arc<xai_grok_agent::plugins::PluginRegistry>> {
@@ -2609,8 +2609,8 @@ impl MvpAgent {
         }
     }
     /// Insert the per-session `_meta` keys shared by `new_session` and `load_session`.
-    /// The keys are `deepseek-build/sessionConfig`, `deepseek-build/sessionDetail`,
-    /// and `deepseek-build/memoryMode`.
+    /// The keys are `open-build/sessionConfig`, `open-build/sessionDetail`,
+    /// and `open-build/memoryMode`.
     /// Keeping both response paths on this one builder stops them drifting.
     pub(super) fn insert_session_config_meta(
         &self,
@@ -2628,10 +2628,10 @@ impl MvpAgent {
             title,
         );
         meta.insert(
-            "deepseek-build/sessionConfig".to_string(),
+            "open-build/sessionConfig".to_string(),
             serde_json::json!({ "options": config_options }),
         );
-        meta.insert("deepseek-build/sessionDetail".to_string(), serde_json::json!(detail));
+        meta.insert("open-build/sessionDetail".to_string(), serde_json::json!(detail));
         if let Some(memory_mode) = self
             .resident_handle(session_id)
             .and_then(|handle| handle.spawn_snapshot.memory_mode)
@@ -2698,7 +2698,7 @@ impl MvpAgent {
         model_agent_type: Option<&str>,
     ) -> xai_grok_agent::AgentDefinition {
         use xai_grok_agent::AgentDefinition;
-        let grok_agent_env_set = std::env::var("DEEPSEEK_BUILD_AGENT")
+        let grok_agent_env_set = std::env::var("OPEN_BUILD_AGENT")
             .ok()
             .is_some_and(|s| !s.trim().is_empty());
         let config_agent_explicitly_set = agent_config.name.is_some();
@@ -2773,7 +2773,7 @@ impl MvpAgent {
                 name
             );
         }
-        let agent_name = std::env::var("DEEPSEEK_BUILD_AGENT").ok();
+        let agent_name = std::env::var("OPEN_BUILD_AGENT").ok();
         let resolved = match agent_name.as_deref() {
             Some("browser-use") | Some("browser_use") => AgentDefinition::browser_use(),
             Some("grok-build-concise") | Some("grok_build_concise") => {
@@ -2986,7 +2986,7 @@ impl MvpAgent {
             .client_capabilities
             .meta
             .as_ref()
-            .and_then(|m| m.get("deepseek-build/fs_notify"))
+            .and_then(|m| m.get("open-build/fs_notify"))
             .and_then(|v| {
                 use crate::session::{ClientFsConfig, ClientFsMode};
                 use xai_fsnotify::FsConfig;
@@ -3052,7 +3052,7 @@ impl MvpAgent {
                 .client_capabilities
                 .meta
                 .as_ref()
-                .and_then(|m| m.get("deepseek-build/hunkTracker"))
+                .and_then(|m| m.get("open-build/hunkTracker"))
                 .and_then(|v| v.get("mode"))
                 .and_then(|v| v.as_str()),
         );
@@ -3060,14 +3060,14 @@ impl MvpAgent {
             .client_capabilities
             .meta
             .as_ref()
-            .and_then(|m| m.get("deepseek-build/incrementalBashOutput"))
+            .and_then(|m| m.get("open-build/incrementalBashOutput"))
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
         let no_color = init
             .client_capabilities
             .meta
             .as_ref()
-            .and_then(|m| m.get("deepseek-build/bashOutputNoColor"))
+            .and_then(|m| m.get("open-build/bashOutputNoColor"))
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
         let hunk_tracking_enabled = hunk_plan.enabled();
@@ -3095,7 +3095,7 @@ impl MvpAgent {
                 .as_ref()
                 .and_then(|s| s.loc_tracking)
                 .unwrap_or(false)
-                || std::env::var("GROK_LOC_TRACKING")
+                || std::env::var("OPEN_BUILD_LOC_TRACKING")
                     .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                     .unwrap_or(false));
         let loc_aggregate_rx = match hunk_event_rx {
@@ -3611,7 +3611,7 @@ impl MvpAgent {
                 .client_capabilities
                 .meta
                 .as_ref()
-                .and_then(|m| m.get("deepseek-build/gitHeadChanged"))
+                .and_then(|m| m.get("open-build/gitHeadChanged"))
                 .and_then(|v| v.as_bool());
             let client_caps = crate::session::notifications::SessionClientCaps::new(
                 Self::resolve_status_line_capability(session_meta, init),

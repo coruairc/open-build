@@ -1020,7 +1020,7 @@ fn drain_cancelled_finish_broadcasts(
         let xai_acp_lib::AcpClientMessage::ExtNotification(args) = msg else {
             continue;
         };
-        assert_eq!(args.request.method.as_ref(), "deepseek-build/session_notification");
+        assert_eq!(args.request.method.as_ref(), "open-build/session_notification");
         let notification: SessionNotification = serde_json::from_str(
                 args.request.params.get(),
             )

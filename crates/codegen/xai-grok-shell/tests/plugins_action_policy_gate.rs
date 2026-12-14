@@ -21,7 +21,7 @@ fn action_outcome(response: &serde_json::Value) -> xai_hooks_plugins_types::Acti
 fn plugins_action_install_and_update_respect_marketplace_lockdown() {
     run_agent_test(|cwd, _server| async move {
         let grok_home = std::path::PathBuf::from(
-            std::env::var("DEEPSEEK_BUILD_HOME").expect("harness sets DEEPSEEK_BUILD_HOME"),
+            std::env::var("OPEN_BUILD_HOME").expect("harness sets OPEN_BUILD_HOME"),
         );
         std::fs::create_dir_all(&grok_home).unwrap();
         // Binding lockdown: one allowed marketplace (installs/updates of
@@ -52,7 +52,7 @@ fn plugins_action_install_and_update_respect_marketplace_lockdown() {
             ms.marketplace_allowlist
                 .add_block_reason(&plugin_dir.display().to_string())
                 .is_some(),
-            "strict_known_marketplaces from $DEEPSEEK_BUILD_HOME/requirements.toml must load"
+            "strict_known_marketplaces from $OPEN_BUILD_HOME/requirements.toml must load"
         );
         assert!(
             ms.project_mcp.is_disabled(),
@@ -98,7 +98,7 @@ fn plugins_action_install_and_update_respect_marketplace_lockdown() {
         // Install action must be refused by the acquisition gate.
         let response = ext_method(
             &conn,
-            "deepseek-build/plugins/action",
+            "open-build/plugins/action",
             json!({
                 "sessionId": session_id.0.to_string(),
                 "action": {"type": "install", "source": plugin_dir.display().to_string()},
@@ -132,7 +132,7 @@ fn plugins_action_install_and_update_respect_marketplace_lockdown() {
         // fetch (per-repo failure line, not a git error).
         let response = ext_method(
             &conn,
-            "deepseek-build/plugins/action",
+            "open-build/plugins/action",
             json!({
                 "sessionId": session_id.0.to_string(),
                 "action": {"type": "update", "plugin_id": "blocked-plugin"},
@@ -170,7 +170,7 @@ fn plugins_action_install_and_update_respect_marketplace_lockdown() {
         let err = tokio::time::timeout(
             RPC_TIMEOUT,
             conn.ext_method(acp::ExtRequest::new(
-                "deepseek-build/mcp/toggle",
+                "open-build/mcp/toggle",
                 Arc::from(params),
             )),
         )
