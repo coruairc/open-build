@@ -942,7 +942,7 @@ async fn resolve_credentials_serves_cached_provider_token() {
 #[tokio::test]
 async fn set_env_key_shadows_warm_provider_at_resolve_time() {
     use xai_grok_test_support::EnvGuard;
-    let var = "GROK_TEST_ENVKEY_SHADOW";
+    let var = "OPEN_BUILD_TEST_ENVKEY_SHADOW";
     let _guard = EnvGuard::set(var, "env-token");
     let mut model = test_model_entry("m", "https://litellm.example/v1", None, Some(var), None);
     let provider = xai_grok_login::AuthProviderRef::new(
@@ -1157,18 +1157,21 @@ fn env_keys_deser_string_or_array() {
 }
 #[test]
 fn env_keys_resolve_first_set_wins() {
-    let keys = EnvKeys::new(["GROK_TEST_ENV_KEY_PRIMARY", "GROK_TEST_ENV_KEY_FALLBACK"]);
+    let keys = EnvKeys::new([
+        "OPEN_BUILD_TEST_ENV_KEY_PRIMARY",
+        "OPEN_BUILD_TEST_ENV_KEY_FALLBACK",
+    ]);
     assert_eq!(keys.resolve_value_with(|_| None), None, "none set");
     assert_eq!(
         keys.resolve_value_with(
-            |n| (n == "GROK_TEST_ENV_KEY_FALLBACK").then(|| "from-fallback".into())
+            |n| (n == "OPEN_BUILD_TEST_ENV_KEY_FALLBACK").then(|| "from-fallback".into())
         ),
         Some("from-fallback".into())
     );
     assert_eq!(
         keys.resolve_value_with(|n| match n {
-            "GROK_TEST_ENV_KEY_PRIMARY" => Some("from-primary".into()),
-            "GROK_TEST_ENV_KEY_FALLBACK" => Some("from-fallback".into()),
+            "OPEN_BUILD_TEST_ENV_KEY_PRIMARY" => Some("from-primary".into()),
+            "OPEN_BUILD_TEST_ENV_KEY_FALLBACK" => Some("from-fallback".into()),
             _ => None,
         }),
         Some("from-primary".into()),
@@ -1176,8 +1179,8 @@ fn env_keys_resolve_first_set_wins() {
     );
     assert_eq!(
         keys.resolve_value_with(|n| match n {
-            "GROK_TEST_ENV_KEY_PRIMARY" => Some(String::new()),
-            "GROK_TEST_ENV_KEY_FALLBACK" => Some("from-fallback".into()),
+            "OPEN_BUILD_TEST_ENV_KEY_PRIMARY" => Some(String::new()),
+            "OPEN_BUILD_TEST_ENV_KEY_FALLBACK" => Some("from-fallback".into()),
             _ => None,
         }),
         Some("from-fallback".into())
@@ -1192,21 +1195,21 @@ fn env_keys_single_and_array_are_semantically_equal() {
 }
 #[test]
 fn env_keys_resolve_skips_whitespace_only_value() {
-    let keys = EnvKeys::new(["GROK_TEST_WS_PRIMARY", "GROK_TEST_WS_FALLBACK"]);
+    let keys = EnvKeys::new(["OPEN_BUILD_TEST_WS_PRIMARY", "OPEN_BUILD_TEST_WS_FALLBACK"]);
     assert_eq!(
         keys.resolve_value_with(|n| match n {
-            "GROK_TEST_WS_PRIMARY" => Some("   ".into()),
-            "GROK_TEST_WS_FALLBACK" => Some("real".into()),
+            "OPEN_BUILD_TEST_WS_PRIMARY" => Some("   ".into()),
+            "OPEN_BUILD_TEST_WS_FALLBACK" => Some("real".into()),
             _ => None,
         }),
         Some("real".into())
     );
     assert_eq!(
-        EnvKeys::single("GROK_TEST_WS_ONLY").resolve_value_with(|_| Some("   ".into())),
+        EnvKeys::single("OPEN_BUILD_TEST_WS_ONLY").resolve_value_with(|_| Some("   ".into())),
         None
     );
     assert_eq!(
-        EnvKeys::single("GROK_TEST_WS_PAD").resolve_value_with(|_| Some("  tok  ".into())),
+        EnvKeys::single("OPEN_BUILD_TEST_WS_PAD").resolve_value_with(|_| Some("  tok  ".into())),
         Some("  tok  ".into())
     );
 }
@@ -1214,7 +1217,7 @@ fn env_keys_resolve_skips_whitespace_only_value() {
 #[serial]
 fn first_own_credential_empty_api_key_falls_through_to_env_key() {
     use xai_grok_test_support::EnvGuard;
-    let var = "GROK_TEST_FIRST_OWN_CRED_ENV";
+    let var = "OPEN_BUILD_TEST_FIRST_OWN_CRED_ENV";
     let _guard = EnvGuard::set(var, "env-token");
     let env_key = EnvKeys::single(var);
     assert_eq!(
@@ -1230,8 +1233,8 @@ fn first_own_credential_empty_api_key_falls_through_to_env_key() {
 #[serial]
 fn resolve_credentials_multi_env_key_uses_lc_alias() {
     use xai_chat_state::AuthType;
-    let primary = "GROK_TEST_MULTI_ENV_PRIMARY";
-    let alias = "GROK_TEST_MULTI_ENV_LC_ALIAS";
+    let primary = "OPEN_BUILD_TEST_MULTI_ENV_PRIMARY";
+    let alias = "OPEN_BUILD_TEST_MULTI_ENV_LC_ALIAS";
     unsafe {
         std::env::remove_var(primary);
         std::env::set_var(alias, "token-via-lc-alias");
@@ -1266,8 +1269,8 @@ fn resolve_credentials_multi_env_key_uses_lc_alias() {
 fn resolve_credentials_empty_env_key_falls_through_to_session() {
     use xai_chat_state::AuthType;
     use xai_grok_test_support::EnvGuard;
-    let primary = "GROK_TEST_EMPTY_ENV_PRIMARY";
-    let alias = "GROK_TEST_EMPTY_ENV_LC_ALIAS";
+    let primary = "OPEN_BUILD_TEST_EMPTY_ENV_PRIMARY";
+    let alias = "OPEN_BUILD_TEST_EMPTY_ENV_LC_ALIAS";
     let _primary = EnvGuard::set(primary, "");
     let _alias = EnvGuard::set(alias, "");
     let mut model = test_model_entry("m", "https://api.deepseek.com/v1", None, None, None);
@@ -1286,8 +1289,8 @@ fn resolve_credentials_empty_env_key_falls_through_to_global_key() {
     use xai_chat_state::AuthType;
     use xai_grok_test_support::EnvGuard;
     let sentinel = "xai-global-sentinel-key";
-    let primary = "GROK_TEST_EMPTY_ENV_GLOBAL_PRIMARY";
-    let alias = "GROK_TEST_EMPTY_ENV_GLOBAL_ALIAS";
+    let primary = "OPEN_BUILD_TEST_EMPTY_ENV_GLOBAL_PRIMARY";
+    let alias = "OPEN_BUILD_TEST_EMPTY_ENV_GLOBAL_ALIAS";
     let _primary = EnvGuard::set(primary, "");
     let _alias = EnvGuard::set(alias, "");
     let _global = EnvGuard::set(XAI_API_KEY_ENV_VAR, sentinel);
@@ -2649,7 +2652,7 @@ fn hidden_models_kept_in_catalog_but_not_in_acp() {
 #[serial]
 fn catalog_default_is_the_resolved_default() {
     use crate::agent::model_catalog::{resolve_default_model, resolve_model_catalog};
-    let _env = EnvGuard::unset("DEEPSEEK_BUILD_DEFAULT_MODEL");
+    let _env = EnvGuard::unset("OPEN_BUILD_DEFAULT_MODEL");
     let raw: toml::Value = toml::from_str("[models]\n").unwrap();
     let cfg = Config::new_from_toml_cfg(&raw).expect("config should parse");
     let catalog = resolve_model_catalog(&cfg, None);
@@ -2665,7 +2668,7 @@ fn catalog_default_is_the_resolved_default() {
 #[serial]
 fn hidden_catalog_default_falls_back_to_first_visible() {
     use crate::agent::model_catalog::{resolve_default_model, resolve_model_catalog};
-    let _env = EnvGuard::unset("DEEPSEEK_BUILD_DEFAULT_MODEL");
+    let _env = EnvGuard::unset("OPEN_BUILD_DEFAULT_MODEL");
     let raw: toml::Value = toml::from_str(
         r#"
             [models]
@@ -2689,7 +2692,7 @@ fn hidden_catalog_default_falls_back_to_first_visible() {
 #[serial]
 fn absent_catalog_default_falls_back_to_first_visible() {
     use crate::agent::model_catalog::{resolve_default_model, resolve_model_catalog};
-    let _env = EnvGuard::unset("DEEPSEEK_BUILD_DEFAULT_MODEL");
+    let _env = EnvGuard::unset("OPEN_BUILD_DEFAULT_MODEL");
     let raw: toml::Value = toml::from_str(
         r#"
             [models]
@@ -2973,7 +2976,7 @@ fn login_device_flow_reads_from_config() {
 #[test]
 fn force_login_team_uuid_parses_string_and_array() {
     use xai_grok_login::ForceLoginTeam;
-    let _g = crate::env::EnvVarGuard::remove("DEEPSEEK_BUILD_FORCE_LOGIN_TEAM_ID");
+    let _g = crate::env::EnvVarGuard::remove("OPEN_BUILD_FORCE_LOGIN_TEAM_ID");
     assert!(
         xai_grok_login::force_login_team_from_requirements().is_none(),
         "clear the force_login_team_uuid pin in requirements.toml to run this test",
@@ -3025,7 +3028,7 @@ fn force_login_team_uuid_parses_string_and_array() {
 #[test]
 fn force_login_team_id_env_overrides_user_config() {
     use xai_grok_login::ForceLoginTeam;
-    let _guard = crate::env::EnvVarGuard::set("DEEPSEEK_BUILD_FORCE_LOGIN_TEAM_ID", "env-team");
+    let _guard = crate::env::EnvVarGuard::set("OPEN_BUILD_FORCE_LOGIN_TEAM_ID", "env-team");
     assert!(
         xai_grok_login::force_login_team_from_requirements().is_none(),
         "clear the force_login_team_uuid pin in requirements.toml to run this test",
@@ -3052,7 +3055,7 @@ fn force_login_team_id_env_overrides_user_config() {
 #[test]
 fn force_login_team_id_env_unset_keeps_config_value() {
     use xai_grok_login::ForceLoginTeam;
-    let _guard = crate::env::EnvVarGuard::remove("DEEPSEEK_BUILD_FORCE_LOGIN_TEAM_ID");
+    let _guard = crate::env::EnvVarGuard::remove("OPEN_BUILD_FORCE_LOGIN_TEAM_ID");
     assert!(
         xai_grok_login::force_login_team_from_requirements().is_none(),
         "clear the force_login_team_uuid pin in requirements.toml to run this test",
@@ -3189,7 +3192,7 @@ fn config_models_default_is_not_overwritten_by_default_models_json() {
     let remote_settings_default = Some("remote-settings-model");
     let resolved = resolve_string_flag(
         None,
-        "GROK_DEFAULT_MODEL_TEST_NONEXISTENT",
+        "OPEN_BUILD_DEFAULT_MODEL_TEST_NONEXISTENT",
         config_default,
         remote_settings_default,
     );
@@ -3332,12 +3335,12 @@ fn e2e_acp_model_info_no_dedup_on_model_field() {
 /// Gated behind `#[serial]`.
 fn unset_endpoint_env_vars() {
     for k in [
-        "DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL",
-        "DEEPSEEK_BUILD_XAI_API_BASE_URL",
-        "DEEPSEEK_BUILD_FEEDBACK_BASE_URL",
-        "GROK_MANAGED_CONFIG_URL",
-        "DEEPSEEK_BUILD_MODELS_BASE_URL",
-        "DEEPSEEK_BUILD_MODELS_LIST_URL",
+        "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
+        "OPEN_BUILD_XAI_API_BASE_URL",
+        "OPEN_BUILD_FEEDBACK_BASE_URL",
+        "OPEN_BUILD_MANAGED_CONFIG_URL",
+        "OPEN_BUILD_MODELS_BASE_URL",
+        "OPEN_BUILD_MODELS_LIST_URL",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
         "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
         "OTEL_EXPORTER_OTLP_HEADERS",
@@ -3764,8 +3767,8 @@ fn non_boolean_feature_value_fails_the_load() {
 #[test]
 #[serial]
 fn resolve_title_refresh_defaults_to_turn_summary_but_decouples() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_TITLE_REFRESH") };
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_TURN_SUMMARY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TITLE_REFRESH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TURN_SUMMARY") };
     let r = Config::default().resolve_title_refresh();
     assert!(r.value, "title_refresh defaults to turn_summary (on)");
     let ts_off = Config {
@@ -3792,19 +3795,19 @@ fn resolve_title_refresh_defaults_to_turn_summary_but_decouples() {
         "title_refresh config overrides the turn_summary default"
     );
     assert_eq!(r.source, ConfigSource::Config);
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_TITLE_REFRESH", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_TITLE_REFRESH", "0") };
     let r = decoupled.resolve_title_refresh();
-    assert!(!r.value, "DEEPSEEK_BUILD_TITLE_REFRESH env wins");
+    assert!(!r.value, "OPEN_BUILD_TITLE_REFRESH env wins");
     assert_eq!(r.source, ConfigSource::Env);
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_TITLE_REFRESH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TITLE_REFRESH") };
 }
 /// A `turn_summary` pin lands in the title's default slot, so it moves the title with it.
-/// Only the default slot, so `DEEPSEEK_BUILD_TITLE_REFRESH` still outranks it and a user can turn the title back on.
+/// Only the default slot, so `OPEN_BUILD_TITLE_REFRESH` still outranks it and a user can turn the title back on.
 /// Pinning `title_refresh` is what closes that.
 #[test]
 #[serial]
 fn a_turn_summary_pin_moves_the_title_default_and_the_environment_lifts_it() {
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_TURN_SUMMARY", "1");
+    let _env = EnvGuard::set("OPEN_BUILD_TURN_SUMMARY", "1");
     let mut cfg = Config::default();
     cfg.requirements.pin_feature(
         Feature::TurnSummary,
@@ -3812,13 +3815,13 @@ fn a_turn_summary_pin_moves_the_title_default_and_the_environment_lifts_it() {
         crate::config::RequirementSource::Unknown,
     );
     {
-        let _title = EnvGuard::unset("DEEPSEEK_BUILD_TITLE_REFRESH");
+        let _title = EnvGuard::unset("OPEN_BUILD_TITLE_REFRESH");
         assert!(
             !cfg.resolve_title_refresh().value,
-            "the pin outranks DEEPSEEK_BUILD_TURN_SUMMARY, and the title default follows the pin"
+            "the pin outranks OPEN_BUILD_TURN_SUMMARY, and the title default follows the pin"
         );
     }
-    let _title = EnvGuard::set("DEEPSEEK_BUILD_TITLE_REFRESH", "1");
+    let _title = EnvGuard::set("OPEN_BUILD_TITLE_REFRESH", "1");
     let r = cfg.resolve_title_refresh();
     assert!(r.value, "the environment outranks a derived default");
     assert_eq!(r.source, ConfigSource::Env);
@@ -3828,13 +3831,13 @@ fn a_turn_summary_pin_moves_the_title_default_and_the_environment_lifts_it() {
 #[test]
 #[serial]
 fn a_title_refresh_pin_outranks_the_environment() {
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_TITLE_REFRESH", "1");
+    let _env = EnvGuard::set("OPEN_BUILD_TITLE_REFRESH", "1");
     let mut cfg = Config::default();
     cfg.requirements
         .title_refresh
         .pin(false, crate::config::RequirementSource::Unknown);
     let r = cfg.resolve_title_refresh();
-    assert!(!r.value, "the pin lost to DEEPSEEK_BUILD_TITLE_REFRESH");
+    assert!(!r.value, "the pin lost to OPEN_BUILD_TITLE_REFRESH");
     assert_eq!(r.source, ConfigSource::Requirement);
 }
 #[test]
@@ -3842,7 +3845,7 @@ fn a_title_refresh_pin_outranks_the_environment() {
 fn resolve_long_reasoning_reminder_precedence() {
     use crate::session::long_reasoning_reminder::LongReasoningReminder;
     use crate::util::config::LongReasoningReminderSettings;
-    let _env = EnvGuard::unset("DEEPSEEK_BUILD_LONG_REASONING_REMINDER");
+    let _env = EnvGuard::unset("OPEN_BUILD_LONG_REASONING_REMINDER");
     assert_eq!(
         LongReasoningReminder {
             enabled: false,
@@ -3913,13 +3916,13 @@ fn resolve_long_reasoning_reminder_precedence() {
         toml_on.resolve_long_reasoning_reminder(),
         "TOML true beats a remote false; TOML tokens beat remote, remote delay fills in"
     );
-    let _env = EnvGuard::set("DEEPSEEK_BUILD_LONG_REASONING_REMINDER", "0");
+    let _env = EnvGuard::set("OPEN_BUILD_LONG_REASONING_REMINDER", "0");
     assert!(
         !toml_on.resolve_long_reasoning_reminder().enabled,
         "env kill switch wins over TOML + remote"
     );
     let _env = EnvGuard::set(
-        "DEEPSEEK_BUILD_LONG_REASONING_REMINDER",
+        "OPEN_BUILD_LONG_REASONING_REMINDER",
         r#"{"enabled": true, "tokens": 9000}"#,
     );
     assert_eq!(
@@ -3939,7 +3942,7 @@ fn resolve_long_reasoning_reminder_precedence() {
 #[serial]
 fn resolve_doom_loop_recovery_precedence() {
     use crate::util::config::DoomLoopRecoverySettings;
-    unsafe { std::env::remove_var("GROK_DOOM_LOOP_RECOVERY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_DOOM_LOOP_RECOVERY") };
     let default_cfg = Config::default();
     let p = default_cfg
         .resolve_doom_loop_recovery()
@@ -3972,12 +3975,12 @@ fn resolve_doom_loop_recovery_precedence() {
         remote_off.resolve_doom_loop_recovery().is_none(),
         "remote settings kill switch"
     );
-    unsafe { std::env::set_var("GROK_DOOM_LOOP_RECOVERY", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_DOOM_LOOP_RECOVERY", "0") };
     assert!(
         default_cfg.resolve_doom_loop_recovery().is_none(),
         "env kill switch"
     );
-    unsafe { std::env::remove_var("GROK_DOOM_LOOP_RECOVERY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_DOOM_LOOP_RECOVERY") };
     let remote_on = Config {
         remote_settings: Some(crate::util::config::RemoteSettings {
             doom_loop_recovery: Some(DoomLoopRecoverySettings {
@@ -4033,18 +4036,18 @@ fn resolve_doom_loop_recovery_precedence() {
         .expect("config on beats remote kill-switch");
     assert_eq!(p.max_threshold, 4);
     assert_eq!(p.max_retries, 3);
-    unsafe { std::env::set_var("GROK_DOOM_LOOP_RECOVERY", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_DOOM_LOOP_RECOVERY", "0") };
     assert!(
         config_over_remote.resolve_doom_loop_recovery().is_none(),
         "env wins over config + remote"
     );
-    unsafe { std::env::remove_var("GROK_DOOM_LOOP_RECOVERY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_DOOM_LOOP_RECOVERY") };
 }
 /// The `[doom_loop_recovery]` TOML section deserializes through the standard config path (no bespoke parser).
 #[test]
 #[serial]
 fn doom_loop_recovery_section_parses_from_toml() {
-    unsafe { std::env::remove_var("GROK_DOOM_LOOP_RECOVERY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_DOOM_LOOP_RECOVERY") };
     let raw: toml::Value = toml::from_str(
         r#"
             [doom_loop_recovery]
@@ -4102,7 +4105,7 @@ fn worktree_auto_gc_section_parses_from_toml() {
 #[serial]
 fn resolve_doom_loop_recovery_clamps_tunables() {
     use crate::util::config::DoomLoopRecoverySettings;
-    unsafe { std::env::remove_var("GROK_DOOM_LOOP_RECOVERY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_DOOM_LOOP_RECOVERY") };
     let cfg = Config {
         doom_loop_recovery: DoomLoopRecoverySettings {
             enabled: Some(true),
@@ -4263,7 +4266,7 @@ fn resolve_trace_upload_honors_config_when_telemetry_on() {
 #[test]
 #[serial]
 fn resolve_goal_defaults_to_true_when_unset() {
-    unsafe { std::env::remove_var("GROK_GOAL") };
+    unsafe { std::env::remove_var("OPEN_BUILD_GOAL") };
     let cfg = Config::default();
     let r = cfg.resolve_goal();
     assert!(r.value, "goal should be on by default");
@@ -4272,18 +4275,18 @@ fn resolve_goal_defaults_to_true_when_unset() {
 #[test]
 #[serial]
 fn resolve_goal_env_overrides_config_without_remote_kill_switch() {
-    unsafe { std::env::set_var("GROK_GOAL", "1") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL", "1") };
     let mut cfg = Config::default();
     cfg.goal.enabled = Some(false);
     let r = cfg.resolve_goal();
     assert_eq!(r.source, ConfigSource::Env);
     assert!(r.value);
-    unsafe { std::env::remove_var("GROK_GOAL") };
+    unsafe { std::env::remove_var("OPEN_BUILD_GOAL") };
 }
 #[test]
 #[serial]
 fn resolve_goal_remote_false_kills_local_opt_in() {
-    unsafe { std::env::set_var("GROK_GOAL", "1") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL", "1") };
     let mut cfg = Config::default();
     cfg.goal.enabled = Some(true);
     cfg.remote_settings = Some(crate::util::config::RemoteSettings {
@@ -4293,12 +4296,12 @@ fn resolve_goal_remote_false_kills_local_opt_in() {
     let r = cfg.resolve_goal();
     assert_eq!(r.source, ConfigSource::Remote);
     assert!(!r.value);
-    unsafe { std::env::remove_var("GROK_GOAL") };
+    unsafe { std::env::remove_var("OPEN_BUILD_GOAL") };
 }
 #[test]
 #[serial]
 fn resolve_goal_remote_settings_used_when_no_local() {
-    unsafe { std::env::remove_var("GROK_GOAL") };
+    unsafe { std::env::remove_var("OPEN_BUILD_GOAL") };
     let cfg = Config {
         remote_settings: Some(crate::util::config::RemoteSettings {
             goal_enabled: Some(true),
@@ -4314,7 +4317,7 @@ fn resolve_goal_remote_settings_used_when_no_local() {
 #[test]
 #[serial]
 fn resolve_goal_remote_settings_kill_switch_overrides_default_on() {
-    unsafe { std::env::remove_var("GROK_GOAL") };
+    unsafe { std::env::remove_var("OPEN_BUILD_GOAL") };
     let cfg = Config {
         remote_settings: Some(crate::util::config::RemoteSettings {
             goal_enabled: Some(false),
@@ -4329,7 +4332,7 @@ fn resolve_goal_remote_settings_kill_switch_overrides_default_on() {
 #[test]
 #[serial]
 fn background_workflows_default_on_without_affecting_goal() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_WORKFLOWS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_WORKFLOWS") };
     let cfg = Config::default();
     let r = cfg.resolve_workflows();
     assert!(r.value);
@@ -4339,7 +4342,7 @@ fn background_workflows_default_on_without_affecting_goal() {
 #[test]
 #[serial]
 fn resolve_workflows_remote_settings_enables() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_WORKFLOWS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_WORKFLOWS") };
     let cfg = Config {
         remote_settings: Some(crate::util::config::RemoteSettings {
             workflows_enabled: Some(true),
@@ -4354,7 +4357,7 @@ fn resolve_workflows_remote_settings_enables() {
 #[test]
 #[serial]
 fn resolve_workflows_remote_false_kills_local_opt_in() {
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_WORKFLOWS", "1") };
+    unsafe { std::env::set_var("OPEN_BUILD_WORKFLOWS", "1") };
     let mut cfg = Config::default();
     cfg.workflows.enabled = Some(true);
     cfg.remote_settings = Some(crate::util::config::RemoteSettings {
@@ -4364,12 +4367,12 @@ fn resolve_workflows_remote_false_kills_local_opt_in() {
     let r = cfg.resolve_workflows();
     assert_eq!(r.source, ConfigSource::Remote);
     assert!(!r.value);
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_WORKFLOWS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_WORKFLOWS") };
 }
 #[test]
 #[serial]
 fn resolve_workflows_env_wins() {
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_WORKFLOWS", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_WORKFLOWS", "0") };
     let cfg = Config::default();
     let r = cfg.resolve_workflows();
     assert_eq!(r.source, ConfigSource::Env);
@@ -4377,19 +4380,19 @@ fn resolve_workflows_env_wins() {
         !r.value,
         "env must be able to kill the default-on workflows"
     );
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_WORKFLOWS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_WORKFLOWS") };
 }
 /// Clear every env var the goal/companion resolvers read so tests start from a known baseline regardless of run order.
 fn clear_goal_envs() {
     unsafe {
-        std::env::remove_var("GROK_GOAL");
-        std::env::remove_var("GROK_GOAL_CLASSIFIER");
-        std::env::remove_var("GROK_GOAL_PLANNER");
-        std::env::remove_var("GROK_GOAL_SUMMARY");
-        std::env::remove_var("GROK_GOAL_VERIFIER_N");
-        std::env::remove_var("GROK_GOAL_CLASSIFIER_MAX");
-        std::env::remove_var("GROK_GOAL_STRATEGIST_EVERY");
-        std::env::remove_var("GROK_GOAL_REVERIFY_AFTER");
+        std::env::remove_var("OPEN_BUILD_GOAL");
+        std::env::remove_var("OPEN_BUILD_GOAL_CLASSIFIER");
+        std::env::remove_var("OPEN_BUILD_GOAL_PLANNER");
+        std::env::remove_var("OPEN_BUILD_GOAL_SUMMARY");
+        std::env::remove_var("OPEN_BUILD_GOAL_VERIFIER_N");
+        std::env::remove_var("OPEN_BUILD_GOAL_CLASSIFIER_MAX");
+        std::env::remove_var("OPEN_BUILD_GOAL_STRATEGIST_EVERY");
+        std::env::remove_var("OPEN_BUILD_GOAL_REVERIFY_AFTER");
     }
 }
 fn cfg_with_goal(goal: bool) -> Config {
@@ -4477,12 +4480,12 @@ fn resolve_goal_classifier_remote_forces_either_way() {
 #[serial]
 fn resolve_goal_classifier_env_overrides_default_and_remote() {
     clear_goal_envs();
-    unsafe { std::env::set_var("GROK_GOAL_CLASSIFIER", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_CLASSIFIER", "0") };
     let r = cfg_with_goal_and_remote(true, remote_classifier(true))
         .resolve_goal_classifier_enabled(true);
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Env);
-    unsafe { std::env::set_var("GROK_GOAL_CLASSIFIER", "1") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_CLASSIFIER", "1") };
     let r = cfg_with_goal_and_remote(false, remote_classifier(false))
         .resolve_goal_classifier_enabled(false);
     assert!(r.value);
@@ -4521,11 +4524,11 @@ fn resolve_goal_planner_remote_forces_either_way() {
 #[serial]
 fn resolve_goal_planner_env_overrides_default_and_remote() {
     clear_goal_envs();
-    unsafe { std::env::set_var("GROK_GOAL_PLANNER", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_PLANNER", "0") };
     let r = cfg_with_goal_and_remote(true, remote_planner(true)).resolve_goal_planner_enabled(true);
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Env);
-    unsafe { std::env::set_var("GROK_GOAL_PLANNER", "1") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_PLANNER", "1") };
     let r =
         cfg_with_goal_and_remote(false, remote_planner(false)).resolve_goal_planner_enabled(false);
     assert!(r.value);
@@ -4564,7 +4567,7 @@ fn resolve_goal_summary_remote_forces_either_way() {
 #[serial]
 fn resolve_goal_summary_env_overrides_default_and_remote() {
     clear_goal_envs();
-    unsafe { std::env::set_var("GROK_GOAL_SUMMARY", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_SUMMARY", "0") };
     let r = cfg_with_goal_and_remote(true, remote_summary(true)).resolve_goal_summary_enabled(true);
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Env);
@@ -4587,7 +4590,7 @@ fn resolve_goal_classifier_config_honored_when_env_unset() {
 #[serial]
 fn resolve_goal_classifier_env_beats_config() {
     clear_goal_envs();
-    unsafe { std::env::set_var("GROK_GOAL_CLASSIFIER", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_CLASSIFIER", "0") };
     let r = cfg_with_goal_config(GoalConfig {
         classifier_enabled: Some(true),
         ..Default::default()
@@ -4644,7 +4647,7 @@ fn resolve_goal_planner_config_honored_when_env_unset() {
 #[serial]
 fn resolve_goal_planner_env_beats_config() {
     clear_goal_envs();
-    unsafe { std::env::set_var("GROK_GOAL_PLANNER", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_PLANNER", "0") };
     let r = cfg_with_goal_config(GoalConfig {
         planner_enabled: Some(true),
         ..Default::default()
@@ -4701,7 +4704,7 @@ fn resolve_goal_summary_config_honored_when_env_unset() {
 #[serial]
 fn resolve_goal_summary_env_beats_config() {
     clear_goal_envs();
-    unsafe { std::env::set_var("GROK_GOAL_SUMMARY", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_GOAL_SUMMARY", "0") };
     let r = cfg_with_goal_config(GoalConfig {
         summary_enabled: Some(true),
         ..Default::default()
@@ -4770,7 +4773,7 @@ reverify_after = 6
     assert_eq!(empty.goal.classifier_enabled, None);
     assert_eq!(empty.goal.verifier_count, None);
 }
-const GOAL_USE_CURRENT_ENV: &str = "GROK_GOAL_USE_CURRENT_MODEL_ONLY";
+const GOAL_USE_CURRENT_ENV: &str = "OPEN_BUILD_GOAL_USE_CURRENT_MODEL_ONLY";
 fn clear_goal_model_env() {
     unsafe { std::env::remove_var(GOAL_USE_CURRENT_ENV) };
 }
@@ -5454,22 +5457,22 @@ fn empty_config() -> toml::Value {
 }
 fn clear_runtime_env_vars() {
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_SUBAGENTS");
-        std::env::remove_var("DEEPSEEK_BUILD_RESPECT_GITIGNORE");
-        std::env::remove_var("DEEPSEEK_BUILD_WEB_SEARCH_MODEL");
-        std::env::remove_var("GROK_SESSION_SUMMARY_MODEL");
-        std::env::remove_var("DEEPSEEK_BUILD_CURSOR_SKILLS_ENABLED");
-        std::env::remove_var("DEEPSEEK_BUILD_CURSOR_RULES_ENABLED");
-        std::env::remove_var("DEEPSEEK_BUILD_CURSOR_AGENTS_ENABLED");
-        std::env::remove_var("DEEPSEEK_BUILD_CLAUDE_SKILLS_ENABLED");
-        std::env::remove_var("DEEPSEEK_BUILD_CLAUDE_RULES_ENABLED");
-        std::env::remove_var("DEEPSEEK_BUILD_CLAUDE_AGENTS_ENABLED");
+        std::env::remove_var("OPEN_BUILD_SUBAGENTS");
+        std::env::remove_var("OPEN_BUILD_RESPECT_GITIGNORE");
+        std::env::remove_var("OPEN_BUILD_WEB_SEARCH_MODEL");
+        std::env::remove_var("OPEN_BUILD_SESSION_SUMMARY_MODEL");
+        std::env::remove_var("OPEN_BUILD_CURSOR_SKILLS_ENABLED");
+        std::env::remove_var("OPEN_BUILD_CURSOR_RULES_ENABLED");
+        std::env::remove_var("OPEN_BUILD_CURSOR_AGENTS_ENABLED");
+        std::env::remove_var("OPEN_BUILD_CLAUDE_SKILLS_ENABLED");
+        std::env::remove_var("OPEN_BUILD_CLAUDE_RULES_ENABLED");
+        std::env::remove_var("OPEN_BUILD_CLAUDE_AGENTS_ENABLED");
     }
 }
 fn clear_managed_mcp_env_vars() {
     unsafe {
-        std::env::remove_var("DEEPSEEK_BUILD_MANAGED_MCPS_ENABLED");
-        std::env::remove_var("DEEPSEEK_BUILD_MANAGED_MCP_GATEWAY_TOOLS_ENABLED");
+        std::env::remove_var("OPEN_BUILD_MANAGED_MCPS_ENABLED");
+        std::env::remove_var("OPEN_BUILD_MANAGED_MCP_GATEWAY_TOOLS_ENABLED");
     }
 }
 fn isolate_compat_env() -> Vec<EnvGuard> {
@@ -5482,7 +5485,7 @@ fn isolate_compat_env() -> Vec<EnvGuard> {
 #[serial]
 fn resolve_runtime_fields_compat_asymmetric_sources() {
     let _env = isolate_compat_env();
-    let _cursor = EnvGuard::set("GROK_CURSOR_SESSIONS_ENABLED", "false");
+    let _cursor = EnvGuard::set("OPEN_BUILD_CURSOR_SESSIONS_ENABLED", "false");
     let raw: toml::Value =
         toml::from_str("[compat.cursor]\nsessions = true\n[compat.claude]\nsessions = false")
             .unwrap();
@@ -5686,7 +5689,7 @@ fn resolve_runtime_fields_partial_subagents_table_stays_enabled() {
 #[serial]
 fn resolve_runtime_fields_gitignore_from_env() {
     clear_runtime_env_vars();
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_RESPECT_GITIGNORE", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_RESPECT_GITIGNORE", "0") };
     let raw = empty_config();
     let mut cfg = Config::new_from_toml_cfg(&raw).unwrap();
     cfg.resolve_runtime_fields(&RuntimeResolutionContext {
@@ -5817,11 +5820,11 @@ telemetry = "garbage"
 #[test]
 #[serial]
 fn is_telemetry_explicitly_disabled_sync_env_signals() {
-    // `GROK_TELEMETRY_ENABLED` was deleted (D6): it must no longer move the gate.
+    // `OPEN_BUILD_TELEMETRY_ENABLED` was deleted (D6): it must no longer move the gate.
     unsafe { std::env::remove_var("DISABLE_TELEMETRY") };
-    unsafe { std::env::set_var("GROK_TELEMETRY_ENABLED", "0") };
+    unsafe { std::env::set_var("OPEN_BUILD_TELEMETRY_ENABLED", "0") };
     assert!(!is_telemetry_explicitly_disabled_sync());
-    unsafe { std::env::remove_var("GROK_TELEMETRY_ENABLED") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TELEMETRY_ENABLED") };
     unsafe { std::env::set_var("DISABLE_TELEMETRY", "1") };
     assert!(is_telemetry_explicitly_disabled_sync());
     unsafe { std::env::remove_var("DISABLE_TELEMETRY") };
@@ -5830,7 +5833,7 @@ fn is_telemetry_explicitly_disabled_sync_env_signals() {
 #[serial]
 fn resolve_telemetry_mode_disable_env_beats_opt_in_but_not_requirements_pin() {
     let home = tempfile::tempdir().unwrap();
-    let _home = EnvGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+    let _home = EnvGuard::set("OPEN_BUILD_HOME", home.path());
     let mut cfg = Config::default();
     cfg.features.telemetry = Some(TelemetryMode::Enabled);
     let _falsy = EnvGuard::set("DISABLE_TELEMETRY", "0");
@@ -6905,7 +6908,7 @@ fn plain_config_overlay_preserves_bundled_visibility() {
 #[test]
 #[serial]
 fn mcp_liveness_watchers_default_is_true() {
-    unsafe { std::env::remove_var("GROK_MCP_LIVENESS_WATCHERS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS") };
     let r = resolve_mcp_liveness_watchers(None, None, None, None, None);
     assert!(r.value, "default-on by spec");
     assert_eq!(r.source, ConfigSource::Default);
@@ -6913,35 +6916,35 @@ fn mcp_liveness_watchers_default_is_true() {
 #[test]
 #[serial]
 fn mcp_liveness_watchers_requirement_wins_over_everything() {
-    unsafe { std::env::set_var("GROK_MCP_LIVENESS_WATCHERS", "true") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS", "true") };
     let r =
         resolve_mcp_liveness_watchers(Some(false), Some(true), Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("GROK_MCP_LIVENESS_WATCHERS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS") };
     assert!(!r.value, "requirement overrides every other layer");
     assert_eq!(r.source, ConfigSource::Requirement);
 }
 #[test]
 #[serial]
 fn mcp_liveness_watchers_cli_wins_over_env_and_below() {
-    unsafe { std::env::set_var("GROK_MCP_LIVENESS_WATCHERS", "true") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS", "true") };
     let r = resolve_mcp_liveness_watchers(None, Some(false), Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("GROK_MCP_LIVENESS_WATCHERS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS") };
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Cli);
 }
 #[test]
 #[serial]
 fn mcp_liveness_watchers_env_wins_over_config_and_below() {
-    unsafe { std::env::set_var("GROK_MCP_LIVENESS_WATCHERS", "false") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS", "false") };
     let r = resolve_mcp_liveness_watchers(None, None, Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("GROK_MCP_LIVENESS_WATCHERS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS") };
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Env);
 }
 #[test]
 #[serial]
 fn mcp_liveness_watchers_config_wins_over_managed_and_feature_flag() {
-    unsafe { std::env::remove_var("GROK_MCP_LIVENESS_WATCHERS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS") };
     let r = resolve_mcp_liveness_watchers(None, None, Some(false), Some(true), Some(true));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Config);
@@ -6949,7 +6952,7 @@ fn mcp_liveness_watchers_config_wins_over_managed_and_feature_flag() {
 #[test]
 #[serial]
 fn mcp_liveness_watchers_managed_wins_over_feature_flag() {
-    unsafe { std::env::remove_var("GROK_MCP_LIVENESS_WATCHERS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS") };
     let r = resolve_mcp_liveness_watchers(None, None, None, Some(false), Some(true));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::ManagedConfig);
@@ -6957,7 +6960,7 @@ fn mcp_liveness_watchers_managed_wins_over_feature_flag() {
 #[test]
 #[serial]
 fn mcp_liveness_watchers_feature_flag_used_when_no_higher_layer() {
-    unsafe { std::env::remove_var("GROK_MCP_LIVENESS_WATCHERS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_LIVENESS_WATCHERS") };
     let r = resolve_mcp_liveness_watchers(None, None, None, None, Some(false));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Remote);
@@ -6965,7 +6968,7 @@ fn mcp_liveness_watchers_feature_flag_used_when_no_higher_layer() {
 #[test]
 #[serial]
 fn mcp_auto_restart_default_is_true() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_AUTO_RESTART") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_AUTO_RESTART") };
     let r = resolve_mcp_auto_restart(None, None, None, None, None);
     assert!(r.value, "recovery is on by default");
     assert_eq!(r.source, ConfigSource::Default);
@@ -6973,7 +6976,7 @@ fn mcp_auto_restart_default_is_true() {
 #[test]
 #[serial]
 fn mcp_auto_restart_requirement_wins_over_everything() {
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_MCP_AUTO_RESTART", "false") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_AUTO_RESTART", "false") };
     let r = resolve_mcp_auto_restart(
         Some(true),
         Some(false),
@@ -6981,23 +6984,23 @@ fn mcp_auto_restart_requirement_wins_over_everything() {
         Some(false),
         Some(false),
     );
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_AUTO_RESTART") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_AUTO_RESTART") };
     assert!(r.value);
     assert_eq!(r.source, ConfigSource::Requirement);
 }
 #[test]
 #[serial]
 fn mcp_auto_restart_env_wins_over_config_and_below() {
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_MCP_AUTO_RESTART", "true") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_AUTO_RESTART", "true") };
     let r = resolve_mcp_auto_restart(None, None, Some(false), Some(false), Some(false));
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_AUTO_RESTART") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_AUTO_RESTART") };
     assert!(r.value);
     assert_eq!(r.source, ConfigSource::Env);
 }
 #[test]
 #[serial]
 fn turn_transient_retry_default_is_true() {
-    unsafe { std::env::remove_var("GROK_TURN_TRANSIENT_RETRY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TURN_TRANSIENT_RETRY") };
     let r = resolve_turn_transient_retry(None, None, None, None, None);
     assert!(r.value, "transient retry is on by default");
     assert_eq!(r.source, ConfigSource::Default);
@@ -7005,7 +7008,7 @@ fn turn_transient_retry_default_is_true() {
 #[test]
 #[serial]
 fn turn_transient_retry_config_kill_switch() {
-    unsafe { std::env::remove_var("GROK_TURN_TRANSIENT_RETRY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TURN_TRANSIENT_RETRY") };
     let r = resolve_turn_transient_retry(None, None, Some(false), None, None);
     assert!(
         !r.value,
@@ -7016,7 +7019,7 @@ fn turn_transient_retry_config_kill_switch() {
 #[test]
 #[serial]
 fn turn_transient_retry_remote_flag_disables_below_config() {
-    unsafe { std::env::remove_var("GROK_TURN_TRANSIENT_RETRY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TURN_TRANSIENT_RETRY") };
     let r = resolve_turn_transient_retry(None, None, None, None, Some(false));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Remote);
@@ -7030,16 +7033,16 @@ fn turn_transient_retry_remote_flag_disables_below_config() {
 #[test]
 #[serial]
 fn turn_transient_retry_env_wins_over_config() {
-    unsafe { std::env::set_var("GROK_TURN_TRANSIENT_RETRY", "false") };
+    unsafe { std::env::set_var("OPEN_BUILD_TURN_TRANSIENT_RETRY", "false") };
     let r = resolve_turn_transient_retry(None, None, Some(true), None, None);
-    unsafe { std::env::remove_var("GROK_TURN_TRANSIENT_RETRY") };
+    unsafe { std::env::remove_var("OPEN_BUILD_TURN_TRANSIENT_RETRY") };
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Env);
 }
 #[test]
 #[serial]
 fn mcp_push_server_status_default_is_true() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS") };
     let r = resolve_mcp_push_server_status(None, None, None, None, None);
     assert!(r.value, "default-on by spec");
     assert_eq!(r.source, ConfigSource::Default);
@@ -7047,35 +7050,35 @@ fn mcp_push_server_status_default_is_true() {
 #[test]
 #[serial]
 fn mcp_push_server_status_requirement_wins_over_everything() {
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS", "true") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS", "true") };
     let r =
         resolve_mcp_push_server_status(Some(false), Some(true), Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS") };
     assert!(!r.value, "requirement overrides every other layer");
     assert_eq!(r.source, ConfigSource::Requirement);
 }
 #[test]
 #[serial]
 fn mcp_push_server_status_cli_wins_over_env_and_below() {
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS", "true") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS", "true") };
     let r = resolve_mcp_push_server_status(None, Some(false), Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS") };
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Cli);
 }
 #[test]
 #[serial]
 fn mcp_push_server_status_env_wins_over_config_and_below() {
-    unsafe { std::env::set_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS", "false") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS", "false") };
     let r = resolve_mcp_push_server_status(None, None, Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS") };
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Env);
 }
 #[test]
 #[serial]
 fn mcp_push_server_status_config_wins_over_managed_and_feature_flag() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS") };
     let r = resolve_mcp_push_server_status(None, None, Some(false), Some(true), Some(true));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Config);
@@ -7083,7 +7086,7 @@ fn mcp_push_server_status_config_wins_over_managed_and_feature_flag() {
 #[test]
 #[serial]
 fn mcp_push_server_status_managed_wins_over_feature_flag() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS") };
     let r = resolve_mcp_push_server_status(None, None, None, Some(false), Some(true));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::ManagedConfig);
@@ -7091,7 +7094,7 @@ fn mcp_push_server_status_managed_wins_over_feature_flag() {
 #[test]
 #[serial]
 fn mcp_push_server_status_feature_flag_used_when_no_higher_layer() {
-    unsafe { std::env::remove_var("DEEPSEEK_BUILD_MCP_PUSH_SERVER_STATUS") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_PUSH_SERVER_STATUS") };
     let r = resolve_mcp_push_server_status(None, None, None, None, Some(false));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Remote);
@@ -7099,7 +7102,7 @@ fn mcp_push_server_status_feature_flag_used_when_no_higher_layer() {
 #[test]
 #[serial]
 fn mcp_recursive_config_watch_default_is_true() {
-    unsafe { std::env::remove_var("GROK_MCP_RECURSIVE_CONFIG_WATCH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH") };
     let r = resolve_mcp_recursive_config_watch(None, None, None, None, None);
     assert!(r.value, "default-on by spec");
     assert_eq!(r.source, ConfigSource::Default);
@@ -7107,7 +7110,7 @@ fn mcp_recursive_config_watch_default_is_true() {
 #[test]
 #[serial]
 fn mcp_recursive_config_watch_requirement_wins_over_everything() {
-    unsafe { std::env::set_var("GROK_MCP_RECURSIVE_CONFIG_WATCH", "true") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH", "true") };
     let r = resolve_mcp_recursive_config_watch(
         Some(false),
         Some(true),
@@ -7115,33 +7118,33 @@ fn mcp_recursive_config_watch_requirement_wins_over_everything() {
         Some(true),
         Some(true),
     );
-    unsafe { std::env::remove_var("GROK_MCP_RECURSIVE_CONFIG_WATCH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH") };
     assert!(!r.value, "requirement overrides every other layer");
     assert_eq!(r.source, ConfigSource::Requirement);
 }
 #[test]
 #[serial]
 fn mcp_recursive_config_watch_cli_wins_over_env_and_below() {
-    unsafe { std::env::set_var("GROK_MCP_RECURSIVE_CONFIG_WATCH", "true") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH", "true") };
     let r =
         resolve_mcp_recursive_config_watch(None, Some(false), Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("GROK_MCP_RECURSIVE_CONFIG_WATCH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH") };
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Cli);
 }
 #[test]
 #[serial]
 fn mcp_recursive_config_watch_env_wins_over_config_and_below() {
-    unsafe { std::env::set_var("GROK_MCP_RECURSIVE_CONFIG_WATCH", "false") };
+    unsafe { std::env::set_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH", "false") };
     let r = resolve_mcp_recursive_config_watch(None, None, Some(true), Some(true), Some(true));
-    unsafe { std::env::remove_var("GROK_MCP_RECURSIVE_CONFIG_WATCH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH") };
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Env);
 }
 #[test]
 #[serial]
 fn mcp_recursive_config_watch_config_wins_over_managed_and_feature_flag() {
-    unsafe { std::env::remove_var("GROK_MCP_RECURSIVE_CONFIG_WATCH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH") };
     let r = resolve_mcp_recursive_config_watch(None, None, Some(false), Some(true), Some(true));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Config);
@@ -7149,7 +7152,7 @@ fn mcp_recursive_config_watch_config_wins_over_managed_and_feature_flag() {
 #[test]
 #[serial]
 fn mcp_recursive_config_watch_managed_wins_over_feature_flag() {
-    unsafe { std::env::remove_var("GROK_MCP_RECURSIVE_CONFIG_WATCH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH") };
     let r = resolve_mcp_recursive_config_watch(None, None, None, Some(false), Some(true));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::ManagedConfig);
@@ -7157,7 +7160,7 @@ fn mcp_recursive_config_watch_managed_wins_over_feature_flag() {
 #[test]
 #[serial]
 fn mcp_recursive_config_watch_feature_flag_used_when_no_higher_layer() {
-    unsafe { std::env::remove_var("GROK_MCP_RECURSIVE_CONFIG_WATCH") };
+    unsafe { std::env::remove_var("OPEN_BUILD_MCP_RECURSIVE_CONFIG_WATCH") };
     let r = resolve_mcp_recursive_config_watch(None, None, None, None, Some(false));
     assert!(!r.value);
     assert_eq!(r.source, ConfigSource::Remote);
@@ -7213,7 +7216,7 @@ fn sampling_config_compresses_only_toward_the_advertising_proxy() {
         .request_compression
     };
     let proxy = crate::env::PROD_CLI_CHAT_PROXY_BASE_URL;
-    let env = crate::env::EnvVarGuard::remove("GROK_REQUEST_COMPRESSION");
+    let env = crate::env::EnvVarGuard::remove("OPEN_BUILD_REQUEST_COMPRESSION");
     apply_remote_settings_side_effects(
         Some(&crate::util::config::RemoteSettings {
             accept_request_encodings: vec![
@@ -7374,19 +7377,30 @@ fn test_model_entry(
     }
 }
 
-/// Only the branded `DEEPSEEK_BUILD_SANDBOX` variable selects the startup
-/// profile; the pre-rebrand `GROK_SANDBOX` name is ignored.
+/// Only the branded `OPEN_BUILD_SANDBOX` variable selects the startup
+/// profile; the pre-rebrand `GROK_SANDBOX` name is ignored and the earlier
+/// branded `DEEPSEEK_BUILD_SANDBOX` name is a one-release fallback.
 #[test]
 #[serial(sandbox_profile_env)]
 fn sandbox_profile_env_is_branded_only_and_legacy_ignored() {
     let config = SandboxSettingsConfig::default();
-    // Legacy name alone: resolution falls through to the default.
-    let legacy = EnvGuard::set("GROK_SANDBOX", "strict");
-    let branded_absent = EnvGuard::unset("DEEPSEEK_BUILD_SANDBOX");
-    assert_eq!(config.resolve_profile(None, None).value, "off");
-    drop(legacy);
-    drop(branded_absent);
-    // Branded name: honored.
-    let _branded = EnvGuard::set("DEEPSEEK_BUILD_SANDBOX", "strict");
-    assert_eq!(config.resolve_profile(None, None).value, "strict");
+    // Legacy internal name alone: resolution falls through to the default.
+    {
+        let _legacy = EnvGuard::set("GROK_SANDBOX", "strict"); // egress-allow: legacy-branding sandbox ignored
+        let _primary = EnvGuard::unset("OPEN_BUILD_SANDBOX");
+        let _legacy_branded = EnvGuard::unset("DEEPSEEK_BUILD_SANDBOX"); // egress-allow: legacy-branding sandbox fallback
+        assert_eq!(config.resolve_profile(None, None).value, "off");
+    }
+    // Legacy branded name: accepted as a fallback when the primary is absent.
+    {
+        let _legacy_branded = EnvGuard::set("DEEPSEEK_BUILD_SANDBOX", "strict"); // egress-allow: legacy-branding sandbox fallback
+        let _primary = EnvGuard::unset("OPEN_BUILD_SANDBOX");
+        assert_eq!(config.resolve_profile(None, None).value, "strict");
+    }
+    // New name wins when both are set.
+    {
+        let _legacy_branded = EnvGuard::set("DEEPSEEK_BUILD_SANDBOX", "strict"); // egress-allow: legacy-branding sandbox fallback
+        let _primary = EnvGuard::set("OPEN_BUILD_SANDBOX", "off");
+        assert_eq!(config.resolve_profile(None, None).value, "off");
+    }
 }
