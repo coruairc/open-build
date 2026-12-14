@@ -1,13 +1,13 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    deepseek-build installer for Windows (x86_64).
+    open-build installer for Windows (x86_64).
 
 .DESCRIPTION
     Downloads the latest (or VERSION vX.Y.Z) release .zip and SHA256SUMS from
     GitHub Releases over HTTPS, verifies the checksum BEFORE extracting, and
-    installs deepseek-build.exe to
-    $env:LOCALAPPDATA\deepseek-build\bin (or INSTALL_DIR). No elevation.
+    installs open-build.exe to
+    $env:LOCALAPPDATA\open-build\bin (or INSTALL_DIR). No elevation.
 
     Network contract: exactly one host - github.com (the release zip and
     SHA256SUMS). Nothing else. No telemetry, no version-check API calls, no
@@ -17,8 +17,11 @@
         .\install.ps1                     install the latest release
         $env:VERSION='v0.1.0'; .\install.ps1
         $env:INSTALL_DIR='D:\bin'; .\install.ps1
-        .\install.ps1 -Uninstall          remove the installed binary
+        .\install.ps1 -Uninstall          remove the installed binary and its shims
         .\install.ps1 -Help
+
+    On install, `ob.cmd` and a deprecated `dsb.cmd` shim are created next to the
+    binary; existing unrelated files with those names are never replaced.
 
     Testing hooks (do not set in production):
         DSB_INSTALL_BASE_URL   override the GitHub releases base URL (a local
@@ -34,7 +37,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$Repo = 'coruairc/deepseek-build'
+$Repo = 'coruairc/open-build'
 $Target = 'x86_64-pc-windows-msvc'
 $Script:TempDir = $null
 
@@ -69,6 +72,76 @@ function Get-LocalAppData {
     Stop-Installer 'Cannot determine %LOCALAPPDATA%; set INSTALL_DIR explicitly.'
 }
 
+function Get-ShimContent {
+    $lines = @(
+        '@echo off',
+        'rem open-build installer shim',
+        '"%~dp0open-build.exe" %*'
+    )
+    return ($lines -join "`r`n") + "`r`n"
+}
+
+function Test-OwnedShim {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return $false
+    }
+    try {
+        $content = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop
+    }
+    catch {
+        return $false
+    }
+    return ($content -and $content.Contains('rem open-build installer shim'))
+}
+
+function Install-CmdShim {
+    param([string]$InstallDir, [string]$Name, [switch]$Deprecated)
+    $shimPath = Join-Path $InstallDir "${Name}.cmd"
+    $content = Get-ShimContent
+    $aliasNote = ''
+    if ($Deprecated) {
+        $aliasNote = ' (deprecated; prefer ob)'
+    }
+    if (Test-Path -LiteralPath $shimPath) {
+        if (-not (Test-OwnedShim -Path $shimPath)) {
+            Write-Warn "$shimPath already exists and is not an open-build shim; leaving it in place."
+            Write-Warn "Remove it to get the '$Name' shortcut, or use a different INSTALL_DIR."
+            return $null
+        }
+        try {
+            Set-Content -LiteralPath $shimPath -Value $content -Encoding Ascii -NoNewline
+        }
+        catch {
+            Write-Warn "Could not update the '$Name' shortcut at $shimPath."
+            return $null
+        }
+        Write-Step "Refreshed shortcut $shimPath -> open-build.exe$aliasNote"
+        return $shimPath
+    }
+    try {
+        Set-Content -LiteralPath $shimPath -Value $content -Encoding Ascii -NoNewline
+    }
+    catch {
+        Write-Warn "Could not create the '$Name' shortcut at $shimPath."
+        Write-Warn "open-build is installed and usable; create the shortcut manually if you want it."
+        return $null
+    }
+    Write-Step "Installed shortcut $shimPath -> open-build.exe$aliasNote"
+    return $shimPath
+}
+
+function Remove-OwnedShim {
+    param([string]$Path)
+    if (Test-OwnedShim -Path $Path) {
+        Remove-Item -LiteralPath $Path -Force
+        Write-Step "Removed $Path"
+    }
+    elseif (Test-Path -LiteralPath $Path) {
+        Write-Step "Leaving $Path in place (not an installer-owned shortcut)."
+    }
+}
+
 # ---------------------------------------------------------------------------
 # Testing hooks (no-ops in production)
 # ---------------------------------------------------------------------------
@@ -89,7 +162,7 @@ if (-not ($BaseUrl.StartsWith('file://', [System.StringComparison]::OrdinalIgnor
 
 if ($Help) {
     $helpText = @'
-install.ps1 - deepseek-build installer for Windows
+install.ps1 - open-build installer for Windows
 
 Usage:
   .\install.ps1                     Install the latest release
@@ -97,14 +170,19 @@ Usage:
                                     Install a pinned version
   $env:INSTALL_DIR='D:\bin'; .\install.ps1
                                     Install elsewhere
-                                    (default: %LOCALAPPDATA%\deepseek-build\bin)
+                                    (default: %LOCALAPPDATA%\open-build\bin)
   .\install.ps1 -Uninstall          Remove the installed binary
   .\install.ps1 -Help               This help
 
 Environment:
   VERSION       Release tag to install, with or without the leading "v"
                 (default: latest release)
-  INSTALL_DIR   Target directory (default: %LOCALAPPDATA%\deepseek-build\bin)
+  INSTALL_DIR   Target directory (default: %LOCALAPPDATA%\open-build\bin)
+
+The binary is installed as `open-build.exe`; `ob.cmd` is created next to it so
+the tool can be launched with the short name `ob`. A `dsb.cmd` shim is also
+created as a deprecated alias for one release. Existing unrelated files named
+`ob.cmd` or `dsb.cmd` are never replaced.
 
 Supported platform:
   Windows x86_64 (x86_64-pc-windows-msvc). Other architectures are rejected.
@@ -127,11 +205,11 @@ $InstallDir = $env:INSTALL_DIR
 if (-not $InstallDir) {
     # Only resolve %LOCALAPPDATA% when it is actually needed, so an explicit
     # INSTALL_DIR works on a host where LOCALAPPDATA/USERPROFILE are unset.
-    $InstallDir = Join-Path (Get-LocalAppData) 'deepseek-build\bin'
+    $InstallDir = Join-Path (Get-LocalAppData) 'open-build\bin'
 }
 
 if ($Uninstall) {
-    $installedExe = Join-Path $InstallDir 'deepseek-build.exe'
+    $installedExe = Join-Path $InstallDir 'open-build.exe'
     if (Test-Path -LiteralPath $installedExe) {
         Remove-Item -LiteralPath $installedExe -Force
         Write-Step "Removed $installedExe"
@@ -139,6 +217,8 @@ if ($Uninstall) {
     else {
         Write-Step "Nothing to remove: $installedExe is absent"
     }
+    Remove-OwnedShim -Path (Join-Path $InstallDir 'ob.cmd')
+    Remove-OwnedShim -Path (Join-Path $InstallDir 'dsb.cmd')
     exit 0
 }
 
@@ -230,7 +310,7 @@ function Get-ExpectedHash {
 
 function Get-ZipNameForLatest {
     param([string]$SumsPath)
-    $pattern = '^[0-9a-fA-F]{64}  (deepseek-build-.+-' + [regex]::Escape($Target) + '\.zip)$'
+    $pattern = '^[0-9a-fA-F]{64}  (open-build-.+-' + [regex]::Escape($Target) + '\.zip)$'
     foreach ($line in Get-Content -LiteralPath $SumsPath) {
         if ($line -match $pattern) {
             $name = $Matches[1]
@@ -245,7 +325,7 @@ function Get-ZipNameForLatest {
 
 function Get-VersionFromZip {
     param([string]$ZipName)
-    $pattern = '^deepseek-build-(.+)-' + [regex]::Escape($Target) + '\.zip$'
+    $pattern = '^open-build-(.+)-' + [regex]::Escape($Target) + '\.zip$'
     if ($ZipName -match $pattern) {
         return $Matches[1]
     }
@@ -275,7 +355,7 @@ try {
             Stop-Installer "Invalid VERSION: $Version (expected vX.Y.Z or X.Y.Z)"
         }
         $VersionTag = "v$VersionNum"
-        $ZipName = "deepseek-build-$VersionNum-$Target.zip"
+        $ZipName = "open-build-$VersionNum-$Target.zip"
         Write-Step "Downloading $ZipName"
         Invoke-Download -Url "$BaseUrl/download/$VersionTag/$ZipName" -Destination (Join-Path $Script:TempDir $ZipName)
         Write-Step 'Downloading SHA256SUMS'
@@ -320,9 +400,9 @@ try {
     catch {
         Stop-Installer "Cannot extract ${ZipName}: $($_.Exception.Message)"
     }
-    $sourceExe = Join-Path $extractDir 'deepseek-build.exe'
+    $sourceExe = Join-Path $extractDir 'open-build.exe'
     if (-not (Test-Path -LiteralPath $sourceExe)) {
-        Stop-Installer 'The zip does not contain deepseek-build.exe at its top level.'
+        Stop-Installer 'The zip does not contain open-build.exe at its top level.'
     }
 
     try {
@@ -331,12 +411,21 @@ try {
     catch {
         Stop-Installer "Cannot create $InstallDir (not writable?). Set INSTALL_DIR to a writable directory."
     }
-    $destExe = Join-Path $InstallDir 'deepseek-build.exe'
+    $destExe = Join-Path $InstallDir 'open-build.exe'
     try {
         Copy-Item -LiteralPath $sourceExe -Destination $destExe -Force
     }
     catch {
         Stop-Installer "Cannot write $destExe (not writable?). Set INSTALL_DIR to a writable directory."
+    }
+
+    $obShim = Install-CmdShim -InstallDir $InstallDir -Name 'ob'
+    $dsbShim = Install-CmdShim -InstallDir $InstallDir -Name 'dsb' -Deprecated
+    if ($obShim) {
+        Write-Step 'Run it as: ob   (shortcut; full name: open-build)'
+    }
+    if ($dsbShim) {
+        Write-Step 'Run it as: dsb   (deprecated shortcut; prefer ob; full name: open-build)'
     }
 
     # PATH hint (text only; the installer never edits PATH for you).

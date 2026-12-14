@@ -4,20 +4,21 @@
     Local test harness for install.ps1.
 
 .DESCRIPTION
-    Builds a fake release tree (a fake deepseek-build.exe, the four top-level
+    Builds a fake release tree (a fake open-build.exe, the four top-level
     files, the .zip and SHA256SUMS), points install.ps1 at it with the
     DSB_INSTALL_BASE_URL test hook (a file:// URL - no server, no network), and
     runs install.ps1 through its paths:
 
-      1. success (binary installed, non-affiliation line, no PATH hint when the
-         install dir is on PATH)
+      1. success (binary installed, ob/dsb shims created, non-affiliation line,
+         no PATH hint when the install dir is on PATH)
       2. default "latest" resolution via latest/download/SHA256SUMS
       3. pinned stable release, with and without the leading "v"
       4. PATH hint when the install dir is not on PATH
       5. checksum mismatch (must abort, install nothing)
       6. unsupported architecture (only x86_64 is supported)
-      7. uninstall (removes the binary; idempotent; no network)
+      7. uninstall (removes the binary and owned shims; idempotent; no network)
       8. invalid VERSION (rejected before any download)
+      9. pre-existing foreign ob.cmd / dsb.cmd files are never clobbered
 
     install.ps1 calls `exit`, so every invocation runs in a child PowerShell
     process; running it in-process would terminate this harness.
@@ -122,13 +123,13 @@ function New-Release {
         Remove-Item -LiteralPath $stage -Recurse -Force
     }
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    Set-Content -LiteralPath (Join-Path $stage 'deepseek-build.exe') -Value "fake binary $Version" -Encoding Ascii
+    Set-Content -LiteralPath (Join-Path $stage 'open-build.exe') -Value "fake binary $Version" -Encoding Ascii
     Set-Content -LiteralPath (Join-Path $stage 'LICENSE') -Value 'license' -Encoding Ascii
     Set-Content -LiteralPath (Join-Path $stage 'NOTICE') -Value 'notice' -Encoding Ascii
     Set-Content -LiteralPath (Join-Path $stage 'THIRD-PARTY-NOTICES') -Value 'third-party' -Encoding Ascii
     Set-Content -LiteralPath (Join-Path $stage 'README.txt') -Value 'readme' -Encoding Ascii
 
-    $fileName = "deepseek-build-$Version-$Target.zip"
+    $fileName = "open-build-$Version-$Target.zip"
     $zipPath = Join-Path $releaseDir $fileName
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -Force
     $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -242,10 +243,16 @@ try {
     $bin = Join-Path $home 'bin'
     $result = Invoke-Installer -Home $home -InstallDir $bin -Version $FakeVersion -BaseUrl $TreeUrl -PathValue $bin
     Assert-True ($result.ExitCode -eq 0) 'success: exit 0' "exit $($result.ExitCode)"
-    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe')) 'success: binary installed'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe')) 'success: binary installed'
     Assert-Contains $result.Output 'Independent project, not affiliated with DeepSeek.' 'success: non-affiliation line'
     Assert-Contains $result.Output "Installed v$FakeVersion to" 'success: installed tag reported'
     Assert-NotContains $result.Output 'not in your PATH' 'success: no PATH hint when dir is on PATH'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'ob.cmd')) 'success: ob.cmd shim created'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'dsb.cmd')) 'success: dsb.cmd shim created'
+    Assert-Contains $result.Output 'Run it as: ob' 'success: ob shortcut reported'
+    Assert-Contains $result.Output 'deprecated shortcut; prefer ob' 'success: dsb marked deprecated'
+    $obContent = Get-Content -LiteralPath (Join-Path $bin 'ob.cmd') -Raw
+    Assert-True ($obContent.Contains('open-build.exe')) 'success: ob.cmd forwards to open-build.exe'
 
     # -----------------------------------------------------------------------
     # Case 2: default "latest" resolution
@@ -255,9 +262,9 @@ try {
     $bin = Join-Path $home 'bin'
     $result = Invoke-Installer -Home $home -InstallDir $bin -BaseUrl $TreeUrl -PathValue $bin
     Assert-True ($result.ExitCode -eq 0) 'latest: exit 0' "exit $($result.ExitCode)"
-    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe')) 'latest: binary installed'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe')) 'latest: binary installed'
     Assert-Contains $result.Output "Latest release: v$FakeVersion2" 'latest: resolved newest tag'
-    Assert-Contains $result.Output "Downloading deepseek-build-$FakeVersion2-$Target.zip" 'latest: downloaded the newest zip'
+    Assert-Contains $result.Output "Downloading open-build-$FakeVersion2-$Target.zip" 'latest: downloaded the newest zip'
 
     # -----------------------------------------------------------------------
     # Case 3: pinned stable release, both VERSION forms
@@ -266,13 +273,13 @@ try {
     $home = New-Sandbox 'stable'
     $bin = Join-Path $home 'bin'
     $result = Invoke-Installer -Home $home -InstallDir $bin -Version $StableVersion -BaseUrl $TreeUrl -PathValue $bin
-    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe')) 'stable: binary installed (no v prefix)'
-    Assert-Contains $result.Output "Downloading deepseek-build-$StableVersion-$Target.zip" 'stable: tarball-equivalent zip name'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe')) 'stable: binary installed (no v prefix)'
+    Assert-Contains $result.Output "Downloading open-build-$StableVersion-$Target.zip" 'stable: tarball-equivalent zip name'
 
     $home = New-Sandbox 'stablev'
     $bin = Join-Path $home 'bin'
     $result = Invoke-Installer -Home $home -InstallDir $bin -Version "v$StableVersion" -BaseUrl $TreeUrl -PathValue $bin
-    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe')) 'stable: binary installed (v prefix)'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe')) 'stable: binary installed (v prefix)'
     Assert-Contains $result.Output "Installed v$StableVersion to" 'stable: installed tag reported'
 
     # -----------------------------------------------------------------------
@@ -293,7 +300,7 @@ try {
     $result = Invoke-Installer -Home $home -InstallDir $bin -Version $FakeVersion -BaseUrl $BadTreeUrl -PathValue $bin
     Assert-True ($result.ExitCode -ne 0) 'checksum-mismatch: nonzero exit'
     Assert-Contains $result.Output 'Checksum mismatch' 'checksum-mismatch: mismatch message'
-    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe'))) 'checksum-mismatch: nothing installed'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe'))) 'checksum-mismatch: nothing installed'
 
     # -----------------------------------------------------------------------
     # Case 6: unsupported architecture
@@ -304,7 +311,7 @@ try {
     $result = Invoke-Installer -Home $home -InstallDir $bin -Version $FakeVersion -BaseUrl $TreeUrl -Arch 'ARM64' -PathValue $bin
     Assert-True ($result.ExitCode -ne 0) 'unsupported-arch: nonzero exit'
     Assert-Contains $result.Output 'Unsupported architecture: ARM64' 'unsupported-arch: clear error'
-    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe'))) 'unsupported-arch: nothing installed'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe'))) 'unsupported-arch: nothing installed'
 
     # -----------------------------------------------------------------------
     # Case 7: uninstall
@@ -313,12 +320,16 @@ try {
     $home = New-Sandbox 'uninstall'
     $bin = Join-Path $home 'bin'
     $null = Invoke-Installer -Home $home -InstallDir $bin -Version $FakeVersion -BaseUrl $TreeUrl -PathValue $bin
-    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe')) 'uninstall: setup installed the binary'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe')) 'uninstall: setup installed the binary'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'ob.cmd')) 'uninstall: setup created ob.cmd'
+    Assert-True (Test-Path -LiteralPath (Join-Path $bin 'dsb.cmd')) 'uninstall: setup created dsb.cmd'
     $result = Invoke-Installer -Home $home -InstallDir $bin -Uninstall
-    Assert-True ($result.ExitCode -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe'))) 'uninstall: removes the binary'
+    Assert-True ($result.ExitCode -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe'))) 'uninstall: removes the binary'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'ob.cmd'))) 'uninstall: removes owned ob.cmd'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'dsb.cmd'))) 'uninstall: removes owned dsb.cmd'
     # Point the base URL at a tree that does not exist: any download attempt would fail loudly
     # (and print "Downloading"), so a clean exit proves uninstall never reaches the network.
-    $result = Invoke-Installer -Home $home -InstallDir $bin -Uninstall -BaseUrl 'file:///nonexistent-deepseek-build-uninstall-probe'
+    $result = Invoke-Installer -Home $home -InstallDir $bin -Uninstall -BaseUrl 'file:///nonexistent-open-build-uninstall-probe'
     Assert-True ($result.ExitCode -eq 0) 'uninstall: idempotent when absent'
     Assert-NotContains $result.Output 'Downloading' 'uninstall: no download attempted (dead base URL)'
     Assert-NotContains $result.Output 'github.com' 'uninstall: no URL in output'
@@ -332,7 +343,25 @@ try {
     $result = Invoke-Installer -Home $home -InstallDir $bin -Version 'not-a-version' -BaseUrl $TreeUrl -PathValue $bin
     Assert-True ($result.ExitCode -ne 0) 'invalid-version: nonzero exit'
     Assert-Contains $result.Output 'Invalid VERSION: not-a-version' 'invalid-version: clear message'
-    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'deepseek-build.exe'))) 'invalid-version: nothing installed'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $bin 'open-build.exe'))) 'invalid-version: nothing installed'
+
+    # -----------------------------------------------------------------------
+    # Case 9: pre-existing foreign ob.cmd / dsb.cmd files are never clobbered
+    # -----------------------------------------------------------------------
+
+    $home = New-Sandbox 'foreignshim'
+    $bin = Join-Path $home 'bin'
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    Set-Content -LiteralPath (Join-Path $bin 'ob.cmd') -Value 'user-owned ob' -Encoding Ascii
+    Set-Content -LiteralPath (Join-Path $bin 'dsb.cmd') -Value 'user-owned dsb' -Encoding Ascii
+    $result = Invoke-Installer -Home $home -InstallDir $bin -Version $FakeVersion -BaseUrl $TreeUrl -PathValue $bin
+    Assert-True ($result.ExitCode -eq 0) 'foreign-shim: exit 0'
+    Assert-Contains $result.Output 'not an open-build shim' 'foreign-shim: warns and skips'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $bin 'ob.cmd') -Raw).Contains('user-owned ob')) 'foreign-shim: ob.cmd preserved'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $bin 'dsb.cmd') -Raw).Contains('user-owned dsb')) 'foreign-shim: dsb.cmd preserved'
+    $result = Invoke-Installer -Home $home -InstallDir $bin -Uninstall
+    Assert-True ((Test-Path -LiteralPath (Join-Path $bin 'ob.cmd')) -and (Get-Content -LiteralPath (Join-Path $bin 'ob.cmd') -Raw).Contains('user-owned ob')) 'foreign-shim: uninstall preserves foreign ob.cmd'
+    Assert-True ((Test-Path -LiteralPath (Join-Path $bin 'dsb.cmd')) -and (Get-Content -LiteralPath (Join-Path $bin 'dsb.cmd') -Raw).Contains('user-owned dsb')) 'foreign-shim: uninstall preserves foreign dsb.cmd'
 }
 finally {
     foreach ($sandbox in $script:Sandboxes) {

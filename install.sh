@@ -1,5 +1,5 @@
 #!/bin/sh
-# install.sh — deepseek-build installer
+# install.sh — open-build installer
 #
 # Downloads the latest (or VERSION=vX.Y.Z) release tarball and SHA256SUMS from
 # GitHub Releases over HTTPS, verifies the checksum BEFORE extracting, and
@@ -16,8 +16,10 @@
 #   sh install.sh --uninstall         remove the installed binary
 #   sh install.sh --help
 #
-# On install, a `dsb` symlink to `deepseek-build` is created in INSTALL_DIR so
-# the tool can be launched with the short name `dsb`.
+# On install, an `ob` symlink to `open-build` is created in INSTALL_DIR so
+# the tool can be launched with the short name `ob`. A `dsb` symlink is also
+# created as a deprecated alias for one release. Existing unrelated files or
+# symlinks named `ob` or `dsb` are never replaced.
 #
 # Testing hooks (do not set in production):
 #   DSB_INSTALL_BASE_URL     override the GitHub releases base URL (local HTTP
@@ -30,8 +32,10 @@
 
 set -eu
 
-REPO="coruairc/deepseek-build"
+REPO="coruairc/open-build"
 DEFAULT_INSTALL_DIR="$HOME/.local/bin"
+# Legacy binary name accepted only when identifying an owned shortcut symlink.
+LEGACY_BIN_NAME="deepseek-build" # egress-allow: legacy-branding legacy binary name
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -131,7 +135,7 @@ expected_hash_for() {
     _sums=$1
     _name=$2
     # Anchor the filename at end-of-line to avoid prefix collisions
-    # (e.g. "deepseek-build-0.1.0-x86_64" vs "...-x86_64-unknown-linux-gnu").
+    # (e.g. "open-build-0.1.0-x86_64" vs "...-x86_64-unknown-linux-gnu").
     _line=$(grep -E "^[0-9a-fA-F]{64}  ${_name}$" "$_sums" | head -n 1 || true)
     if [ -z "$_line" ]; then
         return 1
@@ -145,7 +149,7 @@ tarball_name_for_target() {
     # tarball_name_for_target <sums-file> <target>
     _sums=$1
     _target=$2
-    _line=$(grep -E "^[0-9a-fA-F]{64}  deepseek-build-[^ ]*-${_target}\.tar\.gz$" "$_sums" | head -n 1 || true)
+    _line=$(grep -E "^[0-9a-fA-F]{64}  open-build-[^ ]*-${_target}\.tar\.gz$" "$_sums" | head -n 1 || true)
     if [ -z "$_line" ]; then
         return 1
     fi
@@ -157,7 +161,7 @@ version_from_tarball() {
     # version_from_tarball <tarball-name> <target>
     _name=$1
     _target=$2
-    printf '%s' "$_name" | sed -E "s/^deepseek-build-(.*)-${_target}\\.tar\\.gz\$/\\1/"
+    printf '%s' "$_name" | sed -E "s/^open-build-(.*)-${_target}\\.tar\\.gz\$/\\1/"
 }
 
 # ---------------------------------------------------------------------------
@@ -170,7 +174,7 @@ case "${1:-}" in
     --uninstall) MODE="uninstall" ;;
     --help|-h)
         cat <<EOF
-install.sh — deepseek-build installer
+install.sh — open-build installer
 
 Usage:
   sh install.sh                     Install the latest release
@@ -184,9 +188,10 @@ Environment:
                 (default: latest release)
   INSTALL_DIR   Target directory (default: \$HOME/.local/bin)
 
-The binary is installed as \`deepseek-build\`; a \`dsb\` symlink to it is created
-in the same directory so the tool can be launched with the short name \`dsb\`.
-An existing unrelated file or symlink named \`dsb\` is never replaced.
+The binary is installed as \`open-build\`; an \`ob\` symlink to it is created
+in the same directory so the tool can be launched with the short name \`ob\`.
+A \`dsb\` symlink is also created as a deprecated alias for one release.
+Existing unrelated files or symlinks named \`ob\` or \`dsb\` are never replaced.
 
 Supported platforms:
   Linux x86_64 / arm64 (glibc), macOS x86_64 / arm64
@@ -208,27 +213,29 @@ esac
 
 if [ "$MODE" = "uninstall" ]; then
     INSTALL_DIR="${INSTALL_DIR:-$DEFAULT_INSTALL_DIR}"
-    TARGET_FILE="$INSTALL_DIR/deepseek-build"
+    TARGET_FILE="$INSTALL_DIR/open-build"
     if [ -f "$TARGET_FILE" ]; then
         rm -f "$TARGET_FILE"
         log "Removed $TARGET_FILE"
     else
         log "Nothing to remove: $TARGET_FILE is absent"
     fi
-    # Remove the `dsb` shortcut only if it is a symlink we own (points at
-    # deepseek-build, or is left dangling by the removal above). A user's real
-    # file or unrelated symlink named `dsb` is left untouched.
-    SHORTCUT="$INSTALL_DIR/dsb"
-    if [ -L "$SHORTCUT" ]; then
-        _dest=$(readlink "$SHORTCUT" 2>/dev/null || true)
-        case "$_dest" in
-            *deepseek-build|"")
-                rm -f "$SHORTCUT"
-                log "Removed $SHORTCUT"
-                ;;
-            *) : ;;
-        esac
-    fi
+    # Remove `ob` and `dsb` shortcuts only if they are symlinks we own (point
+    # at open-build or the legacy binary name, or are left dangling by the
+    # removal above). A user's real file or unrelated symlink is left untouched.
+    for _name in ob dsb; do
+        SHORTCUT="$INSTALL_DIR/$_name"
+        if [ -L "$SHORTCUT" ]; then
+            _dest=$(readlink "$SHORTCUT" 2>/dev/null || true)
+            case "$_dest" in
+                *open-build|*"$LEGACY_BIN_NAME"|"")
+                    rm -f "$SHORTCUT"
+                    log "Removed $SHORTCUT"
+                    ;;
+                *) : ;;
+            esac
+        fi
+    done
     exit 0
 fi
 
@@ -279,7 +286,7 @@ else
         v[0-9]*) ;;
         *) die "Invalid VERSION: $VERSION (expected vX.Y.Z or X.Y.Z)" ;;
     esac
-    TARBALL="deepseek-build-${VERSION_NUM}-${TARGET}.tar.gz"
+    TARBALL="open-build-${VERSION_NUM}-${TARGET}.tar.gz"
     log "Downloading $TARBALL"
     fetch "$(base_url)/download/$VERSION_TAG/$TARBALL" "$TMPDIR_DSB/$TARBALL"
     log "Downloading SHA256SUMS"
@@ -306,54 +313,63 @@ log "Checksum OK ($ACTUAL)"
 # Extract and install (no sudo; create the dir if needed)
 # ---------------------------------------------------------------------------
 
-tar -xzf "$TMPDIR_DSB/$TARBALL" -C "$TMPDIR_DSB" deepseek-build
-[ -f "$TMPDIR_DSB/deepseek-build" ] || die "Tarball does not contain a deepseek-build binary"
-[ -x "$TMPDIR_DSB/deepseek-build" ] || chmod +x "$TMPDIR_DSB/deepseek-build"
+tar -xzf "$TMPDIR_DSB/$TARBALL" -C "$TMPDIR_DSB" open-build
+[ -f "$TMPDIR_DSB/open-build" ] || die "Tarball does not contain a open-build binary"
+[ -x "$TMPDIR_DSB/open-build" ] || chmod +x "$TMPDIR_DSB/open-build"
 
 if ! mkdir -p "$INSTALL_DIR" 2>/dev/null; then
     die "Cannot create $INSTALL_DIR (not writable?). Set INSTALL_DIR to a writable directory."
 fi
-if ! mv -f "$TMPDIR_DSB/deepseek-build" "$INSTALL_DIR/deepseek-build" 2>/dev/null; then
-    die "Cannot write $INSTALL_DIR/deepseek-build (not writable?). Set INSTALL_DIR to a writable directory."
+if ! mv -f "$TMPDIR_DSB/open-build" "$INSTALL_DIR/open-build" 2>/dev/null; then
+    die "Cannot write $INSTALL_DIR/open-build (not writable?). Set INSTALL_DIR to a writable directory."
 fi
-chmod +x "$INSTALL_DIR/deepseek-build" 2>/dev/null || true
+chmod +x "$INSTALL_DIR/open-build" 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
-# `dsb` shortcut
+# `ob` primary shortcut and deprecated `dsb` shortcut
 # ---------------------------------------------------------------------------
-# The canonical binary name is `deepseek-build` (decision D1), but typing it is
-# long. Install a `dsb` symlink next to it so `dsb` launches the same binary.
-# Never clobber anything we do not own: a real file, or a symlink that points
-# somewhere other than this binary, is left in place with a warning.
+# The canonical binary name is `open-build` (decision D1), but typing it is
+# long. Install an `ob` symlink next to it, plus a `dsb` symlink kept as a
+# deprecated alias for one release. Never clobber anything we do not own: a
+# real file, or a symlink that points somewhere other than this binary, is left
+# in place with a warning.
 
-SHORTCUT="$INSTALL_DIR/dsb"
-SHORTCUT_STATUS=skipped
-if [ -e "$SHORTCUT" ] && [ ! -L "$SHORTCUT" ]; then
-    warn "$SHORTCUT already exists and is not a symlink; leaving it in place."
-    warn "Remove it to get the 'dsb' shortcut, or use a different INSTALL_DIR."
-elif [ -L "$SHORTCUT" ]; then
-    _dest=$(readlink "$SHORTCUT" 2>/dev/null || true)
-    case "$_dest" in
-        *deepseek-build|"")
-            if ln -sf deepseek-build "$SHORTCUT" 2>/dev/null; then
-                SHORTCUT_STATUS=ok
-            else
-                SHORTCUT_STATUS=failed
-            fi
-            ;;
-        *) warn "$SHORTCUT points to '${_dest:-nowhere}'; leaving it in place." ;;
-    esac
-elif ln -s deepseek-build "$SHORTCUT" 2>/dev/null; then
-    SHORTCUT_STATUS=ok
-else
-    SHORTCUT_STATUS=failed
-fi
-if [ "$SHORTCUT_STATUS" = ok ] && [ -L "$SHORTCUT" ]; then
-    log "Installed shortcut $SHORTCUT -> deepseek-build"
-elif [ "$SHORTCUT_STATUS" = failed ]; then
-    warn "Could not create the 'dsb' shortcut at $SHORTCUT."
-    warn "deepseek-build is installed and usable; create the shortcut manually if you want it."
-fi
+install_shortcut() {
+    _shortcut_name=$1
+    SHORTCUT="$INSTALL_DIR/$_shortcut_name"
+    SHORTCUT_STATUS=skipped
+    if [ -e "$SHORTCUT" ] && [ ! -L "$SHORTCUT" ]; then
+        warn "$SHORTCUT already exists and is not a symlink; leaving it in place."
+        warn "Remove it to get the '$_shortcut_name' shortcut, or use a different INSTALL_DIR."
+    elif [ -L "$SHORTCUT" ]; then
+        _dest=$(readlink "$SHORTCUT" 2>/dev/null || true)
+        case "$_dest" in
+            *open-build|*"$LEGACY_BIN_NAME"|"")
+                if ln -sf open-build "$SHORTCUT" 2>/dev/null; then
+                    SHORTCUT_STATUS=ok
+                else
+                    SHORTCUT_STATUS=failed
+                fi
+                ;;
+            *) warn "$SHORTCUT points to '${_dest:-nowhere}'; leaving it in place." ;;
+        esac
+    elif ln -s open-build "$SHORTCUT" 2>/dev/null; then
+        SHORTCUT_STATUS=ok
+    else
+        SHORTCUT_STATUS=failed
+    fi
+    if [ "$SHORTCUT_STATUS" = ok ] && [ -L "$SHORTCUT" ]; then
+        log "Installed shortcut $SHORTCUT -> open-build"
+    elif [ "$SHORTCUT_STATUS" = failed ]; then
+        warn "Could not create the '$_shortcut_name' shortcut at $SHORTCUT."
+        warn "open-build is installed and usable; create the shortcut manually if you want it."
+    fi
+}
+
+install_shortcut ob
+OB_SHORTCUT_STATUS=$SHORTCUT_STATUS
+install_shortcut dsb
+DSB_SHORTCUT_STATUS=$SHORTCUT_STATUS
 
 # ---------------------------------------------------------------------------
 # PATH hint
@@ -372,11 +388,14 @@ esac
 # Report
 # ---------------------------------------------------------------------------
 
-log "Installed $VERSION_TAG to $INSTALL_DIR/deepseek-build"
-if [ "$SHORTCUT_STATUS" = ok ] && [ -L "$SHORTCUT" ]; then
-    log "Run it as: dsb   (shortcut; full name: deepseek-build)"
+log "Installed $VERSION_TAG to $INSTALL_DIR/open-build"
+if [ "$OB_SHORTCUT_STATUS" = ok ] && [ -L "$INSTALL_DIR/ob" ]; then
+    log "Run it as: ob   (shortcut; full name: open-build)"
 fi
-if "$INSTALL_DIR/deepseek-build" --version; then
+if [ "$DSB_SHORTCUT_STATUS" = ok ] && [ -L "$INSTALL_DIR/dsb" ]; then
+    log "Run it as: dsb   (deprecated shortcut; prefer ob; full name: open-build)"
+fi
+if "$INSTALL_DIR/open-build" --version; then
     :
 else
     warn "The installed binary did not report a version (install itself succeeded)."

@@ -23,7 +23,7 @@
 #
 #   --version TAG      Download TAG's release assets, prove the three-way
 #                      checksum agreement, install it for real and check
-#                      `deepseek-build --version`.
+#                      `open-build --version`.
 #   --latest-behaviour Record what the UNPINNED path really does: probe the
 #                      releases/latest URLs, then run the installer with no
 #                      VERSION and assert it fails having installed nothing.
@@ -39,7 +39,7 @@
 
 set -eu
 
-REPO="coruairc/deepseek-build"
+REPO="coruairc/open-build"
 RELEASES="https://github.com/${REPO}/releases"
 
 MODE=""
@@ -86,7 +86,7 @@ Usage:
 
   --version TAG      Download TAG's release assets, prove the three-way
                      checksum agreement, install it for real and check
-                     deepseek-build --version.
+                     open-build --version.
   --latest-behaviour Record what the UNPINNED path really does: probe the
                      releases/latest URLs, then run the installer with no
                      VERSION and assert it fails having installed nothing.
@@ -236,7 +236,7 @@ say ""
 
 if [ "$MODE" = version ]; then
     VER=${TAG#v}
-    TARBALL="deepseek-build-${VER}-${HOST}.tar.gz"
+    TARBALL="open-build-${VER}-${HOST}.tar.gz"
     URL="$RELEASES/download/$TAG/$TARBALL"
 
     say "pinned proof"
@@ -363,15 +363,20 @@ if [ "$MODE" = version ]; then
     fi
 
     INSTALLER_LOG="$WORK/.installer-raw.log"
-    if [ -f "$WORK/bin/deepseek-build" ] && [ -x "$WORK/bin/deepseek-build" ]; then
-        pass "installed binary is present and executable: \$INSTALL_DIR/deepseek-build"
+    if [ -f "$WORK/bin/open-build" ] && [ -x "$WORK/bin/open-build" ]; then
+        pass "installed binary is present and executable: \$INSTALL_DIR/open-build"
     else
-        fail "installed binary is present and executable" "$WORK/bin/deepseek-build"
+        fail "installed binary is present and executable" "$WORK/bin/open-build"
+    fi
+    if [ -L "$WORK/bin/ob" ]; then
+        pass "ob shortcut is a symlink in INSTALL_DIR"
+    else
+        fail "ob shortcut is a symlink in INSTALL_DIR" "$WORK/bin/ob"
     fi
     if [ -L "$WORK/bin/dsb" ]; then
-        pass "dsb shortcut is a symlink in INSTALL_DIR"
+        pass "dsb deprecated shortcut is a symlink in INSTALL_DIR"
     else
-        fail "dsb shortcut is a symlink in INSTALL_DIR" "$WORK/bin/dsb"
+        fail "dsb deprecated shortcut is a symlink in INSTALL_DIR" "$WORK/bin/dsb"
     fi
     if grep -qF "Installed v$VER" "$INSTALLER_LOG"; then
         pass "installer reports 'Installed v$VER'"
@@ -385,18 +390,18 @@ if [ "$MODE" = version ]; then
     fi
 
     BIN_VERSION=""
-    if [ -x "$WORK/bin/deepseek-build" ]; then
-        BIN_VERSION=$("$WORK/bin/deepseek-build" --version 2>&1 || true)
+    if [ -x "$WORK/bin/open-build" ]; then
+        BIN_VERSION=$("$WORK/bin/open-build" --version 2>&1 || true)
     fi
     VERSION_PREFIX=0
     case "$BIN_VERSION" in
-        "deepseek-build $VER "*) VERSION_PREFIX=1 ;;
+        "open-build $VER "*) VERSION_PREFIX=1 ;;
     esac
     if [ "$VERSION_PREFIX" = 1 ] &&
-        printf '%s\n' "$BIN_VERSION" | grep -Eq '^deepseek-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
+        printf '%s\n' "$BIN_VERSION" | grep -Eq '^open-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
         pass "installed binary reports: $BIN_VERSION"
     else
-        fail "installed binary prints 'deepseek-build $VER (<7-40 hex>)'" "${BIN_VERSION:-<no output>}"
+        fail "installed binary prints 'open-build $VER (<7-40 hex>)'" "${BIN_VERSION:-<no output>}"
     fi
     say "  installed --version: ${BIN_VERSION:-<no output>}"
     say ""

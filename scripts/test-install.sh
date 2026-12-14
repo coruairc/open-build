@@ -3,16 +3,16 @@
 #
 # Builds a fake release tree (fake binary, tarballs, SHA256SUMS), serves it
 # over HTTP on 127.0.0.1, and runs install.sh through its paths:
-#   1. success (+ PATH hint on/off, + dsb shortcut)
+#   1. success (+ PATH hint on/off, + ob and deprecated dsb shortcuts)
 #   2. checksum mismatch (must abort, install nothing)
 #   3. missing platform (unsupported OS; tarball 404)
-#   4. uninstall (present / absent; removes dsb, preserves a foreign one)
-#   5. rerun-to-update (dsb survives)
+#   4. uninstall (present / absent; removes ob/dsb, preserves foreign ones)
+#   5. rerun-to-update (ob and dsb survive and refresh)
 #   6. unwritable INSTALL_DIR (no sudo suggestion)
-#   7. pre-existing real file named `dsb` (never clobbered)
-#   8. pre-existing foreign `dsb` symlink (never clobbered)
+#   7. pre-existing real file named `ob` or `dsb` (never clobbered)
+#   8. pre-existing foreign `ob` or `dsb` symlink (never clobbered)
 #   9. pinned stable release: VERSION=0.1.0, VERSION=v0.1.0 and VERSION=v0.1.0-proof1
-#      (the Phase 4 tag shape) resolve /download/v<tag>/deepseek-build-<ver>-<target>.tar.gz
+#      (the Phase 4 tag shape) resolve /download/v<tag>/open-build-<ver>-<target>.tar.gz
 #
 # No network beyond 127.0.0.1. Cleans up via trap.
 # Run: sh scripts/test-install.sh
@@ -97,15 +97,15 @@ host_target() {
 make_fake_binary() {
     # make_fake_binary <dir> <version-string>
     mkdir -p "$1"
-    cat >"$1/deepseek-build" <<EOF
+    cat >"$1/open-build" <<EOF
 #!/bin/sh
 if [ "\${1:-}" = "--version" ]; then
-    printf '%s\n' "deepseek-build $2 (deadbeefdead)"
+    printf '%s\n' "open-build $2 (deadbeefdead)"
     exit 0
 fi
 printf '%s\n' "fake binary"
 EOF
-    chmod +x "$1/deepseek-build"
+    chmod +x "$1/open-build"
 }
 
 make_tarball() {
@@ -116,7 +116,7 @@ make_tarball() {
     _ver=$2
     _target=$3
     _out=$4
-    _name="deepseek-build-$_ver-$_target.tar.gz"
+    _name="open-build-$_ver-$_target.tar.gz"
     rm -rf "$_stage"
     mkdir -p "$_stage"
     make_fake_binary "$_stage" "$_ver"
@@ -124,7 +124,7 @@ make_tarball() {
     printf 'notice\n' >"$_stage/NOTICE"
     printf 'third-party\n' >"$_stage/THIRD-PARTY-NOTICES"
     printf 'readme\n' >"$_stage/README.txt"
-    tar -czf "$_out/$_name" -C "$_stage" deepseek-build LICENSE NOTICE THIRD-PARTY-NOTICES README.txt
+    tar -czf "$_out/$_name" -C "$_stage" open-build LICENSE NOTICE THIRD-PARTY-NOTICES README.txt
     (cd "$_out" && sha256sum "$_name" >SHA256SUMS)
     if [ "${5:-}" = "corrupt" ]; then
         # Flip one byte in the middle of the gzip stream (after the sums file
@@ -157,7 +157,7 @@ build_fake_tree() {
     # The "latest" release points at the newest version (v2). Deliberately NOT at
     # the stable 0.1.0: the latest-install assertions pin v0.0.1-test, so a tree
     # reshuffle that changed "latest" would fail here instead of passing quietly.
-    cp "$_tree/download/v$FAKE_VERSION_2/deepseek-build-$FAKE_VERSION_2-$_host.tar.gz" "$_tree/latest/download/"
+    cp "$_tree/download/v$FAKE_VERSION_2/open-build-$FAKE_VERSION_2-$_host.tar.gz" "$_tree/latest/download/"
     cp "$_tree/download/v$FAKE_VERSION_2/SHA256SUMS" "$_tree/latest/download/SHA256SUMS"
     # install.sh as a release asset (some tests fetch it).
     cp "$INSTALL_SH" "$_tree/install.sh"
@@ -273,22 +273,30 @@ say "=== install.sh test suite (host target: $(host_target)) ==="
 new_sandbox success
 OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
     PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || fail "success-install" "exit nonzero"
-if [ -x "$SB_BIN/deepseek-build" ]; then
+if [ -x "$SB_BIN/open-build" ]; then
     pass "success-install: binary installed and executable"
 else
-    fail "success-install" "binary missing or not executable at $SB_BIN/deepseek-build"
+    fail "success-install" "binary missing or not executable at $SB_BIN/open-build"
 fi
 assert_contains "$OUT" "Independent project, not affiliated with DeepSeek." "success-install: non-affiliation line"
-assert_contains "$OUT" "deepseek-build $FAKE_VERSION" "success-install: version printed"
+assert_contains "$OUT" "open-build $FAKE_VERSION" "success-install: version printed"
 assert_not_contains "$OUT" "not in your PATH" "success-install: no PATH hint when dir is on PATH"
+if [ -L "$SB_BIN/ob" ]; then
+    pass "success-install: ob shortcut created"
+else
+    fail "success-install: ob shortcut created" "no symlink at $SB_BIN/ob"
+fi
+assert_contains "$OUT" "Run it as: ob" "success-install: ob shortcut mentioned in report"
+OB_VER=$(HOME="$SB_HOME" "$SB_BIN/ob" --version 2>&1) || true
+assert_contains "$OB_VER" "open-build $FAKE_VERSION" "success-install: ob runs the binary"
 if [ -L "$SB_BIN/dsb" ]; then
     pass "success-install: dsb shortcut created"
 else
     fail "success-install: dsb shortcut created" "no symlink at $SB_BIN/dsb"
 fi
-assert_contains "$OUT" "Run it as: dsb" "success-install: shortcut mentioned in report"
+assert_contains "$OUT" "Run it as: dsb   (deprecated shortcut; prefer ob" "success-install: dsb marked deprecated in report"
 DSB_VER=$(HOME="$SB_HOME" "$SB_BIN/dsb" --version 2>&1) || true
-assert_contains "$DSB_VER" "deepseek-build $FAKE_VERSION" "success-install: dsb runs the binary"
+assert_contains "$DSB_VER" "open-build $FAKE_VERSION" "success-install: dsb runs the binary"
 
 # PATH hint when INSTALL_DIR is not on PATH
 new_sandbox hint
@@ -303,14 +311,19 @@ assert_contains "$OUT" "not in your PATH" "path-hint: hint printed when dir not 
 new_sandbox latest
 OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" \
     PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || fail "latest-install" "exit nonzero"
-if [ -x "$SB_BIN/deepseek-build" ]; then
+if [ -x "$SB_BIN/open-build" ]; then
     pass "latest-install: binary installed"
 else
     fail "latest-install" "binary missing"
 fi
 assert_contains "$OUT" "Latest release: v$FAKE_VERSION_2" "latest-install: resolved newest tag"
-assert_contains "$OUT" "deepseek-build $FAKE_VERSION_2" "latest-install: newest version installed"
+assert_contains "$OUT" "open-build $FAKE_VERSION_2" "latest-install: newest version installed"
 assert_contains "$OUT" "Independent project, not affiliated with DeepSeek." "latest-install: non-affiliation line"
+if [ -L "$SB_BIN/ob" ]; then
+    pass "latest-install: ob shortcut created"
+else
+    fail "latest-install: ob shortcut created" "no symlink at $SB_BIN/ob"
+fi
 if [ -L "$SB_BIN/dsb" ]; then
     pass "latest-install: dsb shortcut created"
 else
@@ -321,7 +334,7 @@ fi
 # Case 1c: pinned stable release — VERSION=0.1.0 and VERSION=v0.1.0
 # ---------------------------------------------------------------------------
 # `install.sh` accepts either form, normalises to the tag v0.1.0, builds
-# `deepseek-build-0.1.0-<target>.tar.gz` and fetches /download/v0.1.0/. This is
+# `open-build-0.1.0-<target>.tar.gz` and fetches /download/v0.1.0/. This is
 # the shape of the real release the `version` job derives (release.yml).
 
 HOST=$(host_target)
@@ -329,40 +342,40 @@ HOST=$(host_target)
 new_sandbox stable
 OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION_STABLE" \
     PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || fail "stable-0.1.0: install" "exit nonzero"
-if [ -x "$SB_BIN/deepseek-build" ]; then
+if [ -x "$SB_BIN/open-build" ]; then
     pass "stable-0.1.0: binary installed"
 else
-    fail "stable-0.1.0: binary installed" "binary missing at $SB_BIN/deepseek-build"
+    fail "stable-0.1.0: binary installed" "binary missing at $SB_BIN/open-build"
 fi
-assert_contains "$OUT" "Downloading deepseek-build-$FAKE_VERSION_STABLE-$HOST.tar.gz" "stable-0.1.0: tarball name"
+assert_contains "$OUT" "Downloading open-build-$FAKE_VERSION_STABLE-$HOST.tar.gz" "stable-0.1.0: tarball name"
 assert_contains "$OUT" "Installed v$FAKE_VERSION_STABLE to" "stable-0.1.0: installed tag"
-assert_contains "$OUT" "deepseek-build $FAKE_VERSION_STABLE" "stable-0.1.0: version printed"
+assert_contains "$OUT" "open-build $FAKE_VERSION_STABLE" "stable-0.1.0: version printed"
 
 new_sandbox stablev
 OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="v$FAKE_VERSION_STABLE" \
     PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || fail "stable-v0.1.0: install" "exit nonzero"
-if [ -x "$SB_BIN/deepseek-build" ]; then
+if [ -x "$SB_BIN/open-build" ]; then
     pass "stable-v0.1.0: binary installed"
 else
-    fail "stable-v0.1.0: binary installed" "binary missing at $SB_BIN/deepseek-build"
+    fail "stable-v0.1.0: binary installed" "binary missing at $SB_BIN/open-build"
 fi
-assert_contains "$OUT" "Downloading deepseek-build-$FAKE_VERSION_STABLE-$HOST.tar.gz" "stable-v0.1.0: same tarball as the unprefixed form"
+assert_contains "$OUT" "Downloading open-build-$FAKE_VERSION_STABLE-$HOST.tar.gz" "stable-v0.1.0: same tarball as the unprefixed form"
 assert_contains "$OUT" "Installed v$FAKE_VERSION_STABLE to" "stable-v0.1.0: installed tag"
-assert_contains "$OUT" "deepseek-build $FAKE_VERSION_STABLE" "stable-v0.1.0: version printed"
+assert_contains "$OUT" "open-build $FAKE_VERSION_STABLE" "stable-v0.1.0: version printed"
 
 # The exact tag Phase 4 pushes: hyphenated, so release.yml classifies it as a
 # prerelease and the image never moves :latest.
 new_sandbox proof
 OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="v$FAKE_VERSION_PROOF" \
     PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || fail "proof-0.1.0-proof1: install" "exit nonzero"
-if [ -x "$SB_BIN/deepseek-build" ]; then
+if [ -x "$SB_BIN/open-build" ]; then
     pass "proof-0.1.0-proof1: binary installed"
 else
-    fail "proof-0.1.0-proof1: binary installed" "binary missing at $SB_BIN/deepseek-build"
+    fail "proof-0.1.0-proof1: binary installed" "binary missing at $SB_BIN/open-build"
 fi
-assert_contains "$OUT" "Downloading deepseek-build-$FAKE_VERSION_PROOF-$HOST.tar.gz" "proof-0.1.0-proof1: tarball name"
+assert_contains "$OUT" "Downloading open-build-$FAKE_VERSION_PROOF-$HOST.tar.gz" "proof-0.1.0-proof1: tarball name"
 assert_contains "$OUT" "Installed v$FAKE_VERSION_PROOF to" "proof-0.1.0-proof1: installed tag"
-assert_contains "$OUT" "deepseek-build $FAKE_VERSION_PROOF" "proof-0.1.0-proof1: version printed"
+assert_contains "$OUT" "open-build $FAKE_VERSION_PROOF" "proof-0.1.0-proof1: version printed"
 
 # A VERSION whose v-prefixed form does not start with v<digit> dies before any
 # download.
@@ -383,7 +396,7 @@ fi
 
 # FINDING (recorded, not fixed): `VERSION=0.1` passes install.sh's `v[0-9]*`
 # prefix check — the tag becomes v0.1 — and then the download 404s at
-# /download/v0.1/deepseek-build-0.1-<target>.tar.gz. That shape cannot reach a
+# /download/v0.1/open-build-0.1-<target>.tar.gz. That shape cannot reach a
 # real release because release.yml's `version` job rejects a non-semver tag
 # before anything builds ("release tag 'v0.1' is not a semver tag", pinned by
 # scripts/check-release-tag-shape.py), so install.sh's lenient prefix check is
@@ -396,7 +409,7 @@ if [ "$RC" -ne 0 ]; then
 else
     fail "loose-version-0.1" "exited 0 for VERSION=0.1 (the fake tree has no v0.1 release)"
 fi
-assert_contains "$OUT" "Downloading deepseek-build-0.1-$HOST.tar.gz" "loose-version-0.1: passed the prefix check, then built a v0.1 URL"
+assert_contains "$OUT" "Downloading open-build-0.1-$HOST.tar.gz" "loose-version-0.1: passed the prefix check, then built a v0.1 URL"
 assert_not_contains "$OUT" "Installed v" "loose-version-0.1: no install reported"
 if [ -e "$SB_BIN" ] && [ -n "$(ls -A "$SB_BIN" 2>/dev/null)" ]; then
     fail "loose-version-0.1: nothing installed" "INSTALL_DIR not empty: $(ls -A "$SB_BIN")"
@@ -471,13 +484,19 @@ start_server "$TREE"
 new_sandbox uninstall
 HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
     DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" >/dev/null 2>&1 || true
-[ -x "$SB_BIN/deepseek-build" ] || fail "uninstall: setup" "binary missing before uninstall"
+[ -x "$SB_BIN/open-build" ] || fail "uninstall: setup" "binary missing before uninstall"
+[ -L "$SB_BIN/ob" ] || fail "uninstall: setup" "ob shortcut missing before uninstall"
 [ -L "$SB_BIN/dsb" ] || fail "uninstall: setup" "dsb shortcut missing before uninstall"
 OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" --uninstall 2>&1) && RC=0 || RC=$?
-if [ "$RC" -eq 0 ] && [ ! -e "$SB_BIN/deepseek-build" ]; then
+if [ "$RC" -eq 0 ] && [ ! -e "$SB_BIN/open-build" ]; then
     pass "uninstall: removes binary"
 else
     fail "uninstall: removes binary" "rc=$RC"
+fi
+if [ ! -e "$SB_BIN/ob" ] && [ ! -L "$SB_BIN/ob" ]; then
+    pass "uninstall: removes ob shortcut"
+else
+    fail "uninstall: removes ob shortcut" "ob still present at $SB_BIN/ob"
 fi
 if [ ! -e "$SB_BIN/dsb" ] && [ ! -L "$SB_BIN/dsb" ]; then
     pass "uninstall: removes dsb shortcut"
@@ -492,12 +511,18 @@ else
     fail "uninstall: idempotent when absent" "rc=$RC"
 fi
 
-# A `dsb` symlink that we did not create (points elsewhere) is left alone.
+# Symlinks that we did not create (points elsewhere) are left alone.
 new_sandbox foreignlink
 mkdir -p "$SB_BIN"
+ln -s /bin/true "$SB_BIN/ob"
 ln -s /bin/true "$SB_BIN/dsb"
 HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" sh "$INSTALL_SH" --uninstall >/dev/null 2>&1 || true
-if [ -L "$SB_BIN/dsb" ]; then
+if [ -L "$SB_BIN/ob" ] && [ "$(readlink "$SB_BIN/ob")" = "/bin/true" ]; then
+    pass "uninstall: preserves a foreign ob symlink"
+else
+    fail "uninstall: preserves a foreign ob symlink" "an unrelated ob symlink was removed"
+fi
+if [ -L "$SB_BIN/dsb" ] && [ "$(readlink "$SB_BIN/dsb")" = "/bin/true" ]; then
     pass "uninstall: preserves a foreign dsb symlink"
 else
     fail "uninstall: preserves a foreign dsb symlink" "an unrelated dsb symlink was removed"
@@ -512,11 +537,20 @@ HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
     DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" >/dev/null 2>&1
 HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION_2" \
     DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" >/dev/null 2>&1
-V2=$(HOME="$SB_HOME" "$SB_BIN/deepseek-build" --version)
+V2=$(HOME="$SB_HOME" "$SB_BIN/open-build" --version)
 case "$V2" in
     *"$FAKE_VERSION_2"*) pass "rerun-update: binary replaced with new version" ;;
     *) fail "rerun-update" "expected $FAKE_VERSION_2 in $V2" ;;
 esac
+if [ -L "$SB_BIN/ob" ]; then
+    OB_V2=$(HOME="$SB_HOME" "$SB_BIN/ob" --version)
+    case "$OB_V2" in
+        *"$FAKE_VERSION_2"*) pass "rerun-update: ob shortcut survives and updates" ;;
+        *) fail "rerun-update: ob shortcut survives and updates" "got: $OB_V2" ;;
+    esac
+else
+    fail "rerun-update: ob shortcut survives and updates" "ob symlink missing after update"
+fi
 if [ -L "$SB_BIN/dsb" ]; then
     DSB_V2=$(HOME="$SB_HOME" "$SB_BIN/dsb" --version)
     case "$DSB_V2" in
@@ -557,7 +591,7 @@ OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
     PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || true
 assert_contains "$OUT" "not a symlink" "existing-dsb-file: warns and skips"
 assert_not_contains "$OUT" "Run it as: dsb" "existing-dsb-file: no shortcut claim"
-if [ -x "$SB_BIN/deepseek-build" ] && [ ! -L "$SB_BIN/dsb" ]; then
+if [ -x "$SB_BIN/open-build" ] && [ ! -L "$SB_BIN/dsb" ]; then
     pass "existing-dsb-file: binary installed, user file preserved"
 else
     fail "existing-dsb-file: binary installed, user file preserved" "dsb replaced or binary missing"
@@ -567,6 +601,30 @@ if [ -f "$SB_BIN/dsb" ] && [ ! -L "$SB_BIN/dsb" ]; then
     pass "existing-dsb-file: user file untouched by uninstall"
 else
     fail "existing-dsb-file: user file untouched by uninstall" "the user's dsb file was removed"
+fi
+
+# ---------------------------------------------------------------------------
+# Case 7b: a pre-existing real file named `ob` is never clobbered
+# ---------------------------------------------------------------------------
+
+new_sandbox existingobfile
+mkdir -p "$SB_BIN"
+printf '#!/bin/sh\necho user-owned-ob\n' >"$SB_BIN/ob"
+chmod +x "$SB_BIN/ob"
+OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
+    PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || true
+assert_contains "$OUT" "not a symlink" "existing-ob-file: warns and skips"
+assert_not_contains "$OUT" "Run it as: ob" "existing-ob-file: no ob shortcut claim"
+if [ -x "$SB_BIN/open-build" ] && [ ! -L "$SB_BIN/ob" ] && grep -q user-owned-ob "$SB_BIN/ob"; then
+    pass "existing-ob-file: binary installed, user file preserved"
+else
+    fail "existing-ob-file: binary installed, user file preserved" "ob replaced or binary missing"
+fi
+HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" sh "$INSTALL_SH" --uninstall >/dev/null 2>&1 || true
+if [ -f "$SB_BIN/ob" ] && [ ! -L "$SB_BIN/ob" ]; then
+    pass "existing-ob-file: user file untouched by uninstall"
+else
+    fail "existing-ob-file: user file untouched by uninstall" "the user's ob file was removed"
 fi
 
 # ---------------------------------------------------------------------------
@@ -580,11 +638,29 @@ OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
     PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || true
 assert_contains "$OUT" "points to" "existing-dsb-symlink: warns and skips"
 assert_not_contains "$OUT" "Run it as: dsb" "existing-dsb-symlink: no shortcut claim"
-if [ -x "$SB_BIN/deepseek-build" ] && [ -L "$SB_BIN/dsb" ] \
+if [ -x "$SB_BIN/open-build" ] && [ -L "$SB_BIN/dsb" ] \
     && [ "$(readlink "$SB_BIN/dsb")" = "/bin/true" ]; then
     pass "existing-dsb-symlink: binary installed, foreign symlink preserved"
 else
     fail "existing-dsb-symlink: binary installed, foreign symlink preserved" "dsb was replaced"
+fi
+
+# ---------------------------------------------------------------------------
+# Case 8b: a pre-existing foreign `ob` symlink is never clobbered
+# ---------------------------------------------------------------------------
+
+new_sandbox foreignobsymlink
+mkdir -p "$SB_BIN"
+ln -s /bin/true "$SB_BIN/ob"
+OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
+    PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || true
+assert_contains "$OUT" "points to" "existing-ob-symlink: warns and skips"
+assert_not_contains "$OUT" "Run it as: ob" "existing-ob-symlink: no ob shortcut claim"
+if [ -x "$SB_BIN/open-build" ] && [ -L "$SB_BIN/ob" ] \
+    && [ "$(readlink "$SB_BIN/ob")" = "/bin/true" ]; then
+    pass "existing-ob-symlink: binary installed, foreign symlink preserved"
+else
+    fail "existing-ob-symlink: binary installed, foreign symlink preserved" "ob was replaced"
 fi
 
 # ---------------------------------------------------------------------------
