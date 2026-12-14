@@ -440,7 +440,7 @@ fn registry_and_defaults_cover_every_cell() {
 #[test]
 fn skill_config_dirs_all_on_lists_every_vendor() {
     assert_eq!(
-        vec![".deepseek", ".grok", ".agents", ".claude", ".cursor"],
+        vec![".ob", ".deepseek", ".grok", ".agents", ".claude", ".cursor"], // egress-allow: legacy-branding legacy project-dir read order
         CompatConfig::default().skill_config_dirs()
     );
 }
@@ -450,17 +450,20 @@ fn skill_config_dirs_gates_each_vendor() {
     let mut c = CompatConfig::default();
     c.cursor.skills = false;
     assert_eq!(
-        vec![".deepseek", ".grok", ".agents", ".claude"],
+        vec![".ob", ".deepseek", ".grok", ".agents", ".claude"], // egress-allow: legacy-branding legacy project-dir read order
         c.skill_config_dirs()
     );
 
     c.claude.skills = false;
-    assert_eq!(vec![".deepseek", ".grok", ".agents"], c.skill_config_dirs());
+    assert_eq!(
+        vec![".ob", ".deepseek", ".grok", ".agents"], // egress-allow: legacy-branding legacy project-dir read order
+        c.skill_config_dirs()
+    );
 
     let mut c2 = CompatConfig::default();
     c2.claude.skills = false;
     assert_eq!(
-        vec![".deepseek", ".grok", ".agents", ".cursor"],
+        vec![".ob", ".deepseek", ".grok", ".agents", ".cursor"], // egress-allow: legacy-branding legacy project-dir read order
         c2.skill_config_dirs()
     );
 }
@@ -469,7 +472,8 @@ fn skill_config_dirs_gates_each_vendor() {
 fn rules_dirs_all_on_lists_every_vendor() {
     assert_eq!(
         vec![
-            ".deepseek/rules",
+            ".ob/rules",
+            ".deepseek/rules", // egress-allow: legacy-branding legacy project-dir read order
             ".grok/rules",
             ".claude/rules",
             ".cursor/rules"
@@ -483,11 +487,34 @@ fn rules_dirs_gates_each_vendor() {
     let mut c = CompatConfig::default();
     c.cursor.rules = false;
     assert_eq!(
-        vec![".deepseek/rules", ".grok/rules", ".claude/rules"],
+        vec![
+            ".ob/rules",
+            ".deepseek/rules", // egress-allow: legacy-branding legacy project-dir read order
+            ".grok/rules",
+            ".claude/rules"
+        ],
         c.rules_dirs()
     );
     c.claude.rules = false;
-    assert_eq!(vec![".deepseek/rules", ".grok/rules"], c.rules_dirs());
+    assert_eq!(
+        vec![".ob/rules", ".deepseek/rules", ".grok/rules"], // egress-allow: legacy-branding legacy project-dir read order
+        c.rules_dirs()
+    );
+}
+
+/// Every project-dir name must map to its own `rules` subdirectory, so a new
+/// legacy entry cannot silently inherit another directory's path from the catch-all.
+#[test]
+fn rules_dirs_maps_every_project_dir_name_to_its_own_rules_dir() {
+    let dirs = CompatConfig::default().rules_dirs();
+    let project_dirs = xai_grok_brand::project_dir_names();
+    for (name, dir) in project_dirs.iter().zip(dirs.iter()) {
+        assert_eq!(
+            *dir,
+            format!("{name}/rules"),
+            "project dir {name} must map to its own rules directory"
+        );
+    }
 }
 
 #[test]

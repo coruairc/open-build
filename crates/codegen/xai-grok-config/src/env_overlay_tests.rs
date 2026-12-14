@@ -222,3 +222,92 @@ fn malformed_overlay_parse_errors_do_not_carry_the_value() {
     let bad_json = format!("{{\"models\": \"{secret}\",}}");
     assert!(parse_overlay(&bad_json, OverlayFormat::Json, GROK_CONFIG_ENV).is_none());
 }
+
+/// Serializes this module's env mutation and restores every touched name on drop.
+struct TestEnv {
+    _lock: std::sync::MutexGuard<'static, ()>,
+    prior: Vec<(String, Option<std::ffi::OsString>)>,
+}
+
+impl TestEnv {
+    fn new(names: &[String]) -> Self {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let lock = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let prior = names
+            .iter()
+            .map(|name| (name.clone(), std::env::var_os(name)))
+            .collect();
+        let env = Self { _lock: lock, prior };
+        for name in names {
+            env.remove(name);
+        }
+        env
+    }
+
+    fn set(&self, name: &str, value: &str) {
+        // SAFETY: `_lock` serializes env mutation within this test binary.
+        unsafe { std::env::set_var(name, value) };
+    }
+
+    fn remove(&self, name: &str) {
+        // SAFETY: see `set`.
+        unsafe { std::env::remove_var(name) };
+    }
+}
+
+impl Drop for TestEnv {
+    fn drop(&mut self) {
+        for (name, value) in self.prior.iter().rev() {
+            match value {
+                // SAFETY: see `TestEnv::set`.
+                Some(value) => unsafe { std::env::set_var(name, value) },
+                // SAFETY: see `TestEnv::set`.
+                None => unsafe { std::env::remove_var(name) },
+            }
+        }
+    }
+}
+
+#[test]
+fn overlay_prefers_new_env_and_reads_legacy() {
+    let new_inline = xai_grok_brand::env_var("CONFIG");
+    let legacy_inline = xai_grok_brand::legacy_env_var("CONFIG");
+    let new_path = xai_grok_brand::env_var("CONFIG_PATH");
+    let legacy_path = xai_grok_brand::legacy_env_var("CONFIG_PATH");
+    let env = TestEnv::new(&[
+        new_inline.clone(),
+        legacy_inline.clone(),
+        new_path.clone(),
+        legacy_path.clone(),
+    ]);
+
+    // Both inline names set: the canonical one wins.
+    env.set(&new_inline, r#"{"models":{"default":"new"}}"#);
+    env.set(&legacy_inline, r#"{"models":{"default":"legacy"}}"#);
+    let (inline, path) = env_overlay_inputs();
+    assert_eq!(
+        inline.as_deref(),
+        Some(r#"{"models":{"default":"new"}}"#),
+        "the canonical inline overlay must win"
+    );
+    assert!(path.is_none());
+
+    // Canonical inline absent: the legacy name is read.
+    env.remove(&new_inline);
+    let (inline, _) = env_overlay_inputs();
+    assert_eq!(
+        inline.as_deref(),
+        Some(r#"{"models":{"default":"legacy"}}"#),
+        "the legacy inline overlay is the fallback"
+    );
+
+    // Same precedence for the path form.
+    env.set(&new_path, "/new/overlay.toml");
+    env.set(&legacy_path, "/legacy/overlay.toml");
+    let (_, path) = env_overlay_inputs();
+    assert_eq!(path, Some(std::path::PathBuf::from("/new/overlay.toml")));
+
+    env.remove(&new_path);
+    let (_, path) = env_overlay_inputs();
+    assert_eq!(path, Some(std::path::PathBuf::from("/legacy/overlay.toml")));
+}

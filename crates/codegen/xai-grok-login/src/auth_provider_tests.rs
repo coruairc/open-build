@@ -748,6 +748,12 @@ async fn provider_helper_env_scrubs_first_party_credentials() {
         "GROK_EXTRA_AUTH_KEY",
         "DEEPSEEK_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE",
         "OTEL_EXPORTER_OTLP_HEADERS",
+        "OPEN_BUILD_AUTH",
+        "OPEN_BUILD_DEPLOYMENT_KEY",
+        "OPEN_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE",
+        "OPEN_BUILD_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "DEEPSEEK_BUILD_API_KEY",
     ];
     assert_eq!(
         xai_grok_env::FIRST_PARTY_CREDENTIAL_ENV_VARS,

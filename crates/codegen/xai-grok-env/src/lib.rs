@@ -9,6 +9,34 @@
 mod registry;
 pub use registry::{FIRST_PARTY_CREDENTIAL_ENV_VARS, env_bool, env_string};
 use xai_grok_brand::ENV_PREFIX;
+
+/// Split a product-prefixed env name into its suffix.
+///
+/// Both the canonical and the legacy branded prefixes name the same knob, so
+/// callers may pass either spelling and the lookup still prefers the canonical
+/// one. Any other prefix is not a product knob and must be read verbatim.
+pub(crate) fn product_env_suffix(name: &str) -> Option<&str> {
+    name.strip_prefix(xai_grok_brand::ENV_PREFIX)
+        .and_then(|rest| rest.strip_prefix('_'))
+        .or_else(|| {
+            name.strip_prefix(xai_grok_brand::LEGACY_ENV_PREFIX)
+                .and_then(|rest| rest.strip_prefix('_'))
+        })
+}
+
+/// Resolve a possibly product-prefixed env name.
+///
+/// A product-prefixed name tries the canonical prefix first, then the legacy
+/// prefix; any other name is read verbatim. Returns the value and which name
+/// supplied it so callers can warn without ever logging the value.
+pub(crate) fn resolve_env_value(
+    name: &str,
+) -> Option<(std::ffi::OsString, xai_grok_brand::EnvVarSource)> {
+    if let Some(suffix) = product_env_suffix(name) {
+        return xai_grok_brand::env_var_os_with_source(suffix);
+    }
+    std::env::var_os(name).map(|value| (value, xai_grok_brand::EnvVarSource::Primary))
+}
 /// The endpoint set for one backend environment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GrokBuildEndpoints {
@@ -182,13 +210,13 @@ impl Drop for EnvVarGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// The env-var prefixes are an operator interface; the rebranded prefix is
-    /// the single source of truth from `xai-grok-brand`.
+    /// The env-var prefixes are an operator interface; the `open-build` prefix
+    /// is the single source of truth from `xai-grok-brand`.
     #[test]
     fn test_env_prefix() {
         assert_eq!(
             GrokBuildEnvironment::Production.env_prefix(),
-            "DEEPSEEK_BUILD_PRODUCTION"
+            "OPEN_BUILD_PRODUCTION"
         );
     }
     #[test]

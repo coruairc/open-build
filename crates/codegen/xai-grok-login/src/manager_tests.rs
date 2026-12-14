@@ -2844,8 +2844,9 @@ fn apply_user_info_enrichment_overwrites_can_administer_team() {
 async fn current_api_key_async_drives_refresh_chain() {
     use xai_grok_test_support::EnvGuard;
     use xai_grok_tools::types::ApiKeyProvider;
-    let _xai = EnvGuard::unset(crate::auth_method::XAI_API_KEY_ENV_VAR);
-    let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_XAI_API_KEY_ENV_VAR);
+    let _xai = EnvGuard::unset(crate::auth_method::API_KEY_ENV_VAR);
+    let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_API_KEY_ENV_VAR);
+    let _vendor = EnvGuard::unset(crate::auth_method::VENDOR_API_KEY_ENV_VAR);
     let _auth_path = EnvGuard::unset("GROK_AUTH_PATH");
     let dir = tempfile::tempdir().unwrap();
     let mgr = Arc::new(AuthManager::new(dir.path(), GrokComConfig::default()));
@@ -3563,8 +3564,9 @@ async fn shared_api_key_provider_static_fallthrough() {
         );
     }
     {
-        let _xai = EnvGuard::unset(crate::auth_method::XAI_API_KEY_ENV_VAR);
-        let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_XAI_API_KEY_ENV_VAR);
+        let _xai = EnvGuard::unset(crate::auth_method::API_KEY_ENV_VAR);
+        let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_API_KEY_ENV_VAR);
+        let _vendor = EnvGuard::unset(crate::auth_method::VENDOR_API_KEY_ENV_VAR);
         let _auth_path = EnvGuard::unset("GROK_AUTH_PATH");
         crate::store_api_key(dir.path(), "disk-api-key").unwrap();
         assert_eq!(
@@ -3710,8 +3712,9 @@ async fn shared_api_key_provider_sync_buffered_session_beats_static() {
 #[serial_test::serial]
 async fn shared_api_key_provider_disk_memo_follows_rewrites() {
     use xai_grok_test_support::EnvGuard;
-    let _xai = EnvGuard::unset(crate::auth_method::XAI_API_KEY_ENV_VAR);
-    let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_XAI_API_KEY_ENV_VAR);
+    let _xai = EnvGuard::unset(crate::auth_method::API_KEY_ENV_VAR);
+    let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_API_KEY_ENV_VAR);
+    let _vendor = EnvGuard::unset(crate::auth_method::VENDOR_API_KEY_ENV_VAR);
     let _auth_path = EnvGuard::unset("GROK_AUTH_PATH");
     let dir = tempfile::tempdir().unwrap();
     let mgr = Arc::new(AuthManager::new(dir.path(), GrokComConfig::default()));
@@ -3728,8 +3731,9 @@ async fn shared_api_key_provider_disk_memo_follows_rewrites() {
 #[serial_test::serial]
 async fn process_key_precedence() {
     use xai_grok_test_support::EnvGuard;
-    let _xai = EnvGuard::unset(crate::auth_method::XAI_API_KEY_ENV_VAR);
-    let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_XAI_API_KEY_ENV_VAR);
+    let _xai = EnvGuard::unset(crate::auth_method::API_KEY_ENV_VAR);
+    let _legacy = EnvGuard::unset(crate::auth_method::LEGACY_API_KEY_ENV_VAR);
+    let _vendor = EnvGuard::unset(crate::auth_method::VENDOR_API_KEY_ENV_VAR);
     let _auth_path = EnvGuard::unset("GROK_AUTH_PATH");
     let dir = tempfile::tempdir().unwrap();
     let mgr = Arc::new(AuthManager::new(dir.path(), GrokComConfig::default()));

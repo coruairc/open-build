@@ -1,9 +1,10 @@
 //! Local API-key credential store.
 //!
-//! Key precedence is: `DEEPSEEK_API_KEY`, then `DEEPSEEK_BUILD_API_KEY`, then the
-//! saved file. The file lives at `<deepseek-build home>/credentials.json`, is
-//! written atomically, and must be owner-only (`0600` on Unix). A group/other
-//! accessible file is refused rather than silently accepted.
+//! Key precedence is: `OPEN_BUILD_API_KEY`, then the legacy branded key, then
+//! the vendor `DEEPSEEK_API_KEY`, then the saved file. The file lives at
+//! `<open-build home>/credentials.json`, is written atomically, and must be
+//! owner-only (`0600` on Unix). A group/other accessible file is refused rather
+//! than silently accepted.
 //!
 //! The value is never logged, displayed, or embedded in an error message. Use
 //! [`Credentials::expose_secret`] at the single point that needs the raw key.
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-/// File name inside the deepseek-build home.
+/// File name inside the open-build home.
 pub const CREDENTIALS_FILE_NAME: &str = "credentials.json";
 /// Key id inside `api_keys`, so the shape can grow to other providers.
 pub const DEEPSEEK_API_KEY_ID: &str = "deepseek";

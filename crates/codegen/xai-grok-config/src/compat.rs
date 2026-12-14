@@ -400,8 +400,9 @@ impl CompatConfig {
         }
     }
 
-    /// Config directories that may contain `skills/` subdirectories, in priority order. `.deepseek` (then legacy `.grok`) and `.agents` are always included; `.claude` and
-    /// `.cursor` are gated on their respective `skills` cell.
+    /// Config directories that may contain `skills/` subdirectories, in priority order. The
+    /// current project dir (then the legacy project dirs) and `.agents` are always included;
+    /// `.claude` and `.cursor` are gated on their respective `skills` cell.
     pub fn skill_config_dirs(&self) -> Vec<&'static str> {
         let mut dirs = xai_grok_brand::project_dir_names();
         dirs.push(".agents");
@@ -414,15 +415,27 @@ impl CompatConfig {
         dirs
     }
 
-    /// Subdirectories scanned for `*.md` rules files. `.deepseek/rules` (then legacy `.grok/rules`) is always included;
-    /// `.claude/rules` and `.cursor/rules` are gated on their respective `rules` cell.
+    /// Subdirectories scanned for `*.md` rules files. The current project dir's `rules` (then the
+    /// legacy project dirs' `rules`) is always included; `.claude/rules` and `.cursor/rules` are
+    /// gated on their respective `rules` cell.
     pub fn rules_dirs(&self) -> Vec<&'static str> {
+        // The returned type is `&'static str`, so the current dir's path mirrors
+        // `PROJECT_DIR_NAME` here; the legacy arms keep their own read-only paths.
+        let legacy_deepseek = ".deepseek"; // egress-allow: legacy-branding
         let mut dirs: Vec<&'static str> = xai_grok_brand::project_dir_names()
             .into_iter()
-            .map(|name| match name {
-                ".deepseek" => ".deepseek/rules",
-                ".grok" => ".grok/rules",
-                _ => ".deepseek/rules",
+            .map(|name| {
+                if name == xai_grok_brand::PROJECT_DIR_NAME {
+                    ".ob/rules"
+                } else if name == legacy_deepseek {
+                    ".deepseek/rules" // egress-allow: legacy-branding read-only project-dir compatibility
+                } else if name == ".grok" {
+                    ".grok/rules"
+                } else {
+                    // Kept for a future legacy name; the mapping test in
+                    // compat_tests fails until that name gets its own arm.
+                    ".deepseek/rules" // egress-allow: legacy-branding read-only project-dir compatibility
+                }
             })
             .collect();
         if self.claude.rules {

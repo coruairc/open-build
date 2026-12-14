@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub use xai_dirs::{default_grok_home, grok_home, user_grok_home};
 
@@ -8,13 +8,13 @@ const CLAUDE_MANAGED_SETTINGS_PATH: &str =
 #[cfg(target_os = "linux")]
 const CLAUDE_MANAGED_SETTINGS_PATH: &str = "/etc/claude-code/managed-settings.json";
 
-/// Canonical deepseek-build application path: `$DEEPSEEK_BUILD_HOME/bin/deepseek-build` (Unix) or
-/// `deepseek-build.exe` (Windows).
+/// Canonical open-build application path: `$OPEN_BUILD_HOME/bin/open-build` (Unix) or
+/// `open-build.exe` (Windows).
 pub fn grok_application() -> PathBuf {
     grok_application_in(&grok_home())
 }
 
-/// [`grok_application`] under an explicit home instead of `$DEEPSEEK_BUILD_HOME`.
+/// [`grok_application`] under an explicit home instead of `$OPEN_BUILD_HOME`.
 pub fn grok_application_in(home: &std::path::Path) -> PathBuf {
     let name = if cfg!(windows) {
         format!("{}.exe", xai_grok_brand::NAME)
@@ -24,10 +24,47 @@ pub fn grok_application_in(home: &std::path::Path) -> PathBuf {
     home.join("bin").join(name)
 }
 
-/// System-wide config directory: `/etc/deepseek-build/` on Unix, `None` on Windows.
+/// Resolve the system config directory from the canonical and legacy candidates.
+///
+/// The canonical path wins when it exists or when neither exists; the legacy
+/// path is returned only when the canonical one is absent and the legacy one is
+/// present. The `bool` says whether the legacy path was chosen, so the caller
+/// can warn without making this pure helper side-effectful.
+fn resolve_system_config_dir(
+    new: &Path,
+    legacy: &Path,
+    exists: impl Fn(&Path) -> bool,
+) -> (PathBuf, bool) {
+    if exists(new) {
+        return (new.to_path_buf(), false);
+    }
+    if exists(legacy) {
+        return (legacy.to_path_buf(), true);
+    }
+    (new.to_path_buf(), false)
+}
+
+/// System-wide config directory: `/etc/open-build/` on Unix, `None` on Windows.
+///
+/// An existing [`xai_grok_brand::LEGACY_SYSTEM_CONFIG_DIR`] is read only when
+/// the canonical directory is absent; nothing is moved or merged.
 pub fn system_config_dir() -> Option<PathBuf> {
     if cfg!(unix) {
-        Some(PathBuf::from(xai_grok_brand::SYSTEM_CONFIG_DIR))
+        let (dir, used_legacy) = resolve_system_config_dir(
+            Path::new(xai_grok_brand::SYSTEM_CONFIG_DIR),
+            Path::new(xai_grok_brand::LEGACY_SYSTEM_CONFIG_DIR),
+            |path| path.exists(),
+        );
+        if used_legacy {
+            static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+            WARNED.get_or_init(|| {
+                tracing::warn!(
+                    directory = xai_grok_brand::LEGACY_SYSTEM_CONFIG_DIR,
+                    "using the legacy system config directory because the new one is absent"
+                );
+            });
+        }
+        Some(dir)
     } else {
         None
     }
@@ -361,6 +398,33 @@ mod tests {
         let dir = ensure_sessions_cwd_dir_in(home.path(), &long_cwd).unwrap();
         assert_eq!(unix_mode(&dir), 0o700);
         assert_eq!(std::fs::read_to_string(dir.join(".cwd")).unwrap(), long_cwd);
+    }
+
+    #[test]
+    fn system_config_dir_prefers_new_and_falls_back_only_when_absent() {
+        let tmp = TempDir::new().unwrap();
+        let new = tmp.path().join("etc-open-build");
+        let legacy = tmp
+            .path()
+            .join(xai_grok_brand::LEGACY_SYSTEM_CONFIG_DIR.trim_start_matches('/'));
+
+        // Neither exists: the canonical path is returned without a fallback.
+        let (dir, used_legacy) = resolve_system_config_dir(&new, &legacy, |path| path.exists());
+        assert_eq!(dir, new);
+        assert!(!used_legacy);
+
+        // Only the canonical directory: it wins even though the legacy one is present.
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::create_dir_all(&legacy).unwrap();
+        let (dir, used_legacy) = resolve_system_config_dir(&new, &legacy, |path| path.exists());
+        assert_eq!(dir, new);
+        assert!(!used_legacy);
+
+        // Canonical absent, legacy present: the legacy directory is read in place.
+        std::fs::remove_dir(&new).unwrap();
+        let (dir, used_legacy) = resolve_system_config_dir(&new, &legacy, |path| path.exists());
+        assert_eq!(dir, legacy);
+        assert!(used_legacy);
     }
 
     #[test]
