@@ -4,12 +4,12 @@ milestone: v0.2.0
 milestone_name: Open Build
 current_phase: 8
 current_phase_name: Rename Foundation + Internal GROK_* Codemod
-status: ready to plan
-stopped_at: "Paused at Phase 8/08-01 review-fix: 14 findings fixed+verified, 3 pre-existing test failures, tree uncommitted; next re-run /code-review then commit then 08-02"
-last_updated: "2026-12-14T13:48:41.589Z"
+status: in progress
+stopped_at: "Paused at 8/1 (08-01): review pass-2 fixes verified; obtain independent reviewer verdict, commit 54 paths in 8 stage-by-name commits, then execute 08-02"
+last_updated: "2026-12-14T15:33:00.766Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 7 verified (5/5 success criteria, 8/8 requirements)
-state_head: fe136fd9094724d7ff13212ebfa7742ce89231c8
+last_activity_desc: Phase 8 08-01 executed; review pass-2 fixes applied and verified on targeted suites, re-review pending
+state_head: d488c5194467997f9244f3641207821affe07b9c
 progress:
   total_phases: 8
   completed_phases: 1
@@ -28,12 +28,12 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 8 (Rename Foundation + Internal GROK_* Codemod) — NOT STARTED
-Plan: 0 of 5
-Status: Ready to plan/execute
-Last activity: 2026-12-14 — Phase 7 verified complete
+Phase: 8 (Rename Foundation + Internal GROK_* Codemod) — IN PROGRESS
+Plan: 08-01 of 5 executed (two review-fix passes), uncommitted
+Status: Review pass-2 fixes applied and verified on targeted suites; second review pass pending (API rate-limited), then commit by name and 08-02
+Last activity: 2026-12-14 — review pass-2 fixes applied and verified
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░] 08-01 executed, uncommitted
 
 ## Performance Metrics
 
@@ -119,8 +119,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-14T13:48:41.355Z
-Stopped at: Paused at Phase 8/08-01 review-fix: 14 findings fixed+verified, 3 pre-existing test failures, tree uncommitted; next re-run /code-review then commit then 08-02
+Last session: 2026-12-14T15:33:00.641Z
+Stopped at: Paused at 8/1 (08-01): review pass-2 fixes verified; obtain independent reviewer verdict, commit 54 paths in 8 stage-by-name commits, then execute 08-02
 Resume file: None
 
 ## Operator Next Steps
