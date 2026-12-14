@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "timestamp": "2026-12-14T15:30:31.853Z",
+  "timestamp": "2026-12-14T15:53:59.000Z",
   "session_id": "6f0ee60a-5a2a-4e6f-9db8-0643f14acbbd",
   "role": null,
   "role_id": null,
@@ -47,17 +47,23 @@
       "name": "08-REVIEW-GATE.md with dispositions, red-test inventory, verification, commit manifest",
       "status": "done",
       "commit": "uncommitted"
+    },
+    {
+      "id": "review-pass-3",
+      "name": "Independent Opus reviewer verdict FAIL (2 important, 5 nits): refusal-done suffix not streamed; unmarked legacy fixtures; all fixed and verified",
+      "status": "done",
+      "commit": "uncommitted (base f48640b2)"
     }
   ],
   "remaining_tasks": [
     {
       "id": "review-verdict",
-      "name": "Obtain independent review verdict (PASS/PASS_WITH_NOTES): /code-review skill retried twice and hit 429 (beam-contributor); an independent gsd-code-reviewer on Opus was launched and its result was not received before pause",
-      "status": "in_progress"
+      "name": "Run review pass 4 on the updated tree to obtain PASS/PASS_WITH_NOTES (pass 3 returned FAIL; its 2 important + 5 nit findings are fixed and verified)",
+      "status": "not_started"
     },
     {
       "id": "commit",
-      "name": "Commit the 53 remaining paths (51 modified + 2 untracked) in the 8 stage-by-name commits from 08-REVIEW-GATE.md; STATE.md already landed in the pause commit",
+      "name": "Commit the 54 remaining paths (52 modified + 2 untracked) in the 8 stage-by-name commits from 08-REVIEW-GATE.md; STATE.md is in pause commit c4f4fe07",
       "status": "not_started"
     },
     {
@@ -78,9 +84,9 @@
   ],
   "blockers": [
     {
-      "description": "API rate limit (HTTP 429) on model beam-contributor: the /code-review skill forked agent failed twice after a few seconds. An independent gsd-code-reviewer on Opus is the workaround; retry /code-review after a cooldown.",
+      "description": "API rate limit (HTTP 429) on model beam-contributor blocked the /code-review skill forked agent. The independent gsd-code-reviewer on Opus ran and returned FAIL (now fixed); a pass-4 gate run is still required.",
       "type": "external",
-      "workaround": "Use gsd-code-reviewer/general-purpose on a different model, or wait and retry /code-review."
+      "workaround": "Use gsd-code-reviewer/general-purpose on a non-throttled model, or retry /code-review after the 429 cooldown."
     },
     {
       "description": "Two xai-grok-sampler tests remain red deterministically (outbound_identity_carries_the_brand_prefix, deepseek_requests_carry_only_auth_content_type_and_user_agent) because HEADER_PREFIX/NAME flipped to open-build while stale literals remain. Deferred to the 08-02 codemod per plan; do not mask by editing assertions.",
@@ -129,6 +135,11 @@
     {
       "decision": "Do not run the 08-02 codemod until the tree is committed clean.",
       "rationale": "08-02 must_have requires the codemod ran exactly once from a clean tree; preflight H1/H2.",
+      "phase": "8"
+    },
+    {
+      "decision": "Pass-3 fixes: emit the refusal-done suffix as a Text ChannelToken (updated refusal tests assert the full streamed text); protect legacy fixtures from the 08-02 codemod by moving '.deepseek' literals behind marked const/bindings (watcher tests, compat rules_dirs) and short same-line markers (mcp, location_path_tests); reword doc comments; update the evals README path and the red-test inventory.",
+      "rationale": "The Opus reviewer returned FAIL; every finding was verified against source, fixed, and retested. Markers on block-opener lines are moved by rustfmt, so literals on such lines use a marked binding instead.",
       "phase": "8"
     }
   ],
@@ -182,9 +193,9 @@
     " M crates/codegen/xai-grok-test-support/src/mock_server.rs",
     " M crates/codegen/xai-grok-test-support/src/mock_server_tests.rs",
     " M crates/codegen/xai-grok-tools/src/types/agents_md_tracker.rs",
-    " M scripts/evals/harness.py",
-    "... 3 more entries elided (53 total; run git status --short)"
+    " M scripts/evals/README.md",
+    "... 4 more entries elided (54 total; run git status --short)"
   ],
-  "next_action": "First, check whether the independent review verdict was recorded; if not, re-run the review gate (gsd-code-reviewer or general-purpose on a non-throttled model, or retry /code-review after the 429 cooldown). On PASS/PASS_WITH_NOTES, commit the 53 remaining paths in the 8 stage-by-name commits listed in .planning/phases/08-rename-foundation-internal-grok-codemod/08-REVIEW-GATE.md (group 8 is now 08-01-SUMMARY.md + 08-REVIEW-GATE.md only; STATE.md is in pause commit c4f4fe07), then execute 08-02 from the clean tree.",
-  "context_notes": "Base HEAD d488c519 (docs(pause) from the previous session). The working tree holds 08-01 (brand flip to open-build + read-compat home/project-dir/env/API-key/ACP helpers) plus two review-fix passes. Review pass 2 returned 16 findings: all actionable ones are fixed and verified (login/models/config 462/pager-render/test-support/sampling-types 323; sampler 258 passed, 2 known failures; fmt/egress/key-leak green; new tests all pass). The 14-finding pass-1 changes are intact. The read-only audit workflow completed its 7 audits (commit plan, egress/secret gates, red-test inventory, test-runner, 08-02 preflight, fix coverage, diff hygiene) but all 66 verification/critic agents died to 429, so audit findings were used as leads and spot-checked (key hits verified: red-test list via test runs, egress gates via rerun, clean-tree blockers via git status). 08-02 preflight: H1 dirty tree blocks --write; H2 08-01 uncommitted; M1 test-support env.rs already migrated; M3 test-gate.sh markers pending; M4 branding_surface red until binary rename. Egress/secret gates remain green. Do not commit code until review PASS; the pause commit only contains the handoff, continue-here, and STATE.md. Pause commit c4f4fe07 (HEAD) contains only the handoff JSON, .continue-here.md, and STATE.md; the 53 paths in uncommitted_files (51 modified + 2 untracked planning docs) remain the code tree awaiting review PASS."
+  "next_action": "Run review pass 4 on the updated tree (gsd-code-reviewer/general-purpose on a non-throttled model, or retry /code-review after the 429 cooldown). On PASS/PASS_WITH_NOTES, commit the 54 remaining paths in the 8 stage-by-name commits from .planning/phases/08-rename-foundation-internal-grok-codemod/08-REVIEW-GATE.md (STATE.md is already in pause commit c4f4fe07; commit 8 is the two untracked planning files), update STATE.md, then execute 08-02 from the clean tree.",
+  "context_notes": "Base HEAD d488c519 (docs(pause) from the previous session). The working tree holds 08-01 (brand flip to open-build + read-compat home/project-dir/env/API-key/ACP helpers) plus two review-fix passes. Review pass 2 returned 16 findings: all actionable ones are fixed and verified (login/models/config 462/pager-render/test-support/sampling-types 323; sampler 258 passed, 2 known failures; fmt/egress/key-leak green; new tests all pass). The 14-finding pass-1 changes are intact. The read-only audit workflow completed its 7 audits (commit plan, egress/secret gates, red-test inventory, test-runner, 08-02 preflight, fix coverage, diff hygiene) but all 66 verification/critic agents died to 429, so audit findings were used as leads and spot-checked (key hits verified: red-test list via test runs, egress gates via rerun, clean-tree blockers via git status). 08-02 preflight: H1 dirty tree blocks --write; H2 08-01 uncommitted; M1 test-support env.rs already migrated; M3 test-gate.sh markers pending; M4 branding_surface red until binary rename. Egress/secret gates remain green. Do not commit code until review PASS; the pause commit only contains the handoff, continue-here, and STATE.md. Pause commit c4f4fe07 (HEAD) contains only the handoff JSON, .continue-here.md, and STATE.md; the 53 paths in uncommitted_files (51 modified + 2 untracked planning docs) remain the code tree awaiting review PASS. Pass 3 (independent Opus gsd-code-reviewer, launched because /code-review hit 429 twice) returned VERDICT: FAIL with 2 important (refusal-done suffix never streamed; unmarked .deepseek fixtures in watcher.rs loops that 08-02 would rewrite) and 5 nits (mcp/compat/location_path_tests markers, incomplete red-test inventory, evals README path). All were fixed, formatted, and retested; the codemod --check count dropped 7483 -> 7469 with none of the edited literals flagged. A pass-4 review is required. HEAD f48640b2; 54 paths remain uncommitted (52 modified + 2 untracked)."
 }
