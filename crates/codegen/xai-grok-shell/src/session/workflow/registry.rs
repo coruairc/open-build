@@ -982,7 +982,9 @@ mod tests {
         let path = save_project_workflow(&linked, "safe", &script("safe")).unwrap();
         assert_eq!(
             dunce::canonicalize(path).unwrap(),
-            project.join(".deepseek/workflows/safe.rhai")
+            project
+                .join(xai_grok_brand::PROJECT_DIR_NAME)
+                .join("workflows/safe.rhai")
         );
     }
 
@@ -994,9 +996,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project = dir.path().join("project");
         let attacker = dir.path().join("attacker");
-        std::fs::create_dir_all(project.join(".deepseek")).unwrap();
+        let project_dir = project.join(xai_grok_brand::PROJECT_DIR_NAME);
+        std::fs::create_dir_all(&project_dir).unwrap();
         std::fs::create_dir_all(&attacker).unwrap();
-        symlink(&attacker, project.join(".deepseek/workflows")).unwrap();
+        symlink(&attacker, project_dir.join("workflows")).unwrap();
 
         assert!(matches!(
             save_project_workflow(&project, "safe", &script("safe")),

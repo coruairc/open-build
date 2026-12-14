@@ -19,8 +19,8 @@ pub(crate) fn new_shared_auth_method_id(initial: Option<acp::AuthMethodId>) -> S
 // (auth needs them without pulling in shell's `ModelEntry`); re-exported here so
 // `crate::agent::auth_method::{XAI_API_KEY_ENV_VAR, ..}` call sites keep resolving.
 pub use xai_grok_login::auth_method::{
-    LEGACY_XAI_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR, has_xai_api_key, has_xai_api_key_env,
-    read_xai_api_key_env, resolve_xai_api_key,
+    LEGACY_XAI_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR, has_xai_api_key,
+    has_xai_api_key_env, read_xai_api_key_env, resolve_xai_api_key,
 };
 
 /// Whether `xai.api_key` should be advertised (and pushed FIRST) when building the `auth_methods` list at `initialize()` time.
@@ -657,9 +657,13 @@ mod tests {
     fn enterprise_byok_config_does_not_require_login() {
         const TEST_ENV_VAR: &str = "TEST_ENTERPRISE_REGRESSION_AUTH_TOKEN";
 
-        // Make sure no global key is masking the per-model path we're trying to exercise
-        // Held until end-of-scope so we restore on panic too
+        // Make sure no global key is masking the per-model path we're trying to exercise.
+        // `XAI_API_KEY_ENV_VAR` now aliases the new `OPEN_BUILD_API_KEY`, so the legacy and
+        // vendor fallbacks must be cleared too or an ambient `DEEPSEEK_API_KEY` leaks in.
+        // Held until end-of-scope so we restore on panic too.
         let _global = EnvGuard::unset(XAI_API_KEY_ENV_VAR);
+        let _legacy_global = EnvGuard::unset(LEGACY_XAI_API_KEY_ENV_VAR);
+        let _vendor_global = EnvGuard::unset(VENDOR_API_KEY_ENV_VAR);
 
         let dm = xai_grok_models::default_model();
         let toml: toml::Value = toml::from_str(&format!(

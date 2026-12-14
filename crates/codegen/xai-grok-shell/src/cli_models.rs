@@ -95,7 +95,9 @@ fn parse_models_list_response(raw: &str) -> Result<acp::SessionModelState> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::auth_method::{LEGACY_XAI_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR};
+    use crate::agent::auth_method::{
+        LEGACY_XAI_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR,
+    };
     use crate::agent::config::Config;
     use serial_test::serial;
     use xai_grok_login::{AuthMode, GrokAuth};
@@ -111,12 +113,13 @@ mod tests {
     }
     /// Isolate process-global auth sources that `AuthStatus::resolve` consults.
     /// Uses `GROK_AUTH_PATH` (not `DEEPSEEK_BUILD_HOME`) so a OnceLock-cached real home with `auth.json` cannot leak into these tests.
-    fn isolate_auth_sources() -> (tempfile::TempDir, [EnvGuard; 7]) {
+    fn isolate_auth_sources() -> (tempfile::TempDir, [EnvGuard; 8]) {
         let dir = tempfile::tempdir().unwrap();
         let auth_path = dir.path().join("no-auth.json");
         let guards = [
             EnvGuard::unset(XAI_API_KEY_ENV_VAR),
             EnvGuard::unset(LEGACY_XAI_API_KEY_ENV_VAR),
+            EnvGuard::unset(VENDOR_API_KEY_ENV_VAR),
             EnvGuard::unset("DEEPSEEK_BUILD_AUTH"),
             EnvGuard::set("GROK_AUTH_PATH", auth_path.to_str().unwrap()),
             EnvGuard::unset("DEEPSEEK_BUILD_DEPLOYMENT_KEY"),

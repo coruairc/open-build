@@ -355,3 +355,112 @@ async fn compaction_content_filter_is_not_retryable() {
     assert!(output.truncated);
     assert_eq!(output.stop_reason.as_deref(), Some("max_output_tokens"));
 }
+
+/// Runs one Messages-backend compaction against a mock and returns the request body
+/// that reached it.
+async fn messages_compaction_body(
+    tools: Vec<ToolSpec>,
+    tool_choice: crate::util::config::CompactionToolChoice,
+) -> serde_json::Value {
+    let captured = Arc::new(Mutex::new(None::<serde_json::Value>));
+    let cap = captured.clone();
+    let app = Router::new().route(
+        "/v1/messages",
+        post(move |body: Bytes| {
+            let cap = cap.clone();
+            async move {
+                *cap.lock().unwrap() = Some(serde_json::from_slice(&body).unwrap());
+                let events = messages_stop_stream();
+                let stream =
+                    stream::iter(events.into_iter().map(Ok::<_, std::convert::Infallible>));
+                Sse::new(stream)
+                    .keep_alive(KeepAlive::default())
+                    .into_response()
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
+    tokio::spawn(async move {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async {
+                let _ = shutdown_rx.await;
+            })
+            .await
+            .unwrap();
+    });
+
+    let config = SamplerConfig {
+        api_key: Some("test-api-key".into()),
+        base_url: format!("http://{addr}/v1"),
+        model: "test-model".into(),
+        max_completion_tokens: Some(1000),
+        temperature: Some(0.7),
+        api_backend: ApiBackend::Messages,
+        context_window: 256_000,
+        reasoning_effort: None,
+        ..Default::default()
+    };
+    let client = Client::new(config.clone()).unwrap();
+    let chat_history = vec![
+        ConversationItem::system("You are a helpful assistant."),
+        ConversationItem::user("Summarize the conversation so far."),
+    ];
+    generate_session_compact(
+        chat_history,
+        0,
+        tools,
+        vec![],
+        client,
+        acp::SessionId::new("messages-tool-choice-test"),
+        &config,
+        std::time::Duration::from_secs(30),
+        0,
+        tool_choice,
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .await
+    .expect("Messages compaction must succeed");
+
+    let _ = shutdown_tx.send(());
+    captured
+        .lock()
+        .unwrap()
+        .take()
+        .expect("compaction request must reach the mock server")
+}
+
+/// Regression: the Messages compaction arm used to omit `tool_choice`, so
+/// `compaction.tool_choice = "none"` still sent the tool list under the default `auto`.
+/// The summarizer could then call a tool, return no text, and feed the
+/// empty-response retry path.
+#[tokio::test]
+async fn messages_compaction_forwards_tool_choice() {
+    let tools = vec![ToolSpec {
+        name: "read_file".to_string(),
+        description: Some("Reads a file".to_string()),
+        parameters: json!({"type": "object", "properties": {}}),
+    }];
+
+    let with_tools =
+        messages_compaction_body(tools, crate::util::config::CompactionToolChoice::None).await;
+    assert_eq!(
+        with_tools.pointer("/tool_choice"),
+        Some(&json!({"type": "none"})),
+        "compaction.tool_choice=none must reach the Messages request: {with_tools:#}",
+    );
+    let sent_tools = with_tools
+        .pointer("/tools")
+        .and_then(serde_json::Value::as_array)
+        .expect("tools must be attached for prefix-cache alignment");
+    assert_eq!(sent_tools.len(), 1);
+
+    let without_tools =
+        messages_compaction_body(vec![], crate::util::config::CompactionToolChoice::None).await;
+    assert!(
+        absent(&without_tools, "/tool_choice"),
+        "tool_choice without tools must stay omitted: {without_tools:#}",
+    );
+    assert!(absent(&without_tools, "/tools"), "{without_tools:#}");
+}

@@ -1280,7 +1280,9 @@ fn resolve_credentials_empty_env_key_falls_through_to_session() {
 #[test]
 #[serial]
 fn resolve_credentials_empty_env_key_falls_through_to_global_key() {
-    use crate::agent::auth_method::{LEGACY_XAI_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR};
+    use crate::agent::auth_method::{
+        LEGACY_XAI_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR,
+    };
     use xai_chat_state::AuthType;
     use xai_grok_test_support::EnvGuard;
     let sentinel = "xai-global-sentinel-key";
@@ -1290,6 +1292,7 @@ fn resolve_credentials_empty_env_key_falls_through_to_global_key() {
     let _alias = EnvGuard::set(alias, "");
     let _global = EnvGuard::set(XAI_API_KEY_ENV_VAR, sentinel);
     let _legacy = EnvGuard::unset(LEGACY_XAI_API_KEY_ENV_VAR);
+    let _vendor = EnvGuard::unset(VENDOR_API_KEY_ENV_VAR);
     let mut model = test_model_entry("m", "https://inference.example/v1", None, None, None);
     model.env_key = Some(EnvKeys::new([primary, alias]));
     assert!(!model.has_own_credentials());
@@ -6094,6 +6097,94 @@ fn slug_propagation_inherits_api_backend_into_config_entry_without_one() {
     assert_eq!(
         (entry.info.api_backend, entry.info.context_window.get()),
         (ApiBackend::ChatCompletions, 500_000)
+    );
+}
+/// A config entry that inherits `api_backend = "messages"` from a same-slug donor
+/// must also get the Messages-only defaults (`x-api-key` auth and reasoning
+/// effort). `ConfigModelOverride::apply` derives them only from a backend that is
+/// already Messages before donor inheritance runs, so they are re-derived after.
+#[test]
+fn slug_propagation_rederives_messages_defaults_after_backend_inheritance() {
+    let raw: toml::Value = toml::from_str(
+        r#"
+            [model.alias]
+            model = "custom-messages-model"
+            context_window = 500000
+            base_url = "https://test.example.com/v1"
+            api_backend = "messages"
+
+            [model.custom-messages-model]
+            name = "Custom Messages"
+            "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw).expect("config should parse");
+    let mut prefetched = IndexMap::new();
+    let mut entry = test_model_entry(
+        "custom-messages-model",
+        "https://test.example.com/v1",
+        None,
+        None,
+        None,
+    );
+    entry.info.context_window = NonZeroU64::new(DEFAULT_CONTEXT_WINDOW).unwrap();
+    prefetched.insert("custom-messages-model".to_owned(), entry);
+    let resolved = resolve_model_list(&cfg, Some(prefetched));
+    let model = resolved
+        .get("custom-messages-model")
+        .expect("custom-messages-model key must exist");
+    assert_eq!(
+        model.info.api_backend,
+        ApiBackend::Messages,
+        "the alias donor's Messages backend must be inherited"
+    );
+    assert_eq!(
+        model.info.auth_scheme,
+        AuthScheme::XApiKey,
+        "an inherited Messages backend must authenticate with x-api-key"
+    );
+    assert!(
+        model.info.supports_reasoning_effort,
+        "an inherited Messages backend must expose reasoning effort by default"
+    );
+}
+/// An explicit `supports_reasoning_effort = false` still wins when the Messages
+/// backend arrives through slug inheritance rather than the entry itself.
+#[test]
+fn slug_inherited_messages_backend_keeps_explicit_supports_reasoning_effort_false() {
+    let raw: toml::Value = toml::from_str(
+        r#"
+            [model.alias]
+            model = "custom-messages-model"
+            context_window = 500000
+            base_url = "https://test.example.com/v1"
+            api_backend = "messages"
+
+            [model.custom-messages-model]
+            supports_reasoning_effort = false
+            "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw).expect("config should parse");
+    let mut prefetched = IndexMap::new();
+    let mut entry = test_model_entry(
+        "custom-messages-model",
+        "https://test.example.com/v1",
+        None,
+        None,
+        None,
+    );
+    entry.info.context_window = NonZeroU64::new(DEFAULT_CONTEXT_WINDOW).unwrap();
+    prefetched.insert("custom-messages-model".to_owned(), entry);
+    let resolved = resolve_model_list(&cfg, Some(prefetched));
+    let model = resolved
+        .get("custom-messages-model")
+        .expect("custom-messages-model key must exist");
+    assert_eq!(model.info.api_backend, ApiBackend::Messages);
+    assert_eq!(model.info.auth_scheme, AuthScheme::XApiKey);
+    assert!(
+        !model.info.supports_reasoning_effort,
+        "an explicit supports_reasoning_effort = false must survive backend inheritance"
     );
 }
 /// When no sibling has a real context_window, slug propagation is a no-op.

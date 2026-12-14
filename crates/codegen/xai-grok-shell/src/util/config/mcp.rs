@@ -897,21 +897,20 @@ pub fn user_config_path() -> PathBuf {
 
 /// Where `mcp add/remove --scope project` reads and writes.
 ///
-/// The branded project directory wins, but an existing legacy `.grok/config.toml` stays
-/// authoritative: writing `.deepseek/config.toml` next to it would shadow the file the user
-/// already has and hide the server they just added.
+/// The current project directory wins (`xai_grok_brand::PROJECT_DIR_NAME`), but an
+/// existing legacy project config stays authoritative: writing `<repo>/.ob/config.toml`
+/// beside the file the user already has would shadow it and hide the server they just
+/// added. Legacy names are probed in read-precedence order via
+/// `xai_grok_brand::project_dir_names`; when none exists, the current name is written.
 pub fn project_config_path(dir: &std::path::Path) -> PathBuf {
     let preferred = dir
         .join(xai_grok_brand::PROJECT_DIR_NAME)
         .join("config.toml");
-    if preferred.exists() {
-        return preferred;
-    }
-    let legacy = dir.join(".grok").join("config.toml");
-    if legacy.exists() {
-        return legacy;
-    }
-    preferred
+    xai_grok_brand::project_dir_names()
+        .into_iter()
+        .map(|name| dir.join(name).join("config.toml"))
+        .find(|path| path.exists())
+        .unwrap_or(preferred)
 }
 
 /// Checks raw key presence rather than deserializing, so malformed entries (the ones users most need `mcp remove` for) are still reported.
@@ -966,19 +965,25 @@ pub fn use_leader_from_toml(root: &TomlValue) -> bool {
 }
 
 #[test]
-fn project_config_path_prefers_deepseek_and_keeps_an_existing_legacy_file() {
+fn project_config_path_prefers_ob_and_keeps_existing_legacy_files() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
-    let branded = dir.join(".deepseek").join("config.toml");
-    let legacy = dir.join(".grok").join("config.toml");
+    let branded = dir.join(".ob").join("config.toml");
+    let deepseek = dir.join(".deepseek").join("config.toml"); // egress-allow: legacy-branding legacy project-dir fixture
+    let grok = dir.join(".grok").join("config.toml");
 
     // Nothing yet: write the branded location.
     assert_eq!(project_config_path(dir), branded);
 
     // A legacy file the user already has stays authoritative (writing beside it would shadow it).
-    std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
-    std::fs::write(&legacy, "").unwrap();
-    assert_eq!(project_config_path(dir), legacy);
+    std::fs::create_dir_all(grok.parent().unwrap()).unwrap();
+    std::fs::write(&grok, "").unwrap();
+    assert_eq!(project_config_path(dir), grok);
+
+    // The legacy project dir outranks `.grok` in read precedence, so it must do the same here.
+    std::fs::create_dir_all(deepseek.parent().unwrap()).unwrap();
+    std::fs::write(&deepseek, "").unwrap();
+    assert_eq!(project_config_path(dir), deepseek);
 
     // Once the branded file exists it wins.
     std::fs::create_dir_all(branded.parent().unwrap()).unwrap();

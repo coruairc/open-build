@@ -2501,6 +2501,7 @@ pub(crate) fn resolve_model_list(
         resolved = prefetched;
     }
     let mut explicit_api_backend_keys = std::collections::HashSet::new();
+    let mut explicit_supports_effort_keys = std::collections::HashSet::new();
     let mut explicit_supports_effort_false_keys = std::collections::HashSet::new();
     let mut explicit_menu_keys = std::collections::HashSet::new();
     for (key, model_override) in &cfg.config_models {
@@ -2526,6 +2527,9 @@ pub(crate) fn resolve_model_list(
         let effective = with_provider.as_ref().unwrap_or(model_override);
         if effective.api_backend.is_some() {
             explicit_api_backend_keys.insert(key.as_str());
+        }
+        if effective.supports_reasoning_effort.is_some() {
+            explicit_supports_effort_keys.insert(key.as_str());
         }
         if effective.supports_reasoning_effort == Some(false)
             && effective.reasoning_efforts.is_empty()
@@ -2645,6 +2649,23 @@ pub(crate) fn resolve_model_list(
                 );
                 entry.info.reasoning_efforts.clone_from(menu);
                 entry.info.reasoning_effort_server_default = *server_default;
+            }
+            // The donor copy above can turn the entry into a Messages model after
+            // `ConfigModelOverride::apply` already derived the backend-dependent
+            // defaults from the pre-inheritance backend. Re-derive them here so a
+            // slug-inherited Messages entry authenticates with `x-api-key` and
+            // exposes reasoning effort like an explicitly configured one. An
+            // explicit `supports_reasoning_effort` in the same entry still wins.
+            if entry.info.api_backend == ApiBackend::Messages
+                && entry.info.auth_scheme == AuthScheme::default()
+            {
+                entry.info.auth_scheme = default_auth_scheme_for(&entry.info.api_backend);
+            }
+            if !entry.info.supports_reasoning_effort
+                && matches!(entry.info.api_backend, ApiBackend::Messages)
+                && !explicit_supports_effort_keys.contains(key.as_str())
+            {
+                entry.info.supports_reasoning_effort = true;
             }
         }
     }

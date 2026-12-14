@@ -348,7 +348,7 @@ fn parent_is_dir(parent: Option<&Path>, dir: &Path) -> bool {
 
 /// Add the non-recursive watches for a project root (the cwd and each project config dir). The watches are best-effort and log-and-continue on failure (missing directory, quota exhausted, permission denied, etc.).
 /// The caller has no reasonable recovery path beyond the existing user-triggered refresh.
-/// **Known limitation:** if `<cwd>/.deepseek/` (or legacy `.grok/`) does not yet exist at session-open time, that directory watch fails ENOENT and is swallowed at `debug!`. A later `mkdir <cwd>/.deepseek/` followed by a write to `<cwd>/.deepseek/config.toml` will NOT be observed. The `<cwd>/` watch is non-recursive, so creating a subdirectory doesn't trigger a watch-add.
+/// **Known limitation:** if `<cwd>/.ob/` (or a legacy project dir from `xai_grok_brand::project_dir_names()`) does not yet exist at session-open time, that directory watch fails ENOENT and is swallowed at `debug!`. A later `mkdir <cwd>/.ob/` followed by a write to `<cwd>/.ob/config.toml` will NOT be observed. The `<cwd>/` watch is non-recursive, so creating a subdirectory doesn't trigger a watch-add.
 fn watch_cwd_dirs(debouncer: &mut Debouncer<AccessFilteredWatcher>, cwd: &Path) {
     if let Err(e) = debouncer.watcher().watch(cwd, RecursiveMode::NonRecursive) {
         log_watch_error(&e, "failed to watch project cwd (non-recursive)");
@@ -404,7 +404,7 @@ pub enum DiscoveryChange {
 
 fn discovery_change_for_path(path: &Path) -> Option<DiscoveryChange> {
     let file_name = path.file_name().and_then(|name| name.to_str());
-    if file_name.is_some_and(|name| VENDOR_CONFIG_ROOT_NAMES.contains(&name)) {
+    if file_name.is_some_and(|name| vendor_config_root_names().contains(&name)) {
         return Some(DiscoveryChange::Skills);
     }
     if file_name.is_some_and(|name| name == "workflows")
@@ -428,8 +428,15 @@ fn discovery_change_for_path(path: &Path) -> Option<DiscoveryChange> {
     None
 }
 
-/// Known vendor config root basenames; kept in sync with `collect_skill_config_dirs`.
-const VENDOR_CONFIG_ROOT_NAMES: &[&str] = &[".deepseek", ".grok", ".agents", ".claude", ".cursor"];
+/// Known vendor config root basenames: the product's project config dirs (current name
+/// first, then the legacy read-compatibility names, from
+/// `xai_grok_brand::project_dir_names`) followed by the third-party vendor dirs.
+/// Kept in sync with `collect_skill_config_dirs`.
+fn vendor_config_root_names() -> Vec<&'static str> {
+    let mut names = xai_grok_brand::project_dir_names();
+    names.extend_from_slice(&[".agents", ".claude", ".cursor"]);
+    names
+}
 
 /// `bundled` is the synced bundle root in grok home, so its appearance means skills changed.
 const SKILL_DISCOVERY_BASENAMES: &[&str] = &["skills", "commands", "SKILL.md", "bundled"];
@@ -441,7 +448,7 @@ fn is_vendor_config_root(dir: &Path, grok_home: &Path) -> bool {
     }
     dir.file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| VENDOR_CONFIG_ROOT_NAMES.contains(&n))
+        .is_some_and(|n| vendor_config_root_names().contains(&n))
 }
 
 fn paths_equal(a: &Path, b: &Path) -> bool {
@@ -560,7 +567,7 @@ fn plan_skills_watch_targets(
     let mut project_parent_watch = None;
     if let Some(project_root) = project_root {
         let mut missing_project_vendor = false;
-        for name in VENDOR_CONFIG_ROOT_NAMES {
+        for name in vendor_config_root_names() {
             let vendor_root = project_root.join(name);
             if !dirs_contain(dirs_to_watch, &vendor_root) {
                 missing_project_vendor = true;
@@ -581,7 +588,7 @@ fn plan_skills_watch_targets(
     }
 }
 
-/// Watches project `.grok` skills/commands/workflows for mid-session discovery.
+/// Watches project `.ob` (and legacy project dir) skills/commands/workflows for mid-session discovery.
 ///
 /// After a [`DiscoveryChange`], call [`Self::refresh_new_dirs`] so newly created seed dirs get watches attached.
 pub(crate) struct ProjectDiscoveryWatcher {
@@ -811,6 +818,10 @@ mod tests {
     use std::fs;
     use tempfile::TempDir;
 
+    /// Legacy project directory used by the refresh-list fixtures (read-order
+    /// tokens alongside `.ob`).
+    const LEGACY_DEEPSEEK_DIR: &str = ".deepseek"; // egress-allow: legacy-branding
+
     fn wait_ms(ms: u64) {
         std::thread::sleep(Duration::from_millis(ms));
     }
@@ -855,9 +866,14 @@ mod tests {
         let grok_home = home.join(".grok");
 
         assert!(is_vendor_config_root(&grok_home, &grok_home));
+        assert!(is_vendor_config_root(&home.join(".ob"), &grok_home));
         assert!(is_vendor_config_root(&home.join(".claude"), &grok_home));
         assert!(is_vendor_config_root(&home.join(".cursor"), &grok_home));
         assert!(is_vendor_config_root(&home.join(".agents"), &grok_home));
+        assert!(is_vendor_config_root(
+            &home.join("repo").join(".ob"),
+            &grok_home
+        ));
         assert!(is_vendor_config_root(
             &home.join("repo").join(".grok"),
             &grok_home
@@ -894,29 +910,15 @@ mod tests {
     #[test]
     fn project_grok_refresh_dirs_matches_vendor_layout() {
         let project = Path::new("/tmp/repo");
-        let deepseek = project.join(".deepseek");
-        let grok = project.join(".grok");
-        assert_eq!(
-            project_grok_refresh_dirs(project),
-            vec![
-                (deepseek.clone(), RecursiveMode::NonRecursive),
-                (deepseek.join("skills"), RecursiveMode::Recursive),
-                (deepseek.join("commands"), RecursiveMode::NonRecursive),
-                (deepseek.join("workflows"), RecursiveMode::NonRecursive),
-                (grok.clone(), RecursiveMode::NonRecursive),
-                (grok.join("skills"), RecursiveMode::Recursive),
-                (grok.join("commands"), RecursiveMode::NonRecursive),
-                (grok.join("workflows"), RecursiveMode::NonRecursive),
-            ]
-        );
-        assert_eq!(
-            project_grok_refresh_dirs(project)[1..4].to_vec(),
-            vendor_skill_refresh_dirs(&deepseek)
-        );
-        assert_eq!(
-            project_grok_refresh_dirs(project)[5..8].to_vec(),
-            vendor_skill_refresh_dirs(&grok)
-        );
+        let names = xai_grok_brand::project_dir_names();
+        let dirs = project_grok_refresh_dirs(project);
+        assert_eq!(dirs.len(), names.len() * 4);
+        for (index, name) in names.iter().enumerate() {
+            let root = project.join(name);
+            let chunk = &dirs[index * 4..(index + 1) * 4];
+            assert_eq!(chunk[0], (root.clone(), RecursiveMode::NonRecursive));
+            assert_eq!(&chunk[1..], &vendor_skill_refresh_dirs(&root)[..]);
+        }
     }
 
     #[test]
@@ -999,7 +1001,7 @@ mod tests {
 
     fn expected_missing_vendor_refresh_seeds(project_root: &Path) -> Vec<(PathBuf, RecursiveMode)> {
         let mut expected = Vec::new();
-        for name in VENDOR_CONFIG_ROOT_NAMES {
+        for name in vendor_config_root_names() {
             let root = project_root.join(name);
             expected.push((root.clone(), RecursiveMode::NonRecursive));
             expected.extend(vendor_skill_refresh_dirs(&root));
@@ -1059,7 +1061,7 @@ mod tests {
                 .into_iter()
                 .chain(vendor_skill_refresh_dirs(&project_grok))
                 .collect();
-        for name in [".deepseek", ".agents", ".cursor"] {
+        for name in [".ob", LEGACY_DEEPSEEK_DIR, ".agents", ".cursor"] {
             let root = project.join(name);
             expected_refresh.push((root.clone(), RecursiveMode::NonRecursive));
             expected_refresh.extend(vendor_skill_refresh_dirs(&root));
@@ -1108,7 +1110,7 @@ mod tests {
             plan.refresh_dirs,
             expected_missing_vendor_refresh_seeds(project)
         );
-        for name in VENDOR_CONFIG_ROOT_NAMES {
+        for name in vendor_config_root_names() {
             let root = project.join(name);
             assert!(
                 plan.refresh_dirs
@@ -1129,8 +1131,8 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let project = tmp.path();
         let grok_home = project.join("home-grok");
-        let present: Vec<PathBuf> = VENDOR_CONFIG_ROOT_NAMES
-            .iter()
+        let present: Vec<PathBuf> = vendor_config_root_names()
+            .into_iter()
             .map(|name| project.join(name))
             .collect();
         for root in &present {
@@ -1183,7 +1185,7 @@ mod tests {
         assert_eq!(plan.project_parent_watch.as_deref(), Some(project));
 
         let mut expected = vendor_skill_refresh_dirs(&project_claude).to_vec();
-        for name in [".deepseek", ".grok", ".agents", ".cursor"] {
+        for name in [".ob", LEGACY_DEEPSEEK_DIR, ".grok", ".agents", ".cursor"] {
             let root = project.join(name);
             expected.push((root.clone(), RecursiveMode::NonRecursive));
             expected.extend(vendor_skill_refresh_dirs(&root));
@@ -1217,7 +1219,7 @@ mod tests {
                 .refresh_dirs
                 .contains(&(project_grok.clone(), RecursiveMode::NonRecursive))
         );
-        for name in [".deepseek", ".agents", ".claude", ".cursor"] {
+        for name in [".ob", LEGACY_DEEPSEEK_DIR, ".agents", ".claude", ".cursor"] {
             let root = project.join(name);
             assert!(
                 plan.refresh_dirs

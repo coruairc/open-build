@@ -1566,8 +1566,11 @@ async fn yolo_toggle_scoped_by_client_identifier() {
         ),
     ]
     .into();
-    let updated =
-        apply_yolo_mode_to_matching_sessions(sessions.values_mut(), Some("deepseek-build-tui"), true);
+    let updated = apply_yolo_mode_to_matching_sessions(
+        sessions.values_mut(),
+        Some("deepseek-build-tui"),
+        true,
+    );
     assert_eq!(updated, 1, "exactly one matching session should be updated");
     assert!(
         sessions.get(&sid_tui).is_some_and(|s| s.yolo_mode),
@@ -1594,8 +1597,11 @@ async fn yolo_toggle_can_disable_session_started_with_yolo_enabled() {
         ),
     ]
     .into();
-    let updated =
-        apply_yolo_mode_to_matching_sessions(sessions.values_mut(), Some("deepseek-build-tui"), false);
+    let updated = apply_yolo_mode_to_matching_sessions(
+        sessions.values_mut(),
+        Some("deepseek-build-tui"),
+        false,
+    );
     assert_eq!(updated, 1, "only the sender's session should be updated");
     assert!(
         sessions.get(&sid_tui).is_some_and(|s| !s.yolo_mode),
@@ -3106,12 +3112,13 @@ async fn cached_token_fallthrough_respects_kill_switch() {
 #[serial_test::serial]
 async fn cached_token_fallthrough_falls_to_grok_com_without_credentials() {
     use crate::agent::auth_method::{
-        GROK_COM_METHOD_ID, LEGACY_XAI_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR,
+        GROK_COM_METHOD_ID, LEGACY_XAI_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR,
     };
     use xai_grok_test_support::EnvGuard;
     let _lockdown = EnvGuard::unset("GROK_DISABLE_API_KEY_AUTH");
     let _new = EnvGuard::unset(XAI_API_KEY_ENV_VAR);
     let _legacy = EnvGuard::unset(LEGACY_XAI_API_KEY_ENV_VAR);
+    let _vendor = EnvGuard::unset(VENDOR_API_KEY_ENV_VAR);
     let agent = build_minimal_agent_for_tests();
     assert_eq!(
         agent
@@ -6692,4 +6699,3 @@ fn user_message_echo_session_meta_outranks_the_client_that_started_the_process()
     assert!(!wanted(Some(acp::Meta::new()), says_nothing()));
     assert!(!wanted(None, says_nothing()));
 }
-

@@ -725,6 +725,8 @@ pub(crate) async fn generate_session_compact(
             // Messages streams typed events; text and the stop reason arrive in separate frames.
             let request = ConversationRequest {
                 items: chat_history,
+                // `tool_choice` is set only when tools are present, matching the other backends.
+                tool_choice: (!tools.is_empty()).then_some(conversation_tool_choice),
                 // Prefix-cache alignment (see doc comment).
                 tools,
                 hosted_tools,
