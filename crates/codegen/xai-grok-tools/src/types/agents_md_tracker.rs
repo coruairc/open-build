@@ -29,15 +29,18 @@ pub(crate) const AGENT_FILENAMES: &[&str] = &[
 ];
 
 /// Subdirectories to scan for `*.md` rules files. The runtime list is produced by
-/// `CompatConfig::rules_dirs()`; this constant is retained only as the all-on reference for the
-/// pinning test.
+/// `CompatConfig::rules_dirs()`; this reference is derived from the brand's project-dir
+/// precedence list (current name, then legacy names) and retained only for the pinning test.
 #[cfg(test)]
-pub(crate) const RULES_DIRS: &[&str] = &[
-    ".deepseek/rules",
-    ".grok/rules",
-    ".claude/rules",
-    ".cursor/rules",
-];
+pub(crate) fn rules_dirs_reference() -> Vec<String> {
+    let mut dirs: Vec<String> = xai_grok_brand::project_dir_names()
+        .into_iter()
+        .map(|name| format!("{name}/rules"))
+        .collect();
+    dirs.push(".claude/rules".to_string());
+    dirs.push(".cursor/rules".to_string());
+    dirs
+}
 
 /// Maximum number of parent directories to walk upward per call. In very deep repos, this prevents doing many stat calls on a single tool
 /// invocation. Directories beyond this depth are silently skipped — they'll be checked on future accesses closer to them. 10 levels covers deep
@@ -181,7 +184,7 @@ impl AgentsMdTracker {
 
         // Compute the gated filename / rules-dir lists once per call (they are constant across the
         // walk). The vendor-gated entries drop when the matching compat cell is off; all-on
-        // reproduces `AGENT_FILENAMES` / `RULES_DIRS` exactly.
+        // reproduces `AGENT_FILENAMES` and the derived rules-dir reference exactly.
         let agent_filenames = self.compat.agent_filenames();
         let rules_dirs = self.compat.rules_dirs();
 
@@ -828,7 +831,8 @@ mod tests {
         use crate::types::compat::CompatConfig;
         let c = CompatConfig::default();
         assert_eq!(c.agent_filenames(), AGENT_FILENAMES.to_vec());
-        assert_eq!(c.rules_dirs(), RULES_DIRS.to_vec());
+        let runtime: Vec<String> = c.rules_dirs().into_iter().map(str::to_string).collect();
+        assert_eq!(runtime, rules_dirs_reference());
     }
 
     #[tokio::test]
