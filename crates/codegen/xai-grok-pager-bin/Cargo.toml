@@ -4,15 +4,16 @@ version.workspace = true
 edition.workspace = true
 license = "Apache-2.0"
 authors = ["xAI"]
-default-run = "deepseek-build"
+default-run = "open-build"
 
-# Composition-root binary for the deepseek-build TUI. The artifact is named
-# `deepseek-build`. This package exists so the binary can link both the pager
+# Composition-root binary for the open-build TUI. The artifact is named
+# `open-build`; the package keeps the internal `xai-grok-pager-bin` name (D2).
+# This package exists so the binary can link both the pager
 # library and the optional `xai-grok-pager-minimal` render mode: `minimal`
 # depends on `xai-grok-pager`, so the pager library cannot depend back on it
 # (cargo cycle). The binary installs the minimal-mode IoC hooks at startup.
 [[bin]]
-name = "deepseek-build"
+name = "open-build"
 path = "src/main.rs"
 
 [dependencies]

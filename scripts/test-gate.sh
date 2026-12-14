@@ -31,8 +31,9 @@
 #                        dir, removed only when the run is green; a red run
 #                        keeps it and prints the path).
 #
-# The three API-key variables are unset for every cargo step, so an exported
-# developer key can neither change results nor reach a log.
+# The API-key variables (new primary, legacy branded, vendor and legacy xAI)
+# are unset for every cargo step, so an exported developer key can neither
+# change results nor reach a log.
 #
 # This is a bash script (see the shebang); pipefail is intentional. The repo
 # also lints scripts with `shellcheck --shell=sh` for consistency, so declare
@@ -145,7 +146,8 @@ fail=0
 echo "gate step 1: cargo test $SELECTION --no-fail-fast -- --test-threads=4"
 set +e
 # shellcheck disable=SC2086
-env -u DEEPSEEK_API_KEY -u DEEPSEEK_BUILD_API_KEY -u XAI_API_KEY \
+# egress-allow: legacy-branding test-isolation scrub
+env -u OPEN_BUILD_API_KEY -u DEEPSEEK_BUILD_API_KEY -u DEEPSEEK_API_KEY -u XAI_API_KEY -u GROK_API_KEY \
     cargo test $SELECTION --no-fail-fast -- --test-threads=4 \
     >"$LOG_STEP1" 2>&1
 rc1=$?
@@ -160,7 +162,8 @@ fi
 # 4. Step 2: the config-docs feature step.
 echo "gate step 2: cargo test -p xai-grok-shell --lib --features config-docs -j 1"
 set +e
-env -u DEEPSEEK_API_KEY -u DEEPSEEK_BUILD_API_KEY -u XAI_API_KEY \
+# egress-allow: legacy-branding test-isolation scrub
+env -u OPEN_BUILD_API_KEY -u DEEPSEEK_BUILD_API_KEY -u DEEPSEEK_API_KEY -u XAI_API_KEY -u GROK_API_KEY \
     cargo test -p xai-grok-shell --lib --features config-docs -j 1 \
     >"$LOG_STEP2" 2>&1
 rc2=$?
@@ -201,7 +204,8 @@ doctests=$(awk '/^   Doc-tests / { n++ } END { print n + 0 }' "$LOG_STEP1")
 set +e
 # shellcheck disable=SC2086
 binaries=$(
-    env -u DEEPSEEK_API_KEY -u DEEPSEEK_BUILD_API_KEY -u XAI_API_KEY \
+    # egress-allow: legacy-branding test-isolation scrub
+    env -u OPEN_BUILD_API_KEY -u DEEPSEEK_BUILD_API_KEY -u DEEPSEEK_API_KEY -u XAI_API_KEY -u GROK_API_KEY \
         cargo test $SELECTION --no-run --message-format=json 2>/dev/null \
         | jq -r 'select(.reason=="compiler-artifact" and .profile.test==true and .executable!=null) | .executable' \
         | sort -u \

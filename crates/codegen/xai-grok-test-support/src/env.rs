@@ -8,10 +8,10 @@ use std::sync::OnceLock;
 use crate::sandbox::TestSandbox;
 
 // First setter wins and later sets are ignored, so parallel tests never race the process-wide choice.
-static GROK_BINARY_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
+static OPEN_BUILD_BINARY_OVERRIDE: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn set_grok_binary_override(path: PathBuf) {
-    let _ = GROK_BINARY_OVERRIDE.set(path);
+    let _ = OPEN_BUILD_BINARY_OVERRIDE.set(path);
 }
 
 pub fn resolved_grok_binary_override() -> Option<PathBuf> {
@@ -83,6 +83,7 @@ pub(crate) const SCRUBBED_ENV_VARS: &[&str] = &[
     "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
     "OPEN_BUILD_MODELS_BASE_URL",
     "OPEN_BUILD_MODELS_LIST_URL",
+    "OPEN_BUILD_FEEDBACK_ENABLED",
     // Legacy branded names, read as fallbacks.
     "DEEPSEEK_BUILD_AUTH", // egress-allow: legacy-branding test-isolation scrub
     "DEEPSEEK_BUILD_DEPLOYMENT_KEY", // egress-allow: legacy-branding test-isolation scrub
@@ -120,12 +121,12 @@ pub unsafe fn isolate_grok_env(home: &Path) {
         // The legacy home alias stays set while the rename is in flight so a
         // child that still reads the old name sees the same isolated home.
         std::env::set_var("DEEPSEEK_BUILD_HOME", home); // egress-allow: legacy-branding test-isolation home alias
-        std::env::set_var("OPEN_BUILD_FEEDBACK_ENABLED", "false");
-        std::env::set_var("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "false"); // egress-allow: legacy-branding test-isolation scrub
-        std::env::set_var("GROK_TRACE_UPLOAD", "false");
         for var in SCRUBBED_ENV_VARS {
             std::env::remove_var(var);
         }
+        std::env::set_var("OPEN_BUILD_FEEDBACK_ENABLED", "false");
+        std::env::set_var("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "false"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::set_var("GROK_TRACE_UPLOAD", "false");
     }
 }
 
@@ -232,27 +233,27 @@ pub fn ensure_cargo_bin_with_features(
 }
 
 /// Resolve the pager binary: the prebuilt `target/debug/<name>`, else `cargo build -p xai-grok-pager-bin --bin <name>`.
-/// The bin target was renamed to `deepseek-build` with the rebrand; the package name is unchanged (D2).
+/// The bin target was renamed to `open-build` with the rebrand; the package name is unchanged (D2).
 pub fn grok_binary() -> PathBuf {
     if let Some(path) = resolved_override() {
         return path;
     }
-    if let Some(path) = env_binary("GROK_BINARY") {
+    if let Some(path) = env_binary("OPEN_BUILD_BINARY") {
         return path;
     }
 
-    if let Ok(path) = std::env::var("CARGO_BIN_EXE_deepseek-build") {
+    if let Ok(path) = std::env::var("CARGO_BIN_EXE_open-build") {
         let p = PathBuf::from(path);
         if p.exists() {
             return p;
         }
     }
 
-    ensure_cargo_bin("xai-grok-pager-bin", "deepseek-build")
+    ensure_cargo_bin("xai-grok-pager-bin", "open-build")
 }
 
 fn resolved_override() -> Option<PathBuf> {
-    GROK_BINARY_OVERRIDE.get().cloned()
+    OPEN_BUILD_BINARY_OVERRIDE.get().cloned()
 }
 
 pub fn env_binary(key: &str) -> Option<PathBuf> {
@@ -387,8 +388,10 @@ mod tests {
             // Rename-scoped config and model overrides for both prefixes.
             "OPEN_BUILD_CONFIG",
             "OPEN_BUILD_CONFIG_PATH",
+            "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
             "OPEN_BUILD_MODELS_BASE_URL",
             "OPEN_BUILD_MODELS_LIST_URL",
+            "OPEN_BUILD_FEEDBACK_ENABLED",
             "DEEPSEEK_BUILD_CONFIG", // egress-allow: legacy-branding test-isolation scrub
             "DEEPSEEK_BUILD_CONFIG_PATH", // egress-allow: legacy-branding test-isolation scrub
             "DEEPSEEK_BUILD_MODELS_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
