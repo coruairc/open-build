@@ -9,14 +9,14 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Widget};
 
 /// Shares its row with the buttons.
-const PRIVACY_BANNER_TITLE: &str = "Help improve deepseek-build";
+const PRIVACY_BANNER_TITLE: &str = "Help improve open-build";
 
-const PRIVACY_BANNER_DESC: &str = "Off by default. Opt-in to allow deepseek-build to retain coding \
+const PRIVACY_BANNER_DESC: &str = "Off by default. Opt-in to allow open-build to retain coding \
      data, e.g., prompts, traces, & metrics, for training and debugging purposes. Change \
      anytime via settings.";
 
-pub(crate) const PRIVACY_BANNER_TERMS_URL: &str = "https://deepseek-build/legal/terms-of-service";
-pub(crate) const PRIVACY_BANNER_POLICY_URL: &str = "https://deepseek-build/legal/privacy-policy";
+pub(crate) const PRIVACY_BANNER_TERMS_URL: &str = "https://open-build/legal/terms-of-service";
+pub(crate) const PRIVACY_BANNER_POLICY_URL: &str = "https://open-build/legal/privacy-policy";
 
 /// `(text, url_when_link)`.
 type LegalSegment = (&'static str, Option<&'static str>);

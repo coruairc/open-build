@@ -1,4 +1,4 @@
-//! Mid-turn interjection dispatch: optimistic local echo, the `deepseek-build/interject` effect, and prompt-history recording.
+//! Mid-turn interjection dispatch: optimistic local echo, the `open-build/interject` effect, and prompt-history recording.
 
 use super::ctx::NO_SESSION_NOTICE;
 use crate::app::actions::Effect;
@@ -67,7 +67,7 @@ fn dispatch_interject_on_inner(
     }
 
     // Push a standard user prompt block locally for instant feedback
-    // Record its id so the broadcast echo (`deepseek-build/session/interjection`) is deduped instead of rendering a second copy on this pane
+    // Record its id so the broadcast echo (`open-build/session/interjection`) is deduped instead of rendering a second copy on this pane
     let interjection_id = uuid::Uuid::new_v4().to_string();
     agent.self_interjection_ids.insert(interjection_id.clone());
     let entry_id = agent

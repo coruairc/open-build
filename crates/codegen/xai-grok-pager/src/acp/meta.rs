@@ -1,7 +1,7 @@
 //! Strongly-typed notification metadata.
 //!
 //! Parses the `_meta` JSON from `SessionNotification` into a struct with typed fields.
-//! All fields are `Option`, so parsing degrades gracefully when deepseek-build hasn't been updated or meta is absent.
+//! All fields are `Option`, so parsing degrades gracefully when open-build hasn't been updated or meta is absent.
 
 use agent_client_protocol as acp;
 use serde::{Deserialize, Serialize};
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn parse_missing_new_fields() {
-        // Simulate old deepseek-build that doesn't send streamStartMs/turnStartMs
+        // Simulate old open-build that doesn't send streamStartMs/turnStartMs
         let meta_json = json!({
             "totalTokens": 1000u64,
             "agentTimestampMs": 1700000000000i64,

@@ -31,7 +31,7 @@ pub(crate) fn should_show_prompt(
 const MAX_KEY_BYTES: usize = 4096;
 const LABEL: &str = "API key: ";
 const TITLE: &str = "DeepSeek API key";
-const HINT_STORAGE: &str = "Stored locally in ~/.deepseek-build/credentials.json (0600).";
+const HINT_STORAGE: &str = "Stored locally in ~/.open-build/credentials.json (0600).";
 const HINT_ENV: &str = "Set DEEPSEEK_API_KEY later to replace it; the environment wins.";
 
 /// Result of an input event for the caller to act on.

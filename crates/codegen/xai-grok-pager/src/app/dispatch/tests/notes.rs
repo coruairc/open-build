@@ -105,7 +105,7 @@ fn manual_recap_with_no_messages_toasts_empty_state_and_skips_request() {
     let effects = dispatch(Action::SendRecap { auto: false }, &mut app);
     assert!(
         effects.is_empty(),
-        "empty session must not fire deepseek-build/recap: {effects:?}"
+        "empty session must not fire open-build/recap: {effects:?}"
     );
     let agent = app.agents.get(&id).unwrap();
     assert!(agent.pending_recap_entry.is_none(), "no loading spinner");
@@ -159,7 +159,7 @@ fn manual_recap_during_batch_load_with_prompts_still_requests() {
     let effects = dispatch(Action::SendRecap { auto: false }, &mut app);
     assert!(
         matches!(effects.as_slice(), [Effect::SendRecap { auto: false, .. }]),
-        "batched resume with user prompts must still fire deepseek-build/recap: {effects:?}"
+        "batched resume with user prompts must still fire open-build/recap: {effects:?}"
     );
     let agent = app.agents.get(&id).unwrap();
     assert!(agent.pending_recap_entry.is_some());
@@ -568,7 +568,7 @@ fn composer_image() -> crate::prompt_images::PastedImage {
         preview: crate::prompt_images::PromptImagePreview::default(),
     }
 }
-/// `/btw` is a model call. Composer images must ride on `deepseek-build/btw`, not be deleted with the other slash actions.
+/// `/btw` is a model call. Composer images must ride on `open-build/btw`, not be deleted with the other slash actions.
 #[test]
 fn btw_submit_sends_composer_images() {
     let mut app = test_app_with_agent();

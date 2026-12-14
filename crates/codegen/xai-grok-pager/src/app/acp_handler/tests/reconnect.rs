@@ -473,7 +473,7 @@
         let _ = handle(
             make_ext_session_notification_with_method(
                 "sess-subagent-reload",
-                "deepseek-build/session/update",
+                "open-build/session/update",
                 test_subagent_spawned("sess-subagent-reload", "child-replay"),
             ),
             &mut app,
@@ -509,7 +509,7 @@
         let _ = handle(
             make_ext_session_notification_with_method(
                 "sess-subagent-late-replay",
-                "deepseek-build/session/update",
+                "open-build/session/update",
                 test_subagent_spawned("sess-subagent-late-replay", "child-late-replay"),
             ),
             &mut app,
@@ -906,7 +906,7 @@
                 meta,
             };
             acp::ExtNotification::new(
-                "deepseek-build/session/update",
+                "open-build/session/update",
                 std::sync::Arc::from(serde_json::value::to_raw_value(&payload).unwrap()),
             )
         }
@@ -978,7 +978,7 @@
             meta: Some(serde_json::json!({ "isReplay": true, "eventId": "sess-sub-3" })),
         };
         let notif = acp::ExtNotification::new(
-            "deepseek-build/session_notification",
+            "open-build/session_notification",
             serde_json::value::to_raw_value(&payload).unwrap().into(),
         );
         assert!(handle_ext_notification(&notif, &mut app));

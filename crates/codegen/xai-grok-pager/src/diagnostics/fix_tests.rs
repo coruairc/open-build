@@ -87,9 +87,9 @@ pub(super) fn request(home: &Path, shell: &str) -> FixRequest {
 fn canonical_and_short_ids_resolve_to_canonical_id() {
     assert_eq!(resolve_fix_id("terminal.ssh-wrap").unwrap(), SSH_WRAP_ID);
     let command = human_fix_command(SSH_WRAP_ID).expect("SSH fix command");
-    assert_eq!(command, "deepseek-build doctor fix ssh-wrap");
+    assert_eq!(command, "open-build doctor fix ssh-wrap");
     assert_eq!(
-        resolve_fix_id(command.strip_prefix("deepseek-build doctor fix ").unwrap()).unwrap(),
+        resolve_fix_id(command.strip_prefix("open-build doctor fix ").unwrap()).unwrap(),
         SSH_WRAP_ID
     );
     assert!(human_fix_command(DiagnosticId::new("terminal", "unknown")).is_none());
@@ -211,7 +211,7 @@ fn tmux_fix_registry_resolves_every_short_and_canonical_id() {
         assert_eq!(resolve_fix_id(&id.to_string()).unwrap(), id);
         assert_eq!(
             human_fix_command(id).unwrap(),
-            format!("deepseek-build doctor fix {handle}")
+            format!("open-build doctor fix {handle}")
         );
     }
 }
@@ -442,10 +442,7 @@ fn tmux_managed_items_coexist_and_each_apply_is_one_transaction() {
         assert!(std::fs::read_to_string(&path).unwrap().contains(line));
     }
     let content = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(
-        content.matches("# >>> deepseek-build doctor >>>").count(),
-        1
-    );
+    assert_eq!(content.matches("# >>> open-build doctor >>>").count(), 1);
     for id in [
         TMUX_CLIPBOARD_ID,
         DCS_PASSTHROUGH_ID,
@@ -583,7 +580,7 @@ fn conflicting_direct_form_after_managed_block_fails_persistent_verification() {
         std::fs::write(
             &path,
             format!(
-                "# >>> deepseek-build doctor >>>\n# >>> terminal.tmux-clipboard >>>\nset -g set-clipboard on\n# <<< terminal.tmux-clipboard <<<\n# <<< deepseek-build doctor <<<\n{conflict}\n"
+                "# >>> open-build doctor >>>\n# >>> terminal.tmux-clipboard >>>\nset -g set-clipboard on\n# <<< terminal.tmux-clipboard <<<\n# <<< open-build doctor <<<\n{conflict}\n"
             ),
         )
         .unwrap();
@@ -600,8 +597,8 @@ fn healthy_direct_does_not_suppress_repair_of_noncanonical_managed_item() {
     let path = temp.path().join(".tmux.conf");
     let report = tmux_report(TMUX_CLIPBOARD_ID, TmuxEvidence::Clipboard);
     for content in [
-        "set -g set-clipboard on\n# >>> deepseek-build doctor >>>\n# >>> terminal.tmux-clipboard >>>\nset -g set-clipboard off\n# <<< terminal.tmux-clipboard <<<\n# <<< deepseek-build doctor <<<\n",
-        "# >>> deepseek-build doctor >>>\n# >>> terminal.tmux-clipboard >>>\nset -g set-clipboard off\n# <<< terminal.tmux-clipboard <<<\n# <<< deepseek-build doctor <<<\nset -g set-clipboard on\n",
+        "set -g set-clipboard on\n# >>> open-build doctor >>>\n# >>> terminal.tmux-clipboard >>>\nset -g set-clipboard off\n# <<< terminal.tmux-clipboard <<<\n# <<< open-build doctor <<<\n",
+        "# >>> open-build doctor >>>\n# >>> terminal.tmux-clipboard >>>\nset -g set-clipboard off\n# <<< terminal.tmux-clipboard <<<\n# <<< open-build doctor <<<\nset -g set-clipboard on\n",
     ] {
         std::fs::write(&path, content).unwrap();
         let plan = plan_fix(
@@ -723,16 +720,12 @@ fn tmux_stale_plan_and_idempotence_reuse_managed_writer_safety() {
 fn bash_zsh_and_fish_plans_use_exact_paths_and_aliases() {
     let temp = tempfile::tempdir().unwrap();
     for (shell, relative, alias) in [
-        (
-            "/bin/bash",
-            ".bashrc",
-            "alias ssh='deepseek-build wrap ssh'",
-        ),
-        ("/bin/zsh", ".zshrc", "alias ssh='deepseek-build wrap ssh'"),
+        ("/bin/bash", ".bashrc", "alias ssh='open-build wrap ssh'"),
+        ("/bin/zsh", ".zshrc", "alias ssh='open-build wrap ssh'"),
         (
             "/usr/local/bin/fish",
             ".config/fish/config.fish",
-            "alias ssh 'deepseek-build wrap ssh'",
+            "alias ssh 'open-build wrap ssh'",
         ),
     ] {
         let plan = plan_fix(request(temp.path(), shell), &report(), &terminal()).unwrap();
@@ -741,7 +734,7 @@ fn bash_zsh_and_fish_plans_use_exact_paths_and_aliases() {
         assert_eq!(
             plan.change().block,
             format!(
-                "# >>> deepseek-build doctor >>>\n# >>> terminal.ssh-wrap >>>\n{alias}\n# <<< terminal.ssh-wrap <<<\n# <<< deepseek-build doctor <<<"
+                "# >>> open-build doctor >>>\n# >>> terminal.ssh-wrap >>>\n{alias}\n# <<< terminal.ssh-wrap <<<\n# <<< open-build doctor <<<"
             )
         );
         assert!(
@@ -956,7 +949,7 @@ fn comments_and_managed_alias_do_not_create_false_conflicts() {
     let path = temp.path().join(".zshrc");
     std::fs::write(
         &path,
-        "# alias ssh='ssh -A'\n# >>> deepseek-build doctor >>>\n# >>> terminal.ssh-wrap >>>\nalias ssh='deepseek-build wrap ssh'\n# <<< terminal.ssh-wrap <<<\n# <<< deepseek-build doctor <<<\n",
+        "# alias ssh='ssh -A'\n# >>> open-build doctor >>>\n# >>> terminal.ssh-wrap >>>\nalias ssh='open-build wrap ssh'\n# <<< terminal.ssh-wrap <<<\n# <<< open-build doctor <<<\n",
     )
     .unwrap();
     let plan = plan_fix(request(temp.path(), "/bin/zsh"), &report(), &terminal()).unwrap();
@@ -970,11 +963,11 @@ fn managed_alias_with_later_unmanaged_conflict_is_not_configured() {
     let cases = [
         (
             ShellKind::Bash,
-            "# >>> deepseek-build doctor >>>\n# >>> terminal.ssh-wrap >>>\nalias ssh='deepseek-build wrap ssh'\n# <<< terminal.ssh-wrap <<<\n# <<< deepseek-build doctor <<<\nalias ssh='ssh -A'\n",
+            "# >>> open-build doctor >>>\n# >>> terminal.ssh-wrap >>>\nalias ssh='open-build wrap ssh'\n# <<< terminal.ssh-wrap <<<\n# <<< open-build doctor <<<\nalias ssh='ssh -A'\n",
         ),
         (
             ShellKind::Fish,
-            "# >>> deepseek-build doctor >>>\n# >>> terminal.ssh-wrap >>>\nalias ssh 'deepseek-build wrap ssh'\n# <<< terminal.ssh-wrap <<<\n# <<< deepseek-build doctor <<<\nfunction ssh\n  command ssh -A $argv\nend\n",
+            "# >>> open-build doctor >>>\n# >>> terminal.ssh-wrap >>>\nalias ssh 'open-build wrap ssh'\n# <<< terminal.ssh-wrap <<<\n# <<< open-build doctor <<<\nfunction ssh\n  command ssh -A $argv\nend\n",
         ),
     ];
     for (shell, content) in cases {
@@ -1074,7 +1067,7 @@ fn configured_report_reaches_pass_state_only_for_exact_managed_alias() {
 fn shell_aliases_expand_to_exact_argv_and_bypass_is_explicit() {
     let temp = tempfile::tempdir().unwrap();
     let capture = temp.path().join("capture");
-    let grok = temp.path().join("deepseek-build");
+    let grok = temp.path().join("open-build");
     std::fs::write(
         &grok,
         format!(
@@ -1088,7 +1081,7 @@ fn shell_aliases_expand_to_exact_argv_and_bypass_is_explicit() {
 
     if let Some(bash) = find_on_path("bash") {
         let rc = temp.path().join("bashrc");
-        std::fs::write(&rc, "alias ssh='deepseek-build wrap ssh'\n").unwrap();
+        std::fs::write(&rc, "alias ssh='open-build wrap ssh'\n").unwrap();
         let command = format!(
             "source '{}'; source '{}'; eval 'ssh -p 2222 host'",
             rc.display(),
@@ -1119,7 +1112,7 @@ fn shell_aliases_expand_to_exact_argv_and_bypass_is_explicit() {
     }
     if let Some(zsh) = find_on_path("zsh") {
         let rc = temp.path().join("zshrc");
-        std::fs::write(&rc, "alias ssh='deepseek-build wrap ssh'\n").unwrap();
+        std::fs::write(&rc, "alias ssh='open-build wrap ssh'\n").unwrap();
         let command = format!(
             "source '{}'; source '{}'; eval 'ssh -p 2222 host'",
             rc.display(),
@@ -1159,10 +1152,7 @@ fn shell_aliases_expand_to_exact_argv_and_bypass_is_explicit() {
     };
     let mut shell = std::process::Command::new(bash);
     shell
-        .args([
-            "-ic",
-            "alias ssh='deepseek-build wrap ssh'; command ssh host",
-        ])
+        .args(["-ic", "alias ssh='open-build wrap ssh'; command ssh host"])
         .env("CAPTURE", &capture)
         .env(
             "PATH",
@@ -1184,7 +1174,7 @@ fn shell_aliases_expand_to_exact_argv_and_bypass_is_explicit() {
 
     if let Some(fish) = find_on_path("fish") {
         let fish_capture = temp.path().join("fish-capture");
-        let fish_grok = temp.path().join("fish-deepseek-build");
+        let fish_grok = temp.path().join("fish-open-build");
         std::fs::write(
             &fish_grok,
             format!(
@@ -1195,7 +1185,7 @@ fn shell_aliases_expand_to_exact_argv_and_bypass_is_explicit() {
         .unwrap();
         std::fs::set_permissions(&fish_grok, std::fs::Permissions::from_mode(0o755)).unwrap();
         let rc = temp.path().join("config.fish");
-        std::fs::write(&rc, "alias ssh 'fish-deepseek-build wrap ssh'\n").unwrap();
+        std::fs::write(&rc, "alias ssh 'fish-open-build wrap ssh'\n").unwrap();
         let command = format!(
             "source '{}'; source '{}'; ssh -p 2222 host; env | string match -rq '^ssh='; and exit 9; or exit 0",
             rc.display(),

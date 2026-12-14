@@ -76,7 +76,7 @@ pub enum WarningCategory {
     /// tmux is attached to a client it believes cannot render 24-bit color, so it rewrites every truecolor cell to the client terminfo's palette.
     TmuxColorReduced,
     SandboxProfileConflict,
-    /// The session runs over SSH without `deepseek-build wrap` on the local end.
+    /// The session runs over SSH without `open-build wrap` on the local end.
     /// Clipboard forwarding and terminal-mode restore on dropped connections are then not guaranteed.
     /// An informational recommendation, not a breakage.
     SshWithoutWrap,
@@ -185,8 +185,8 @@ pub(crate) fn collect_startup_warnings_from(
             None,
         );
         warning.note = Some(
-            "deepseek-build also saves each copy to the backup file shown in the copy message. To copy \
-             directly, run `deepseek-build wrap ssh <host>` on your local computer or use a terminal that \
+            "open-build also saves each copy to the backup file shown in the copy message. To copy \
+             directly, run `open-build wrap ssh <host>` on your local computer or use a terminal that \
              supports OSC 52. You can also use `/copy <file>` or `/minimal`."
                 .to_owned(),
         );
@@ -217,7 +217,7 @@ pub(crate) fn collect_startup_warnings_from(
         let message = match fullscreen_active {
             Some(true) => "Fullscreen may be unreliable in tmux control mode",
             Some(false) => {
-                "deepseek-build is using inline mode because tmux control mode limits fullscreen"
+                "open-build is using inline mode because tmux control mode limits fullscreen"
             }
             None => "Display may be limited in tmux control mode",
         };
@@ -312,7 +312,7 @@ pub(crate) fn wezterm_kitty_keyboard_warning_from(
             None,
         );
         warning.note = Some(
-            "For this session, type `\\` and then press Enter. deepseek-build can't negotiate the Kitty \
+            "For this session, type `\\` and then press Enter. open-build can't negotiate the Kitty \
              keyboard protocol over SSH yet. `enable_kitty_keyboard = true` applies only to \
              local WezTerm sessions."
                 .to_string(),
@@ -354,7 +354,7 @@ fn sandbox_profile_conflict_warning_from(conflicts: Vec<String>) -> Option<Termi
         fix: None,
         config_path: None,
         note: Some(format!(
-            "deepseek-build is using the user profile. Compare `.grok/sandbox.toml` with {}, then rename \
+            "open-build is using the user profile. Compare `.grok/sandbox.toml` with {}, then rename \
              or remove the conflicting project profile. Project settings can add profile names \
              but can't redefine a user profile.",
             crate::util::display_user_grok_path(xai_grok_config::SANDBOX_CONFIG_FILENAME)
@@ -362,7 +362,7 @@ fn sandbox_profile_conflict_warning_from(conflicts: Vec<String>) -> Option<Termi
     })
 }
 
-/// Pure SSH `deepseek-build wrap` recommendation: suggests launching the session through `deepseek-build wrap ssh <host>` on the user's
+/// Pure SSH `open-build wrap` recommendation: suggests launching the session through `open-build wrap ssh <host>` on the user's
 /// local machine. Gates (all must hold). This detector only describes the environment. All inputs are injected so
 /// tests never touch ambient env (pattern: [`diagnose_wayland_data_control`]).
 pub fn ssh_wrap_hint(
@@ -376,7 +376,7 @@ pub fn ssh_wrap_hint(
     let mut warning = TerminalWarning::new(
         WarningCategory::SshWithoutWrap,
         "Use local SSH wrapping for more reliable clipboard copy and terminal recovery",
-        Some("deepseek-build wrap ssh <host>"),
+        Some("open-build wrap ssh <host>"),
         None,
     );
     warning.note = Some(
@@ -484,7 +484,7 @@ pub(crate) fn collect_notification_warnings_with_method(
     {
         let mut warning = TerminalWarning::new(
             WarningCategory::NotificationProtocolFallback,
-            "deepseek-build is using the terminal bell because the terminal was not recognized",
+            "open-build is using the terminal bell because the terminal was not recognized",
             None,
             None,
         );
@@ -823,11 +823,11 @@ pub fn color_support_warning(
             None,
             None,
         );
-        warning.note = Some("Unset `NO_COLOR`, then restart deepseek-build.".to_string());
+        warning.note = Some("Unset `NO_COLOR`, then restart open-build.".to_string());
         return Some(warning);
     }
 
-    // Checked before the detected level is consulted at all: the level says what deepseek-build emits, which is a different question from what survives tmux
+    // Checked before the detected level is consulted at all: the level says what open-build emits, which is a different question from what survives tmux
     // A truecolor detection is not evidence that truecolor reaches the terminal
     // A session with no color evidence (piped `grok doctor`) still has a clamping client worth reporting
     if color_passthrough == TmuxColorPassthrough::Reduced {
@@ -840,7 +840,7 @@ pub fn color_support_warning(
         warning.note = Some(format!(
             "Run `tmux source-file {tmux_config_path}`, then detach and reattach: the server \
              reads the option only on reload, and a client fixes its color depth only at attach. \
-             If deepseek-build still reports less than truecolor afterwards, also add `set -g \
+             If open-build still reports less than truecolor afterwards, also add `set -g \
              default-terminal \"tmux-256color\"` and `export COLORTERM=truecolor` to your shell \
              startup file."
         ));
@@ -879,7 +879,7 @@ pub fn color_support_warning(
         warning.note = Some(format!(
             "In the same tmux config, also add `set -g default-terminal \"tmux-256color\"`. Add \
              `export COLORTERM=truecolor` to your shell startup file. Then reload tmux with \
-             `tmux source-file {tmux_config_path}`, then detach and reattach, and restart deepseek-build."
+             `tmux source-file {tmux_config_path}`, then detach and reattach, and restart open-build."
         ));
         return Some(warning);
     }
@@ -892,7 +892,7 @@ pub fn color_support_warning(
     );
     warning.note = Some(
         "Add this export to your shell startup file, such as `~/.zshrc` or `~/.bashrc`, then \
-         restart deepseek-build."
+         restart open-build."
             .to_string(),
     );
     Some(warning)
@@ -2019,7 +2019,7 @@ mod tests {
         // is_ssh, no sink, not VS Code remote: recommend wrap
         let w = ssh_wrap_hint(true, false, false).expect("hint must fire");
         assert_eq!(w.category, WarningCategory::SshWithoutWrap);
-        assert_eq!(w.fix.as_deref(), Some("deepseek-build wrap ssh <host>"));
+        assert_eq!(w.fix.as_deref(), Some("open-build wrap ssh <host>"));
         assert!(
             w.config_path.is_none(),
             "fix is a command, not a config line"
@@ -2040,7 +2040,7 @@ mod tests {
 
     #[test]
     fn ssh_wrap_hint_suppressed_when_sink_active() {
-        // An active OSC 52 sink means the session already runs under `deepseek-build wrap`; adoption silences the hint by itself
+        // An active OSC 52 sink means the session already runs under `open-build wrap`; adoption silences the hint by itself
         assert!(ssh_wrap_hint(true, true, false).is_none());
     }
 
@@ -2827,7 +2827,7 @@ mod tests {
         assert!(w.config_path.is_none());
     }
 
-    /// Regression: a tmux client that reduces color used to be invisible to Doctor whenever deepseek-build's own detection reported truecolor.
+    /// Regression: a tmux client that reduces color used to be invisible to Doctor whenever open-build's own detection reported truecolor.
     /// A session with washed-out themes was then reported completely healthy.
     #[test]
     fn color_support_warning_reports_tmux_clamp_at_truecolor() {

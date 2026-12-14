@@ -4,7 +4,7 @@ use std::time::Duration;
 
 macro_rules! connect_ui_timeout_env {
     () => {
-        "DEEPSEEK_BUILD_CONNECT_UI_TIMEOUT_SECS"
+        "OPEN_BUILD_CONNECT_UI_TIMEOUT_SECS"
     };
 }
 

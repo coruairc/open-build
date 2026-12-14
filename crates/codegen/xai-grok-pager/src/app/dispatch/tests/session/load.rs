@@ -1099,7 +1099,7 @@ fn session_loaded_clears_stale_running_entries() {
         "no entries should be animating after SessionLoaded",
     );
 }
-/// A failed `deepseek-build/prompt_history` fetch arrives as `PromptHistoryLoaded` with an empty list.
+/// A failed `open-build/prompt_history` fetch arrives as `PromptHistoryLoaded` with an empty list.
 #[test]
 fn a_restored_transcript_stays_recallable_after_a_failed_fetch() {
     let mut app = test_app();
@@ -2411,7 +2411,7 @@ fn welcome_esc_drops_in_flight_fetch_response() {
     );
 }
 /// Build-mode sibling of the chat Esc test, pinning Esc during load.
-/// The fast foreign fetch has landed (its rows hidden behind the deepseek-build-default CTA) while the native fetch is still in flight.
+/// The fast foreign fetch has landed (its rows hidden behind the open-build-default CTA) while the native fetch is still in flight.
 /// Esc must really dismiss the picker: drop the loading flag and invalidate the fetch so its late response cannot resurrect the picker.
 #[test]
 fn build_welcome_esc_during_load_dismisses_without_resurrection() {

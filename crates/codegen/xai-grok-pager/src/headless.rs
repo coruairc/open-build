@@ -89,7 +89,7 @@ pub struct HeadlessOptions {
     pub wait_for_background: bool,
     /// Max time to wait for background work to finish after the first turn ends.
     pub background_wait_timeout: Duration,
-    /// After the prompt (or instead of one when resuming), run `deepseek-build/memory/flush`.
+    /// After the prompt (or instead of one when resuming), run `open-build/memory/flush`.
     pub memory_flush: bool,
     /// CLI `--experimental-memory` / `--no-memory` override for the headless agent.
     pub memory_enabled_override: Option<bool>,
@@ -215,7 +215,7 @@ impl HeadlessEmitter {
             self.emit_line(&line);
         }
     }
-    /// Render an `deepseek-build/*` lifecycle notification for the active format.
+    /// Render an `open-build/*` lifecycle notification for the active format.
     fn on_lifecycle(&mut self, event: Lifecycle) {
         match self.format {
             OutputFormat::Plain => eprint_line(&event.plain_message()),
@@ -607,7 +607,7 @@ async fn open_session(
                     m.insert("noReplay".into(), serde_json::Value::Bool(true));
                     if let Some(rc) = restore_code {
                         m.insert(
-                            "deepseek-build/restore_code".into(),
+                            "open-build/restore_code".into(),
                             serde_json::Value::Bool(rc),
                         );
                     }
@@ -694,7 +694,7 @@ async fn fork_then_open(
     }
     let fork_params = serde_json::value::to_raw_value(&payload)
         .map_err(|e| anyhow::anyhow!("serialize fork params: {e}"))?;
-    let req = acp::ExtRequest::new("deepseek-build/session/fork", fork_params.into());
+    let req = acp::ExtRequest::new("open-build/session/fork", fork_params.into());
     let resp = acp_send(req, acp_tx).await?;
     if let Some(err) = fork_response_error(resp.0.get()) {
         anyhow::bail!("fork failed: {err}");
@@ -1211,7 +1211,7 @@ pub async fn run_single_turn(
         session_id = %session_id.0,
         "headless: open_session complete"
     );
-    let track_active = std::env::var("GROK_TRACK_HEADLESS").is_ok();
+    let track_active = std::env::var("OPEN_BUILD_TRACK_HEADLESS").is_ok();
     if track_active {
         let _ = xai_grok_active_sessions::register(xai_grok_active_sessions::ActiveSession {
             session_id: session_id.clone(),
@@ -1613,7 +1613,7 @@ pub async fn run_single_turn(
     }
     outcome
 }
-/// Invoke `deepseek-build/memory/flush` and wait for the flush LLM to finish.
+/// Invoke `open-build/memory/flush` and wait for the flush LLM to finish.
 async fn run_headless_memory_flush(
     acp_tx: &AcpAgentTx,
     acp_rx: &mut AcpClientRx,
@@ -1624,7 +1624,7 @@ async fn run_headless_memory_flush(
     let params = serde_json::json!({ "session_id": session_id.0.to_string() });
     let raw = serde_json::value::to_raw_value(&params)
         .map_err(|e| anyhow::anyhow!("serialize memory flush params: {e}"))?;
-    let request = acp::ExtRequest::new("deepseek-build/memory/flush", raw.into());
+    let request = acp::ExtRequest::new("open-build/memory/flush", raw.into());
     let mut flush_fut = Box::pin(acp_send(request, acp_tx));
     let t0 = Instant::now();
     let mut ttf_logged = true;
@@ -1685,13 +1685,13 @@ fn reap_request_for_work(
 ) -> serde_json::Result<acp::ExtRequest> {
     let (method, params) = match work {
         BackgroundWork::Subagent(id) => (
-            "deepseek-build/subagent/cancel",
+            "open-build/subagent/cancel",
             serde_json::value::to_raw_value(&CancelSubagentRequest {
                 subagent_id: id.clone(),
             })?,
         ),
         BackgroundWork::Task(id) => (
-            "deepseek-build/task/kill",
+            "open-build/task/kill",
             serde_json::value::to_raw_value(&KillTaskRequest {
                 session_id: session_id.0.to_string(),
                 task_id: id.clone(),

@@ -1,4 +1,4 @@
-//! `deepseek-build completions <shell>`: generate shell completion scripts.
+//! `open-build completions <shell>`: generate shell completion scripts.
 //!
 //! Used by the installers and npm postinstall; must stay side-effect free (no network, auth, tracing, or tokio).
 
@@ -35,7 +35,7 @@ pub fn run(shell: Shell) {
 }
 
 /// Work around clap_complete's broken zsh output for an optional free-form positional (`[PROMPT]`) preceding the
-/// subcommand slot. Upstream bug: <https://github.com/clap-rs/clap/issues/6282>. `deepseek-build worktree <TAB>` then
+/// subcommand slot. Upstream bug: <https://github.com/clap-rs/clap/issues/6282>. `open-build worktree <TAB>` then
 /// re-offers every top-level command. Delete this whole workaround once upstream fixes the generator.
 fn fix_zsh_root_prompt_positional(script: &str) -> String {
     let mut out = String::with_capacity(script.len());
@@ -53,8 +53,8 @@ fn fix_zsh_root_prompt_positional(script: &str) -> String {
             r#"words=($line[1] "${words[@]}")"#,
         ),
         (
-            r#"curcontext="${curcontext%:*:*}:deepseek-build-command-$line[2]:""#,
-            r#"curcontext="${curcontext%:*:*}:deepseek-build-command-$line[1]:""#,
+            r#"curcontext="${curcontext%:*:*}:open-build-command-$line[2]:""#,
+            r#"curcontext="${curcontext%:*:*}:open-build-command-$line[1]:""#,
         ),
         (r#"case $line[2] in"#, r#"case $line[1] in"#),
     ] {
@@ -76,7 +76,7 @@ mod tests {
     }
 
     // The optional `[PROMPT]` positional (app/cli.rs) makes clap_complete emit a `::prompt` slot before the subcommand slot
-    // Dispatch happens on `$line[2]`, so `deepseek-build worktree <TAB>` re-offered every top-level command (upstream clap-rs/clap#6282)
+    // Dispatch happens on `$line[2]`, so `open-build worktree <TAB>` re-offered every top-level command (upstream clap-rs/clap#6282)
     #[test]
     fn zsh_completions_drop_prompt_slot_and_dispatch_on_line_1() {
         let raw = zsh_script();
@@ -98,17 +98,17 @@ mod tests {
             "root dispatch must be shifted to $line[1]"
         );
         assert!(
-            fixed.contains(r#"curcontext="${curcontext%:*:*}:deepseek-build-command-$line[1]:""#),
+            fixed.contains(r#"curcontext="${curcontext%:*:*}:open-build-command-$line[1]:""#),
             "root dispatch context must use $line[1]"
         );
         // Subcommand dispatch blocks (already on $line[1]) must survive.
         assert!(
-            fixed.contains("deepseek-build-worktree-command-$line[1]"),
+            fixed.contains("open-build-worktree-command-$line[1]"),
             "nested subcommand dispatch must be untouched"
         );
         // The subcommand list itself must still be offered at the root.
         assert!(
-            fixed.contains("_deepseek-build_commands"),
+            fixed.contains("_open-build_commands"),
             "root command list intact"
         );
     }

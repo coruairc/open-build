@@ -33,7 +33,7 @@ fn headless_ack_signal_classifies_messages() {
         ),
         response_tx: tx,
     });
-    let unrelated = ext("deepseek-build/models/update", serde_json::json!({}));
+    let unrelated = ext("open-build/models/update", serde_json::json!({}));
     assert_eq!(
         [
             Some(AckSignal::QueueChanged),

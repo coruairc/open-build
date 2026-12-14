@@ -3,7 +3,7 @@
 //! Ghost text is rendered as dimmed italic text after the cursor.
 //! Progressive matching trims the ghost when the user types a character that matches the ghost's prefix, avoiding unnecessary network requests.
 //!
-//! On a text change (after debounce), the controller sends an `deepseek-build/suggest` request through the Effect pipeline.
+//! On a text change (after debounce), the controller sends an `open-build/suggest` request through the Effect pipeline.
 //! Stale responses are discarded via generation tracking.
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,14 +39,14 @@ pub(crate) struct GhostTextState {
     pub(crate) generation: u64,
 }
 
-/// Parsed ghost suggestion from an ACP `deepseek-build/suggest` response.
+/// Parsed ghost suggestion from an ACP `open-build/suggest` response.
 #[derive(Debug, Clone)]
 pub struct GhostSuggestionParsed {
     pub suffix: String,
     pub source: SuggestionSource,
 }
 
-/// A single completion item from an ACP `deepseek-build/suggest` response.
+/// A single completion item from an ACP `open-build/suggest` response.
 // `Default` (empty item) exists for downstream test fixtures
 // With `..Default::default()`, out-of-crate literals (e.g. xai-grok-pager-minimal's) keep compiling when optional fields are added.
 #[derive(Debug, Clone, Default)]
@@ -75,7 +75,7 @@ impl CompletionItemParsed {
     }
 }
 
-/// Parsed response from an ACP `deepseek-build/suggest` request.
+/// Parsed response from an ACP `open-build/suggest` request.
 #[derive(Debug, Clone)]
 pub struct SuggestResponseParsed {
     pub ghost: Option<GhostSuggestionParsed>,
@@ -84,7 +84,7 @@ pub struct SuggestResponseParsed {
 }
 
 impl SuggestResponseParsed {
-    /// Parse a raw JSON value from an ACP `deepseek-build/suggest` response.
+    /// Parse a raw JSON value from an ACP `open-build/suggest` response.
     pub fn from_json(value: &serde_json::Value) -> Option<Self> {
         let result = value.get("result").unwrap_or(value);
         let generation = result.get("generation")?.as_u64()?;
@@ -181,7 +181,7 @@ pub enum SuggestionAction {
     Debounce { generation: u64 },
 }
 
-/// Wire `limit` for `deepseek-build/suggest` fetches. Both fetch sites (Tab and the as-you-type debounce)
+/// Wire `limit` for `open-build/suggest` fetches. Both fetch sites (Tab and the as-you-type debounce)
 /// must send the same value or their candidate sets diverge.
 pub const SHELL_SUGGEST_WIRE_LIMIT: usize = 50;
 
@@ -284,16 +284,16 @@ pub struct SuggestionController {
     /// Armed by [`Self::begin_tab_completion`], consumed by [`Self::take_pending_tab`].
     tab_pending: Option<u64>,
     /// Whether the as-you-type suggestion pipeline (debounced fetches and ghost rendering) is enabled.
-    /// Resolved at construction from the `GROK_SUGGESTIONS` env var.
+    /// Resolved at construction from the `OPEN_BUILD_SUGGESTIONS` env var.
     /// Tab-triggered completion in bash mode deliberately does NOT consult this; it is always on.
     pub enabled: bool,
     /// Completion dropdown state (populated from `SuggestResponse.completions`).
     pub dropdown: CompletionDropdownState,
     /// Whether AI-powered suggestions are enabled.
-    /// Resolved at construction from `GROK_SUGGESTIONS_AI` env var.
+    /// Resolved at construction from `OPEN_BUILD_SUGGESTIONS_AI` env var.
     pub ai_enabled: bool,
-    /// Model to use for AI suggestions. Sent in the `deepseek-build/suggest` request.
-    /// Resolved at construction from `GROK_SUGGESTIONS_AI_MODEL` env var.
+    /// Model to use for AI suggestions. Sent in the `open-build/suggest` request.
+    /// Resolved at construction from `OPEN_BUILD_SUGGESTIONS_AI_MODEL` env var.
     pub ai_model: Option<String>,
 }
 
@@ -304,10 +304,10 @@ impl SuggestionController {
             generation: 0,
             last_request_text: String::new(),
             tab_pending: None,
-            enabled: xai_grok_config::env_bool("GROK_SUGGESTIONS").unwrap_or(false),
+            enabled: xai_grok_config::env_bool("OPEN_BUILD_SUGGESTIONS").unwrap_or(false),
             dropdown: CompletionDropdownState::default(),
-            ai_enabled: xai_grok_config::env_bool("GROK_SUGGESTIONS_AI").unwrap_or(false),
-            ai_model: std::env::var("GROK_SUGGESTIONS_AI_MODEL")
+            ai_enabled: xai_grok_config::env_bool("OPEN_BUILD_SUGGESTIONS_AI").unwrap_or(false),
+            ai_model: std::env::var("OPEN_BUILD_SUGGESTIONS_AI_MODEL")
                 .ok()
                 .filter(|s| !s.is_empty()),
         }
@@ -662,7 +662,7 @@ impl SuggestionController {
         generation == self.generation
     }
 
-    /// Called when an ACP `deepseek-build/suggest` response arrives, with the text and cursor the request was built from.
+    /// Called when an ACP `open-build/suggest` response arrives, with the text and cursor the request was built from.
     /// Those are the anchor item `replace_range` offsets index into and the position Tab targets.
     /// Takes ownership to avoid copying strings. Discards stale responses.
     pub fn on_suggestions_loaded(

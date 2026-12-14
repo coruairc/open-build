@@ -15,13 +15,13 @@ fn execute_hook(
     let mut cmd = Command::new("sh");
     cmd.arg("-c")
         .arg(command)
-        .env("DEEPSEEK_BUILD_EVENT", event_str)
-        .env("DEEPSEEK_BUILD_MESSAGE", message)
+        .env("OPEN_BUILD_EVENT", event_str)
+        .env("OPEN_BUILD_MESSAGE", message)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     if let Some(sid) = session_id {
-        cmd.env("DEEPSEEK_BUILD_SESSION_ID", sid);
+        cmd.env("OPEN_BUILD_SESSION_ID", sid);
     }
 
     xai_tty_utils::detach_std_command(&mut cmd);
@@ -123,7 +123,7 @@ mod tests {
     fn test_event() -> NotificationEvent {
         NotificationEvent {
             kind: NotificationEventKind::TurnComplete,
-            title: "deepseek-build".into(),
+            title: "open-build".into(),
             body: "test body payload".into(),
             session_id: Some("test-session-123".into()),
         }
@@ -134,8 +134,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("env.txt");
         let command = format!(
-            "printf 'DEEPSEEK_BUILD_EVENT=%s\\nDEEPSEEK_BUILD_MESSAGE=%s\\nDEEPSEEK_BUILD_SESSION_ID=%s\\n' \
-             \"$DEEPSEEK_BUILD_EVENT\" \"$DEEPSEEK_BUILD_MESSAGE\" \"$DEEPSEEK_BUILD_SESSION_ID\" > {}",
+            "printf 'OPEN_BUILD_EVENT=%s\\nOPEN_BUILD_MESSAGE=%s\\nOPEN_BUILD_SESSION_ID=%s\\n' \
+             \"$OPEN_BUILD_EVENT\" \"$OPEN_BUILD_MESSAGE\" \"$OPEN_BUILD_SESSION_ID\" > {}",
             out.display()
         );
 
@@ -149,16 +149,16 @@ mod tests {
 
         let content = std::fs::read_to_string(&out).unwrap();
         assert!(
-            content.contains("DEEPSEEK_BUILD_EVENT=Turn complete"),
-            "missing DEEPSEEK_BUILD_EVENT: {content}"
+            content.contains("OPEN_BUILD_EVENT=Turn complete"),
+            "missing OPEN_BUILD_EVENT: {content}"
         );
         assert!(
-            content.contains("DEEPSEEK_BUILD_MESSAGE=hello world"),
-            "missing DEEPSEEK_BUILD_MESSAGE: {content}"
+            content.contains("OPEN_BUILD_MESSAGE=hello world"),
+            "missing OPEN_BUILD_MESSAGE: {content}"
         );
         assert!(
-            content.contains("DEEPSEEK_BUILD_SESSION_ID=sess-42"),
-            "missing DEEPSEEK_BUILD_SESSION_ID: {content}"
+            content.contains("OPEN_BUILD_SESSION_ID=sess-42"),
+            "missing OPEN_BUILD_SESSION_ID: {content}"
         );
     }
 
@@ -178,8 +178,8 @@ mod tests {
 
         let content = std::fs::read_to_string(&out).unwrap();
         assert!(
-            !content.contains("DEEPSEEK_BUILD_SESSION_ID"),
-            "DEEPSEEK_BUILD_SESSION_ID should not be set: {content}"
+            !content.contains("OPEN_BUILD_SESSION_ID"),
+            "OPEN_BUILD_SESSION_ID should not be set: {content}"
         );
     }
 
@@ -285,8 +285,8 @@ mod tests {
         let out = dir.path().join("env.txt");
         let hook = NotificationHook {
             command: format!(
-                "printf 'DEEPSEEK_BUILD_EVENT=%s\\nDEEPSEEK_BUILD_MESSAGE=%s\\nDEEPSEEK_BUILD_SESSION_ID=%s\\n' \
-                 \"$DEEPSEEK_BUILD_EVENT\" \"$DEEPSEEK_BUILD_MESSAGE\" \"$DEEPSEEK_BUILD_SESSION_ID\" > {}",
+                "printf 'OPEN_BUILD_EVENT=%s\\nOPEN_BUILD_MESSAGE=%s\\nOPEN_BUILD_SESSION_ID=%s\\n' \
+                 \"$OPEN_BUILD_EVENT\" \"$OPEN_BUILD_MESSAGE\" \"$OPEN_BUILD_SESSION_ID\" > {}",
                 out.display()
             ),
             events: vec![],
@@ -308,8 +308,8 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(50));
         };
-        assert!(content.contains("DEEPSEEK_BUILD_EVENT=Turn complete"));
-        assert!(content.contains("DEEPSEEK_BUILD_MESSAGE=test body payload"));
-        assert!(content.contains("DEEPSEEK_BUILD_SESSION_ID=test-session-123"));
+        assert!(content.contains("OPEN_BUILD_EVENT=Turn complete"));
+        assert!(content.contains("OPEN_BUILD_MESSAGE=test body payload"));
+        assert!(content.contains("OPEN_BUILD_SESSION_ID=test-session-123"));
     }
 }

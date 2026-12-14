@@ -20,7 +20,7 @@ pub(super) fn serialize_finite_cost<S: serde::Serializer>(
     serializer.serialize_f64(if value.is_finite() { *value } else { 0.0 })
 }
 
-/// Map a deepseek-build permission mode to the Messages `permissionMode` enum; deepseek-build-only values become `default`.
+/// Map a open-build permission mode to the Messages `permissionMode` enum; open-build-only values become `default`.
 pub(super) fn messages_permission_mode(mode: Option<&str>) -> &'static str {
     match mode {
         Some("acceptEdits") => "acceptEdits",
@@ -76,7 +76,7 @@ pub(super) struct MessageUsage {
     pub(super) server_tool_use: Option<ServerToolUse>,
 }
 
-/// The `usage.server_tool_use` sub-object (deepseek-build counts backend `web_search` only).
+/// The `usage.server_tool_use` sub-object (open-build counts backend `web_search` only).
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub(super) struct ServerToolUse {
     pub(super) web_search_requests: u64,

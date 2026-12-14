@@ -308,7 +308,7 @@ pub(crate) fn branch_icon() -> &'static str {
     static ICON: OnceLock<&str> = OnceLock::new();
     ICON.get_or_init(|| {
         decide_branch_icon(
-            std::env::var("GROK_NERD_FONTS").ok().as_deref(),
+            std::env::var("OPEN_BUILD_NERD_FONTS").ok().as_deref(),
             HostOs::current(),
             terminal_context().brand,
         )
@@ -332,7 +332,7 @@ fn decide_branch_icon(nerd_fonts: Option<&str>, host: HostOs, brand: TerminalNam
     }
 }
 
-/// Whether a Nerd Font (Private Use Area glyphs) is plausible for this host/terminal. An explicit `GROK_NERD_FONTS`
+/// Whether a Nerd Font (Private Use Area glyphs) is plausible for this host/terminal. An explicit `OPEN_BUILD_NERD_FONTS`
 /// override always wins: `0`/`false` means off, anything else means on. Otherwise PUA glyphs are assumed everywhere
 /// except Windows consoles and the macOS terminals that ship stock fonts (Apple Terminal, iTerm2).
 fn decide_nerd_fonts(nerd_fonts: Option<&str>, host: HostOs, brand: TerminalName) -> bool {
@@ -590,12 +590,12 @@ mod tests {
         assert_eq!(info.branch.as_deref(), Some("dep-branch"));
     }
 
-    #[serial_test::serial(DEEPSEEK_BUILD_HOME)]
+    #[serial_test::serial(OPEN_BUILD_HOME)]
     #[test]
     fn compute_cwd_git_info_nested_repo_does_not_inherit_db_record() {
         let home = tempfile::tempdir().unwrap();
-        // serial(DEEPSEEK_BUILD_HOME) orders peers; EnvVarGuard restores on drop so later `open_default()` callers do not see a deleted temp home
-        let _grok_home = crate::test_util::EnvVarGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+        // serial(OPEN_BUILD_HOME) orders peers; EnvVarGuard restores on drop so later `open_default()` callers do not see a deleted temp home
+        let _grok_home = crate::test_util::EnvVarGuard::set("OPEN_BUILD_HOME", home.path());
         let _ = xai_fast_worktree::db::WorktreeDb::open(home.path());
 
         let wt = crate::test_util::TempGitRepo::init("wt-branch");

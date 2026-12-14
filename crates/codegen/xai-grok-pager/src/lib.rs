@@ -5,7 +5,7 @@
     unreachable_code,
     dead_code
 )]
-//! xai-grok-pager: deepseek-build TUI.
+//! xai-grok-pager: open-build TUI.
 //!
 //! A clean-room implementation built on the v3 pager rendering engine.
 #![deny(clippy::indexing_slicing)]

@@ -863,7 +863,7 @@ fn print_report_renders_registry_notices() {
             absent: &[
                 "db rebuild",
                 "damaged",
-                "Remove $DEEPSEEK_BUILD_HOME/worktrees.db",
+                "Remove $OPEN_BUILD_HOME/worktrees.db",
             ],
         },
         Case {
@@ -878,7 +878,7 @@ fn print_report_renders_registry_notices() {
             absent: &[
                 "db rebuild",
                 "damaged",
-                "Remove $DEEPSEEK_BUILD_HOME/worktrees.db",
+                "Remove $OPEN_BUILD_HOME/worktrees.db",
             ],
         },
     ];
@@ -913,8 +913,8 @@ fn print_report_renders_registry_notices() {
 }
 #[test]
 fn reclaim_hint_names_a_sequence_that_frees_space() {
-    const AGE: &str = "run `deepseek-build worktree gc --max-age 7d --dry-run`";
-    const RM: &str = "Remove one with `deepseek-build worktree rm --dry-run <path>`";
+    const AGE: &str = "run `open-build worktree gc --max-age 7d --dry-run`";
+    const RM: &str = "Remove one with `open-build worktree rm --dry-run <path>`";
     let tracked = tracked_row(60, record("wt-1", 0));
     let text = render_report(&worktrees_report(vec![tracked], 100), 0);
     assert!(text.contains(AGE), "{text}");
@@ -1020,7 +1020,7 @@ fn symlinked_worktrees_dir_is_surfaced_not_silently_dropped() {
 }
 #[cfg(unix)]
 #[test]
-#[serial_test::serial(DEEPSEEK_BUILD_HOME)]
+#[serial_test::serial(OPEN_BUILD_HOME)]
 #[serial_test::serial(HOME)]
 fn symlinked_default_home_keeps_home_label() {
     let tmp = tempfile::TempDir::new().unwrap();
@@ -1028,15 +1028,13 @@ fn symlinked_default_home_keeps_home_label() {
     let real_grok = tmp.path().join("grok-on-disk");
     std::fs::create_dir_all(&fake_home).unwrap();
     std::fs::create_dir_all(&real_grok).unwrap();
-    std::os::unix::fs::symlink(&real_grok, fake_home.join(".deepseek-build")).unwrap();
+    std::os::unix::fs::symlink(&real_grok, fake_home.join(".open-build")).unwrap();
     let _home = crate::test_util::EnvVarGuard::set("HOME", &fake_home);
-    let resolved = dunce::canonicalize(&fake_home)
-        .unwrap()
-        .join(".deepseek-build");
+    let resolved = dunce::canonicalize(&fake_home).unwrap().join(".open-build");
     let canonical = dunce::canonicalize(&resolved).unwrap();
     assert_ne!(canonical, resolved, "the symlink must actually resolve");
     assert_eq!(
         crate::util::display_grok_home_prefix_for(&canonical),
-        "~/.deepseek-build"
+        "~/.open-build"
     );
 }

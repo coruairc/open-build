@@ -6,11 +6,11 @@ use crate::diagnostics::{
 use crate::host::{DisplayServer, HostOs};
 
 const LIVE_TUI_PROBE_CTA: &str =
-    "Some checks only run in deepseek-build. Start deepseek-build and run /doctor.";
+    "Some checks only run in open-build. Start open-build and run /doctor.";
 
 pub(super) fn format(report: &DiagnosticReport) -> String {
     let facts = &report.facts;
-    let mut out = String::from("deepseek-build Doctor\n\nEnvironment\n");
+    let mut out = String::from("open-build Doctor\n\nEnvironment\n");
 
     fact(&mut out, "terminal", &facts.terminal.to_string());
     match &facts.xtversion {

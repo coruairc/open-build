@@ -105,6 +105,6 @@ pub(crate) fn finalize_killed_subagent(
         return false;
     };
 
-    let notif = acp::ExtNotification::new("deepseek-build/session/update", params.into());
+    let notif = acp::ExtNotification::new("open-build/session/update", params.into());
     handle_session_notification_with_origin(&notif, app, LifecycleOrigin::Reconciliation)
 }

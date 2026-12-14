@@ -72,7 +72,7 @@ impl SettingCategory {
 pub struct EnumChoice {
     /// Canonical persisted value (e.g. `"deepseek-monokai"`).
     pub canonical: &'static str,
-    /// Display label shown in the chooser (e.g. `"deepseek-build Night"`).
+    /// Display label shown in the chooser (e.g. `"open-build Night"`).
     pub display: &'static str,
     /// Sub-text shown in the chooser sheet (e.g. `"Dark + magenta accent"`).
     pub description: &'static str,
@@ -634,7 +634,7 @@ pub fn current_value_for(
         "collapsed_edit_blocks" => Some(SettingValue::Bool(
             crate::appearance::cache::load_collapsed_edit_blocks(),
         )),
-        // Live cache; `DEEPSEEK_BUILD_PROMPT_SUGGESTIONS` env overrides at the gate.
+        // Live cache; `OPEN_BUILD_PROMPT_SUGGESTIONS` env overrides at the gate.
         "prompt_suggestions" => Some(SettingValue::Bool(
             crate::appearance::cache::load_prompt_suggestions(),
         )),
@@ -1434,7 +1434,7 @@ mod tests {
         );
         let pager = PagerLocalSnapshot {
             available_models: vec![(
-                "deepseek-build 4.5 Fast".to_string(),
+                "open-build 4.5 Fast".to_string(),
                 acp::ModelId::new(std::sync::Arc::from(slug)),
             )],
             ..Default::default()
@@ -1445,7 +1445,7 @@ mod tests {
         };
         assert_eq!(
             current_value_for("fork_secondary_model", &ui, &pager),
-            Some(SettingValue::String("deepseek-build 4.5 Fast".to_string())),
+            Some(SettingValue::String("open-build 4.5 Fast".to_string())),
         );
 
         // The baseline folds to the empty "no override" sentinel

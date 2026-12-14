@@ -624,31 +624,31 @@ fn handle_ext_notification(notif: &acp::ExtNotification, app: &mut AppView) -> b
         return handle_session_notification(notif, app);
     }
     match method {
-        "deepseek-build/follow_ups" => handle_follow_ups(notif, app),
-        "deepseek-build/task_backgrounded" => handle_task_backgrounded(notif, app),
-        "deepseek-build/task_completed" => handle_task_completed(notif, app),
-        "deepseek-build/models/update" => handle_models_update(notif, app),
-        "deepseek-build/settings/update" => handle_settings_update(notif, app),
-        "deepseek-build/sessions/changed" => handle_sessions_changed(notif, app),
-        "deepseek-build/queue/changed" => handle_queue_changed(notif, app),
-        "deepseek-build/session/prompt_complete" => handle_prompt_complete(notif, app),
-        "deepseek-build/session/interjection" => handle_interjection(notif, app),
-        "deepseek-build/monitor_event" => handle_monitor_event(notif, app),
-        "deepseek-build/scheduled_task_created" => handle_scheduled_task_created(notif, app),
-        "deepseek-build/scheduled_task_fired" => handle_scheduled_task_fired(notif, app),
-        "deepseek-build/scheduled_task_deleted" => handle_scheduled_task_deleted(notif, app),
-        "deepseek-build/git_head_changed" => handle_git_head_changed(notif, app),
-        "deepseek-build/leader/version_mismatch" => handle_version_mismatch(notif, app),
-        "deepseek-build/mcp/init_progress" => handle_mcp_init_progress(notif, app),
-        "deepseek-build/session/setup" => handle_session_setup_phase(notif, app),
-        "deepseek-build/mcp/tools_changed" | "deepseek-build/mcp_initialized" => {
+        "open-build/follow_ups" => handle_follow_ups(notif, app),
+        "open-build/task_backgrounded" => handle_task_backgrounded(notif, app),
+        "open-build/task_completed" => handle_task_completed(notif, app),
+        "open-build/models/update" => handle_models_update(notif, app),
+        "open-build/settings/update" => handle_settings_update(notif, app),
+        "open-build/sessions/changed" => handle_sessions_changed(notif, app),
+        "open-build/queue/changed" => handle_queue_changed(notif, app),
+        "open-build/session/prompt_complete" => handle_prompt_complete(notif, app),
+        "open-build/session/interjection" => handle_interjection(notif, app),
+        "open-build/monitor_event" => handle_monitor_event(notif, app),
+        "open-build/scheduled_task_created" => handle_scheduled_task_created(notif, app),
+        "open-build/scheduled_task_fired" => handle_scheduled_task_fired(notif, app),
+        "open-build/scheduled_task_deleted" => handle_scheduled_task_deleted(notif, app),
+        "open-build/git_head_changed" => handle_git_head_changed(notif, app),
+        "open-build/leader/version_mismatch" => handle_version_mismatch(notif, app),
+        "open-build/mcp/init_progress" => handle_mcp_init_progress(notif, app),
+        "open-build/session/setup" => handle_session_setup_phase(notif, app),
+        "open-build/mcp/tools_changed" | "open-build/mcp_initialized" => {
             handle_mcp_tools_changed(notif, app)
         }
-        "deepseek-build/mcp/server_status" if push_server_status_enabled() => {
+        "open-build/mcp/server_status" if push_server_status_enabled() => {
             handle_mcp_server_status(notif, app)
         }
-        "deepseek-build/mcp/elicit_complete" => handle_mcp_elicit_complete(notif, app),
-        "deepseek-build/mcp/servers_updated" => handle_mcp_servers_updated(notif, app),
+        "open-build/mcp/elicit_complete" => handle_mcp_elicit_complete(notif, app),
+        "open-build/mcp/servers_updated" => handle_mcp_servers_updated(notif, app),
         _ => false,
     }
 }
@@ -686,7 +686,7 @@ fn handle_session_setup_phase(notif: &acp::ExtNotification, app: &mut AppView) -
 }
 fn handle_version_mismatch(notif: &acp::ExtNotification, app: &mut AppView) -> bool {
     let Some(banner) = crate::acp::version_mismatch_banner(notif.params.get()) else {
-        tracing::warn!("ignoring deepseek-build/leader/version_mismatch without usable versions");
+        tracing::warn!("ignoring open-build/leader/version_mismatch without usable versions");
         return false;
     };
     app.show_toast(&banner);
@@ -703,7 +703,7 @@ fn user_message_text(update: &acp::SessionUpdate) -> Option<&str> {
 }
 fn handle_interjection(notif: &acp::ExtNotification, app: &mut AppView) -> bool {
     let Ok(parsed) = serde_json::from_str::<serde_json::Value>(notif.params.get()) else {
-        tracing::warn!("Failed to parse deepseek-build/session/interjection");
+        tracing::warn!("Failed to parse open-build/session/interjection");
         return false;
     };
     let Some(session_id) = parsed.get("sessionId").and_then(|v| v.as_str()) else {
@@ -750,9 +750,9 @@ fn handle_interjection(notif: &acp::ExtNotification, app: &mut AppView) -> bool 
 }
 fn handle_ext_method(ext: xai_acp_lib::AcpArgs<acp::ExtRequest>, app: &mut AppView) -> bool {
     match ext.request.method.as_ref() {
-        "deepseek-build/ask_user_question" => handle_ask_user_question(ext, app),
-        "deepseek-build/exit_plan_mode" => handle_exit_plan_mode(ext, app),
-        "deepseek-build/mcp/elicit" => handle_mcp_elicit(ext, app),
+        "open-build/ask_user_question" => handle_ask_user_question(ext, app),
+        "open-build/exit_plan_mode" => handle_exit_plan_mode(ext, app),
+        "open-build/mcp/elicit" => handle_mcp_elicit(ext, app),
         unknown => {
             tracing::warn!("Unknown ext_method: {unknown}");
             ext.response_tx

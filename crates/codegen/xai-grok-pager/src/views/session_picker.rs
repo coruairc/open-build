@@ -192,10 +192,10 @@ pub(crate) fn loading_spinner_active(
         })
 }
 /// Filter session entries by native, headless, remote, or external source. Default is
-/// [`Self::DeepSeek`]: native deepseek-build sessions only (local / remote / conversation).
+/// [`Self::DeepSeek`]: native open-build sessions only (local / remote / conversation).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SourceFilter {
-    /// Native deepseek-build sessions only; excludes Claude/Codex/Cursor foreign rows.
+    /// Native open-build sessions only; excludes Claude/Codex/Cursor foreign rows.
     #[default]
     DeepSeek,
     /// `grok -p` one-shots only (`session_kind == "headless"`).
@@ -209,7 +209,7 @@ pub enum SourceFilter {
 impl SourceFilter {
     pub fn label(self) -> &'static str {
         match self {
-            Self::DeepSeek => "deepseek-build",
+            Self::DeepSeek => "open-build",
             Self::Headless => "Headless",
             Self::Local => "Local",
             Self::Remote => "Remote",

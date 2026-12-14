@@ -103,7 +103,7 @@ pub enum PluginCommand {
     /// Uninstall an installed plugin by name
     #[command(visible_alias = "rm", visible_alias = "remove")]
     Uninstall {
-        /// Plugin name (as shown by `deepseek-build plugin list`).
+        /// Plugin name (as shown by `open-build plugin list`).
         name: String,
         /// Skip confirmation for multi-plugin repos.
         #[arg(long)]
@@ -719,7 +719,7 @@ fn cmd_validate(path: &str) -> Result<()> {
         }
         Ok(ManifestLoadResult::NotFound) => {
             println!(
-                "No plugin.json found. deepseek-build discovers skills, agents, and hooks \
+                "No plugin.json found. open-build discovers skills, agents, and hooks \
                  automatically from standard directories. A manifest is only needed \
                  for custom paths or metadata."
             );
@@ -1226,7 +1226,7 @@ mod tests {
         );
         assert!(msg.contains("hooks, MCP servers, and skills"));
         assert!(msg.contains(
-            "To proceed, re-run with --trust:\n  deepseek-build plugin install sentry@xai-org/plugin-marketplace --trust"
+            "To proceed, re-run with --trust:\n  open-build plugin install sentry@xai-org/plugin-marketplace --trust"
         ));
         assert!(!msg.contains("Error"));
         assert!(!msg.contains("Failed"));
@@ -1243,7 +1243,7 @@ mod tests {
             "{git}"
         );
         assert!(
-            git.ends_with("  deepseek-build plugin install u/r --trust"),
+            git.ends_with("  open-build plugin install u/r --trust"),
             "{git}"
         );
         let local = trust_prompt("from directory /tmp/p", "./p");

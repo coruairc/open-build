@@ -12,7 +12,7 @@ use xai_grok_telemetry::events::{
 use crate::app::prompt_ack::{AckSignal, PromptAckDeadlines, queue_changed_acks};
 use crate::app::{CancelMeta, cancel_notification_meta};
 
-/// Bounds the rewind cancel and the final `deepseek-build/log` flush after an unacknowledged prompt: a wedged in-process
+/// Bounds the rewind cancel and the final `open-build/log` flush after an unacknowledged prompt: a wedged in-process
 /// shell holds the dispatch lock its `cancel()` also needs (see `test_hooks::park_forever_if_blackholed`).
 pub(super) const HEADLESS_ABORT_SEND_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -46,7 +46,7 @@ pub(super) fn headless_ack_signal(
             ) {
                 Ok(changed) => changed,
                 Err(error) => {
-                    tracing::warn!(%error, "headless: unparsable deepseek-build/queue/changed payload");
+                    tracing::warn!(%error, "headless: unparsable open-build/queue/changed payload");
                     return None;
                 }
             };

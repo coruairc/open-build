@@ -35,12 +35,12 @@ const THEME_CHOICES: &[EnumChoice] = &[
     },
     EnumChoice {
         canonical: "deepseek-monokai",
-        display: "deepseek-build Night",
+        display: "open-build Night",
         description: "Neutral dark with magenta accent.",
     },
     EnumChoice {
         canonical: "deepseek-day",
-        display: "deepseek-build Day",
+        display: "open-build Day",
         description: "Light theme for bright environments.",
     },
     EnumChoice {
@@ -258,12 +258,12 @@ const SCREEN_MODE_CHOICES: &[EnumChoice] = &[
     EnumChoice {
         canonical: "fullscreen",
         display: "Fullscreen",
-        description: "Open plain deepseek-build in the standard fullscreen TUI. Default when unset.",
+        description: "Open plain open-build in the standard fullscreen TUI. Default when unset.",
     },
     EnumChoice {
         canonical: "minimal",
         display: "Minimal",
-        description: "Open plain deepseek-build in scrollback-native (minimal) mode.",
+        description: "Open plain open-build in scrollback-native (minimal) mode.",
     },
 ];
 
@@ -272,12 +272,12 @@ const SCREEN_MODE_CHOICES: &[EnumChoice] = &[
 const CONCRETE_THEME_CHOICES: &[EnumChoice] = &[
     EnumChoice {
         canonical: "deepseek-monokai",
-        display: "deepseek-build Night",
+        display: "open-build Night",
         description: "Neutral dark with magenta accent.",
     },
     EnumChoice {
         canonical: "deepseek-day",
-        display: "deepseek-build Day",
+        display: "open-build Day",
         description: "Light theme for bright environments.",
     },
     EnumChoice {
@@ -342,7 +342,7 @@ pub fn default_settings() -> Vec<SettingMeta> {
             category: SettingCategory::Appearance,
             owner: SettingOwner::Shell,
             label: "Default screen mode",
-            description: "How plain deepseek-build opens next time: Fullscreen (default when unset) or \
+            description: "How plain open-build opens next time: Fullscreen (default when unset) or \
                           Minimal. Writes [ui] screen_mode in config.toml. Restart required. \
                           Switch this session only with /minimal or /fullscreen.",
             keywords: &[
@@ -715,8 +715,8 @@ pub fn default_settings() -> Vec<SettingMeta> {
             category: SettingCategory::Models,
             owner: SettingOwner::Shell,
             label: "Subagent model inheritance",
-            description: "On: deepseek-build cannot set models for subagents\n\
-                          Off: deepseek-build may choose a different model for a subagent. Takes effect \
+            description: "On: open-build cannot set models for subagents\n\
+                          Off: open-build may choose a different model for a subagent. Takes effect \
                           after restart.\n\
                           NOTE: This setting only applies when all models come from the same \
                           \"model_family\". You likely don't need to configure this setting.",
@@ -789,7 +789,7 @@ pub fn default_settings() -> Vec<SettingMeta> {
             hidden_in_minimal: false,
         },
         // SHELL-owned: `[ui].prompt_suggestions` with a process-wide cache. Default ON.
-        // The `DEEPSEEK_BUILD_PROMPT_SUGGESTIONS` env var overrides at runtime.
+        // The `OPEN_BUILD_PROMPT_SUGGESTIONS` env var overrides at runtime.
         SettingMeta {
             key: "prompt_suggestions",
             category: SettingCategory::Editor,
@@ -1027,7 +1027,7 @@ pub fn default_settings() -> Vec<SettingMeta> {
             category: SettingCategory::Privacy,
             owner: SettingOwner::Shell,
             label: "Coding data, retention, and training",
-            description: "Opt-in to provide deepseek-build the ability to retain and train on \
+            description: "Opt-in to provide open-build the ability to retain and train on \
                           coding data, e.g., prompts, traces, & metrics, for training and \
                           debugging purposes. We may still collect simple user metrics, \
                           e.g. how many times you use the product or a feature.",
@@ -1344,7 +1344,7 @@ pub fn default_settings() -> Vec<SettingMeta> {
             category: SettingCategory::Advanced,
             owner: SettingOwner::Shell,
             label: "SSH wrap",
-            description: "Show a `/doctor` tip when an SSH session is not using `deepseek-build wrap`.",
+            description: "Show a `/doctor` tip when an SSH session is not using `open-build wrap`.",
             keywords: &[
                 "ssh",
                 "wrap",

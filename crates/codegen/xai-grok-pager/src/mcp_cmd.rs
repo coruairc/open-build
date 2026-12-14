@@ -25,7 +25,7 @@ fn add_after_help() -> String {
   # Add a remote server with an authentication header
   {cmd} mcp add --transport http api https://mcp.example.com/mcp --header \"Authorization: Bearer YOUR_TOKEN\"
 
-  # Add to the project config (./.deepseek-build/config.toml) instead of ~/.deepseek-build/config.toml
+  # Add to the project config (./.open-build/config.toml) instead of ~/.open-build/config.toml
   {cmd} mcp add --scope project github -- npx -y @modelcontextprotocol/server-github"
     )
 }
@@ -50,9 +50,9 @@ pub enum McpTransport {
 /// Which config file an MCP server definition is written to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum McpScope {
-    /// `~/.deepseek-build/config.toml`, available in all your projects
+    /// `~/.open-build/config.toml`, available in all your projects
     User,
-    /// `./.deepseek-build/config.toml`, shared with everyone working in this directory
+    /// `./.open-build/config.toml`, shared with everyone working in this directory
     Project,
 }
 
@@ -116,7 +116,7 @@ pub struct AddArgs {
     command_or_url: Option<String>,
 
     /// Arguments passed to the server command.
-    /// Place them after `--` so flags such as `-y` are passed to the server instead of deepseek-build.
+    /// Place them after `--` so flags such as `-y` are passed to the server instead of open-build.
     #[arg(value_name = "ARGS")]
     args: Vec<String>,
 
@@ -124,7 +124,7 @@ pub struct AddArgs {
     #[arg(short = 't', long, value_enum)]
     transport: Option<McpTransport>,
 
-    /// Config to write to: user (~/.deepseek-build/config.toml) or project (./.grok/config.toml)
+    /// Config to write to: user (~/.open-build/config.toml) or project (./.grok/config.toml)
     #[arg(short = 's', long, value_enum, default_value = "user")]
     scope: McpScope,
 
@@ -1333,7 +1333,7 @@ mod tests {
 
     #[test]
     fn grok_com_known_only_with_toml_definition() {
-        // Unique name: `grok_home()` is process-wide OnceLock, so DEEPSEEK_BUILD_HOME. `grok_com_*` in the real ~/.grok disabled
+        // Unique name: `grok_home()` is process-wide OnceLock, so OPEN_BUILD_HOME. `grok_com_*` in the real ~/.grok disabled
         // list would fail an orphan assertion on a well-known name.
         let name = format!("grok_com_orphan_{}", uuid::Uuid::new_v4().as_simple());
 

@@ -1,7 +1,7 @@
 //! Rebuild process argv and re-exec the pager into a different screen mode.
 //!
 //! Fallback only: `/minimal`/`/fullscreen` switch in process by default (`super::mode_switch`).
-//! This remains for the startup env override, the `DEEPSEEK_BUILD_SCREEN_MODE_SWITCH=exec` escape hatch, and unrecoverable transitions.
+//! This remains for the startup env override, the `OPEN_BUILD_SCREEN_MODE_SWITCH=exec` escape hatch, and unrecoverable transitions.
 //!
 //! On the exec path the event loop quits and the terminal is restored.
 //! This module then replaces the process image with the same binary pointed at the active session under the requested render mode.
@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 /// Env var that forces screen-mode resolution regardless of CLI flag / config.
 /// Set only on the re-exec path so a config `[terminal] minimal = true` cannot keep a `/fullscreen` relaunch stuck in minimal, and vice-versa.
 /// Consumed (read **and removed**) exactly once at startup by [`take_screen_mode_env_override`]; not a public user interface.
-pub(crate) const SCREEN_MODE_ENV: &str = "DEEPSEEK_BUILD_SCREEN_MODE";
+pub(crate) const SCREEN_MODE_ENV: &str = "OPEN_BUILD_SCREEN_MODE";
 
 /// Derived from the clap definition itself (via [`clap::CommandFactory`]) so the classification can never drift from the CLI.
 /// Boolean switches contribute nothing: a bare word following one is the positional prompt and must be dropped on resume.
@@ -150,7 +150,7 @@ pub(crate) fn build_screen_mode_relaunch_args(
 
     out.push(OsString::from("--resume"));
     out.push(OsString::from(session_id));
-    // Keep a CLI mode flag for hand-pasted resume hints that omit DEEPSEEK_BUILD_SCREEN_MODE.
+    // Keep a CLI mode flag for hand-pasted resume hints that omit OPEN_BUILD_SCREEN_MODE.
     if want_minimal {
         out.push(OsString::from("--minimal"));
     } else {
@@ -159,8 +159,8 @@ pub(crate) fn build_screen_mode_relaunch_args(
     out
 }
 
-/// `DEEPSEEK_BUILD_SCREEN_MODE_SWITCH=exec` forces the legacy re-exec switch.
-pub(crate) const SCREEN_MODE_SWITCH_ENV: &str = "DEEPSEEK_BUILD_SCREEN_MODE_SWITCH";
+/// `OPEN_BUILD_SCREEN_MODE_SWITCH=exec` forces the legacy re-exec switch.
+pub(crate) const SCREEN_MODE_SWITCH_ENV: &str = "OPEN_BUILD_SCREEN_MODE_SWITCH";
 
 pub(crate) fn exec_switch_forced() -> bool {
     std::env::var(SCREEN_MODE_SWITCH_ENV).is_ok_and(|v| v.trim().eq_ignore_ascii_case("exec"))
@@ -740,15 +740,15 @@ mod tests {
 
     #[test]
     fn failed_relaunch_hint_includes_screen_mode_env() {
-        // Recovery command must carry DEEPSEEK_BUILD_SCREEN_MODE so following the hint after a failed `/fullscreen` does not reopen minimal/inline
+        // Recovery command must carry OPEN_BUILD_SCREEN_MODE so following the hint after a failed `/fullscreen` does not reopen minimal/inline
         // The explicit flag keeps the resume in the right mode if the env is dropped
         assert_eq!(
             screen_mode_relaunch_resume_hint("abc-sid", false),
-            "DEEPSEEK_BUILD_SCREEN_MODE=fullscreen deepseek-build --fullscreen --resume abc-sid"
+            "OPEN_BUILD_SCREEN_MODE=fullscreen open-build --fullscreen --resume abc-sid"
         );
         assert_eq!(
             screen_mode_relaunch_resume_hint("abc-sid", true),
-            "DEEPSEEK_BUILD_SCREEN_MODE=minimal deepseek-build --minimal --resume abc-sid"
+            "OPEN_BUILD_SCREEN_MODE=minimal open-build --minimal --resume abc-sid"
         );
     }
 

@@ -135,7 +135,7 @@ fn toggle_vim_mode_propagates_to_open_subagent_views() {
 /// `/vim-mode` must toggle vim from the DASHBOARD too, not just an agent view.
 /// It used to early-return unless an agent was active, a silent no-op that left the overview's j/k off.
 /// Turning vim ON also focuses the overview so j/k navigate immediately; turning it OFF returns focus to the input.
-#[serial_test::serial(DEEPSEEK_BUILD_AGENT_DASHBOARD)]
+#[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
 #[test]
 fn toggle_vim_mode_works_on_dashboard_and_focuses_overview() {
     crate::appearance::cache::set_vim_mode(false);
@@ -279,12 +279,9 @@ fn slash_model_valid_dispatches_set_default_model_with_switch_and_persist() {
         .available
         .insert(
             model_id.clone(),
-            acp::ModelInfo::new(model_id.clone(), "deepseek-build 4.5".to_string()),
+            acp::ModelInfo::new(model_id.clone(), "open-build 4.5".to_string()),
         );
-    let effects = dispatch(
-        Action::SendPrompt("/model deepseek-build 4.5".into()),
-        &mut app,
-    );
+    let effects = dispatch(Action::SendPrompt("/model open-build 4.5".into()), &mut app);
     assert_eq!(
         effects.len(),
         2,
@@ -1310,7 +1307,7 @@ fn clear_default_model_persists_but_keeps_live_current() {
     use std::sync::Arc;
     let mut app = test_app_with_agent();
     let id = acp::ModelId::new(Arc::from("grok-test"));
-    let info = acp::ModelInfo::new(id.clone(), "deepseek-build Test".to_string());
+    let info = acp::ModelInfo::new(id.clone(), "open-build Test".to_string());
     let agent_id = AgentId(0);
     app.agents
         .get_mut(&agent_id)
@@ -1353,7 +1350,7 @@ fn set_default_model_resolves_known_name() {
     use std::sync::Arc;
     let mut app = test_app_with_agent();
     let id = acp::ModelId::new(Arc::from("deepseek-4.5"));
-    let info = acp::ModelInfo::new(id.clone(), "deepseek-build 4.5".to_string());
+    let info = acp::ModelInfo::new(id.clone(), "open-build 4.5".to_string());
     let agent_id = AgentId(0);
     app.agents
         .get_mut(&agent_id)
@@ -1383,7 +1380,7 @@ fn set_default_model_idempotent_when_already_current() {
     use std::sync::Arc;
     let mut app = test_app_with_agent();
     let id = acp::ModelId::new(Arc::from("grok-already"));
-    let info = acp::ModelInfo::new(id.clone(), "deepseek-build Already".to_string());
+    let info = acp::ModelInfo::new(id.clone(), "open-build Already".to_string());
     let agent_id = AgentId(0);
     app.agents
         .get_mut(&agent_id)

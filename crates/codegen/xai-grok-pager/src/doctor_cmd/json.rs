@@ -364,7 +364,7 @@ pub(super) fn terminal_name(name: TerminalName) -> &'static str {
         TerminalName::Rio => "rio",
         TerminalName::Foot => "foot",
         TerminalName::JetBrains => "jetbrains",
-        TerminalName::GrokDesktop => "deepseek-build-desktop",
+        TerminalName::GrokDesktop => "open-build-desktop",
         TerminalName::Vte => "vte",
         TerminalName::Terminator => "terminator",
         TerminalName::WindowsTerminal => "windows_terminal",

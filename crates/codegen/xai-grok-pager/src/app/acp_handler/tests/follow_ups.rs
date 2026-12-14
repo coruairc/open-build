@@ -79,10 +79,10 @@
         let params = serde_json::json!({
             "response_id": "resp-1",
             "suggestions": [{ "label": "x" }],
-            "_meta": { "deepseek-build/replayed": true },
+            "_meta": { "open-build/replayed": true },
         });
         let notif = acp::ExtNotification::new(
-            "deepseek-build/follow_ups",
+            "open-build/follow_ups",
             serde_json::value::to_raw_value(&params).unwrap().into(),
         );
         let affected = handle_ext_notification(&notif, &mut app);
@@ -101,7 +101,7 @@
         ];
         for params in bad {
             let notif = acp::ExtNotification::new(
-                "deepseek-build/follow_ups",
+                "open-build/follow_ups",
                 serde_json::value::to_raw_value(&params).unwrap().into(),
             );
             let affected = handle_ext_notification(&notif, &mut app);
@@ -218,10 +218,10 @@
         let params = serde_json::json!({
             "response_id": "resp-1",
             "suggestions": [{ "label": "x" }],
-            "_meta": { "deepseek-build/replayed": false },
+            "_meta": { "open-build/replayed": false },
         });
         let notif = acp::ExtNotification::new(
-            "deepseek-build/follow_ups",
+            "open-build/follow_ups",
             serde_json::value::to_raw_value(&params).unwrap().into(),
         );
         assert!(
@@ -239,7 +239,7 @@
             serde_json::json!({ "response_id": "r", "suggestions": [null] }),
         ] {
             let notif = acp::ExtNotification::new(
-                "deepseek-build/follow_ups",
+                "open-build/follow_ups",
                 serde_json::value::to_raw_value(&bad).unwrap().into(),
             );
             assert!(

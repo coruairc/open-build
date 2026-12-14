@@ -3,7 +3,7 @@ use xai_grok_shell::util::config::{ConsentAnswer, ConsentGate};
 
 const ACCOUNT: &str = "user@example.com";
 const NOTICE_ID: &str = "tos-2026-08";
-const TOS_URL: &str = "https://deepseek-build/legal/terms-of-service";
+const TOS_URL: &str = "https://open-build/legal/terms-of-service";
 
 fn gate() -> ConsentGate {
     ConsentGate {
@@ -105,9 +105,8 @@ fn an_answer_from_this_run_suppresses() {
 #[test]
 fn two_links_are_indexed_in_order() {
     let mut gate = gate();
-    gate.body = Some(
-        "Read [Terms](https://deepseek-build/a) and [Policy](https://deepseek-build/b).".to_owned(),
-    );
+    gate.body =
+        Some("Read [Terms](https://open-build/a) and [Policy](https://open-build/b).".to_owned());
 
     let notice = ConsentNotice::try_from_remote(&gate).expect("valid");
 
@@ -129,7 +128,7 @@ fn two_links_are_indexed_in_order() {
     );
     assert_eq!(
         notice.links,
-        vec!["https://deepseek-build/a", "https://deepseek-build/b"]
+        vec!["https://open-build/a", "https://open-build/b"]
     );
 }
 
@@ -137,11 +136,11 @@ fn two_links_are_indexed_in_order() {
 #[test]
 fn a_url_we_will_not_open_degrades_to_plain_text() {
     for url in [
-        "http://deepseek-build/a",
+        "http://open-build/a",
         // `cmd /c start` on Windows would read the tail as a second command.
-        "https://deepseek-build/a&calc",
+        "https://open-build/a&calc",
         // A percent pair is a variable to the same shell.
-        "https://deepseek-build/%USERNAME%",
+        "https://open-build/%USERNAME%",
     ] {
         let mut gate = gate();
         gate.body = Some(format!("Read [Terms]({url}) now."));
@@ -165,13 +164,12 @@ fn a_url_we_will_not_open_degrades_to_plain_text() {
 #[test]
 fn a_link_with_nothing_to_paint_is_dropped() {
     let mut gate = gate();
-    gate.body = Some(
-        "Read [ ](https://deepseek-build/a) and [Terms](https://deepseek-build/b).".to_owned(),
-    );
+    gate.body =
+        Some("Read [ ](https://open-build/a) and [Terms](https://open-build/b).".to_owned());
 
     let notice = ConsentNotice::try_from_remote(&gate).expect("valid");
 
-    assert_eq!(notice.links, vec!["https://deepseek-build/b"]);
+    assert_eq!(notice.links, vec!["https://open-build/b"]);
     // The surviving link takes index 0, so the dropped one leaves no gap for a key to fall into.
     assert_eq!(
         notice.segments,
@@ -339,13 +337,13 @@ fn an_unusable_id_refuses() {
 fn unpairable_markup_refuses() {
     for body in [
         // The byte cap can cut a link mid-url.
-        "Read our [Terms](https://deepseek-build/legal/te",
+        "Read our [Terms](https://open-build/legal/te",
         // A url holds no space, so this `)` closes the second link, not the first.
-        "Read [Terms](https://deepseek-build/a [Policy](https://deepseek-build/b) now.",
+        "Read [Terms](https://open-build/a [Policy](https://open-build/b) now.",
         // The same, with the two links flush against each other and no space to give it away.
-        "Read [Terms](https://deepseek-build/a[Policy](https://deepseek-build/b) now.",
+        "Read [Terms](https://open-build/a[Policy](https://open-build/b) now.",
         // A `]` too many desyncs the pairing and leaves the url with no `[` in front of it.
-        "[a] b](https://deepseek-build/legal/tos) applies.",
+        "[a] b](https://open-build/legal/tos) applies.",
     ] {
         let mut gate = gate();
         gate.body = Some(body.to_owned());
@@ -363,7 +361,7 @@ fn unpairable_markup_refuses() {
 fn a_url_outside_a_link_refuses() {
     let mut gate = gate();
     gate.body =
-        Some("Review the terms at https://deepseek-build/legal/tos before continuing.".to_owned());
+        Some("Review the terms at https://open-build/legal/tos before continuing.".to_owned());
 
     assert_eq!(
         ConsentNotice::try_from_remote(&gate),
@@ -376,7 +374,7 @@ fn a_url_outside_a_link_refuses() {
 #[test]
 fn a_body_that_paints_nothing_refuses() {
     for body in [
-        "[](https://deepseek-build/legal/tos)",
+        "[](https://open-build/legal/tos)",
         // Combining marks survive sanitizing and occupy no columns.
         "\u{0301}\u{0301}\u{0301}",
         // A space between them makes the row non-empty without making it readable.
@@ -397,12 +395,12 @@ fn a_body_that_paints_nothing_refuses() {
 #[test]
 fn no_body_shape_leaks_a_url_or_raw_markup() {
     let bodies = [
-        "[](https://deepseek-build/legal/tos) applies.",
-        "[note] see [AUP](https://deepseek-build/legal/aup).",
+        "[](https://open-build/legal/tos) applies.",
+        "[note] see [AUP](https://open-build/legal/aup).",
         "Read [Terms](javascript:alert(1)) now.",
-        "Read [Terms](https://deepseek-build/a&calc) now.",
+        "Read [Terms](https://open-build/a&calc) now.",
         // A `)` inside the url ends it early and leaves the rest to be painted as prose.
-        "Read [Terms](https://deepseek-build/a(b)https://evil.example) now.",
+        "Read [Terms](https://open-build/a(b)https://evil.example) now.",
     ];
 
     for body in bodies {

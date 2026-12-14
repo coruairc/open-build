@@ -1,4 +1,4 @@
-//! Reads the `deepseek-build/skills/list` and `deepseek-build/skills/toggle` answers the Skills tab shows.
+//! Reads the `open-build/skills/list` and `open-build/skills/toggle` answers the Skills tab shows.
 
 use xai_grok_shell::extensions::skills::SkillsListResponse;
 

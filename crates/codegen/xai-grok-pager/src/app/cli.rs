@@ -6,26 +6,26 @@ use std::path::PathBuf;
 /// Top-level commands for the pager binary.
 #[derive(Debug, Clone, Subcommand)]
 pub enum Command {
-    /// Run deepseek-build without the interactive UI
+    /// Run open-build without the interactive UI
     Agent(Box<AgentArgs>),
-    /// Show the configuration deepseek-build discovers for this directory
+    /// Show the configuration open-build discovers for this directory
     Inspect {
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
     },
-    /// Check terminal, clipboard, color, and input support without starting deepseek-build
+    /// Check terminal, clipboard, color, and input support without starting open-build
     Doctor(crate::doctor_cmd::DoctorArgs),
     /// Manage running leader processes
     Leader(LeaderMgmtArgs),
     /// Sign out and clear cached credentials
     Logout,
-    /// Sign in to deepseek-build
+    /// Sign in to open-build
     Login {
         /// Ignored (kept for backwards compatibility). OAuth2 is now the only auth method.
         #[arg(long, hide = true)]
         legacy: bool,
-        /// Use deepseek-build OAuth via api.deepseek.com.
+        /// Use open-build OAuth via api.deepseek.com.
         #[arg(long = "oauth", alias = "oidc", conflicts_with_all = ["device_auth"])]
         oauth: bool,
         /// Use device-code authentication for headless/remote environments.
@@ -54,7 +54,7 @@ pub enum Command {
     Usage(crate::usage_cmd::UsageArgs),
     /// Fetch and install managed configuration
     Setup {
-        /// Print the fetched configuration as JSON instead of installing it; writes nothing to ~/.deepseek-build.
+        /// Print the fetched configuration as JSON instead of installing it; writes nothing to ~/.open-build.
         #[arg(long)]
         json: bool,
     },
@@ -72,10 +72,10 @@ clipboard (containers, SSH) and your terminal does not handle OSC 52 itself
 sync with your window size.
 
 Examples:
-  deepseek-build wrap docker exec -it my-container bash
-  deepseek-build wrap kubectl exec -it my-pod -- bash
+  open-build wrap docker exec -it my-container bash
+  open-build wrap kubectl exec -it my-pod -- bash
 
-See ~/.deepseek-build/README.md for more information.
+See ~/.open-build/README.md for more information.
 ")]
     Wrap(WrapArgs),
     /// Export a session transcript as Markdown
@@ -95,17 +95,17 @@ See ~/.deepseek-build/README.md for more information.
     },
     /// Manage git worktrees
     Worktree(crate::worktree_cmd::WorktreeArgs),
-    /// Show what the deepseek-build home (~/.deepseek-build) uses on disk
+    /// Show what the open-build home (~/.open-build) uses on disk
     #[command(name = "du", visible_alias = "disk-usage")]
     DiskUsage(crate::disk_usage_cmd::DiskUsageArgs),
     /// Expose this workspace to the Computer Hub (via the leader).
     ///
-    /// Disabled by default and enabled server-side per account; set `GROK_WORKSPACE_COMMAND=1` to enable it locally for testing.
+    /// Disabled by default and enabled server-side per account; set `OPEN_BUILD_WORKSPACE_COMMAND=1` to enable it locally for testing.
     #[command(hide = true)]
     Workspace(WorkspaceMgmtArgs),
     /// Open the Agent Dashboard view at startup.
     /// The dashboard shows every session, top-level and subagents.
-    /// Disabled when `[dashboard].enabled = false` in `~/.deepseek-build/config.toml` or when the `DEEPSEEK_BUILD_AGENT_DASHBOARD=0` env var is set.
+    /// Disabled when `[dashboard].enabled = false` in `~/.open-build/config.toml` or when the `OPEN_BUILD_AGENT_DASHBOARD=0` env var is set.
     Dashboard,
 }
 /// Arguments for the `wrap` subcommand: the command to run, then its args.
@@ -121,10 +121,10 @@ pub struct WrapArgs {
     )]
     pub command: Vec<String>,
 }
-/// Targets a running leader process by PID (used by `deepseek-build leader` / `deepseek-build workspace`).
+/// Targets a running leader process by PID (used by `open-build leader` / `open-build workspace`).
 #[derive(Debug, clap::Args, Clone, Default)]
 pub struct LeaderTargetArgs {
-    /// Leader process ID from `deepseek-build leader list`.
+    /// Leader process ID from `open-build leader list`.
     #[arg(long)]
     pub pid: Option<u32>,
 }
@@ -315,7 +315,7 @@ pub struct LeaderArgs {
 #[command(
     name = xai_grok_brand::NAME,
     version = xai_grok_version::full_version(),
-    about = "deepseek-build TUI",
+    about = "open-build TUI",
     disable_version_flag = true,
     next_display_order = None,
     help_template = "\
@@ -339,9 +339,9 @@ pub struct PagerArgs {
     /// Working directory.
     #[arg(long)]
     pub cwd: Option<PathBuf>,
-    /// Use a custom leader socket path instead of the default `~/.deepseek-build/leader.sock`.
+    /// Use a custom leader socket path instead of the default `~/.open-build/leader.sock`.
     /// A local/branch build can thus run an isolated leader without colliding with the default one already running on the machine
-    /// Name it `~/.deepseek-build/leader-*.sock` to keep `deepseek-build leader list/kill` able to find it; any other location works but won't be auto-discovered
+    /// Name it `~/.open-build/leader-*.sock` to keep `open-build leader list/kill` able to find it; any other location works but won't be auto-discovered
     #[arg(
         long = "leader-socket",
         value_name = "PATH",
@@ -444,11 +444,11 @@ pub struct PagerArgs {
     pub rules: Option<String>,
     /// Compaction mode [summary|transcript|segments].
     /// `summary` adds no pointer; `transcript` points at the raw transcript; `segments` (default) persists per-segment markdown to grep.
-    /// Sets `DEEPSEEK_BUILD_COMPACTION_MODE`.
+    /// Sets `OPEN_BUILD_COMPACTION_MODE`.
     #[clap(long = "compaction-mode", value_name = "MODE", hide = true)]
     pub compaction_mode: Option<String>,
     /// Segments verbatim detail [none|minimal|balanced|verbose] (default `verbose`).
-    /// Only affects `--compaction-mode segments`. Sets `DEEPSEEK_BUILD_COMPACTION_DETAIL`.
+    /// Only affects `--compaction-mode segments`. Sets `OPEN_BUILD_COMPACTION_DETAIL`.
     #[clap(long = "compaction-detail", value_name = "DETAIL", hide = true)]
     pub compaction_detail: Option<String>,
     /// Override the agent's system prompt (compat alias: --system-prompt).
@@ -563,8 +563,8 @@ pub struct PagerArgs {
         hide = true
     )]
     pub no_memory: bool,
-    /// Run a memory flush after the headless turn (or instead of a prompt when resuming). Calls `deepseek-build/memory/flush` and waits for the flush LLM.
-    /// resuming). Calls `deepseek-build/memory/flush` and waits for the flush LLM.
+    /// Run a memory flush after the headless turn (or instead of a prompt when resuming). Calls `open-build/memory/flush` and waits for the flush LLM.
+    /// resuming). Calls `open-build/memory/flush` and waits for the flush LLM.
     /// Headless only: `/flush` as `-p` text is not a reliable flush trigger.
     #[arg(long = "memory-flush", hide = true)]
     pub memory_flush: bool,
@@ -617,7 +617,7 @@ pub struct PagerArgs {
     )]
     pub background_wait_timeout_secs: u64,
     /// Sandbox profile for filesystem and network access.
-    #[arg(long, env = "DEEPSEEK_BUILD_SANDBOX", value_name = "PROFILE")]
+    #[arg(long, env = "OPEN_BUILD_SANDBOX", value_name = "PROFILE")]
     pub sandbox: Option<String>,
     /// Session storage mode: local or writeback.
     #[arg(long = "storage-mode", value_name = "MODE", hide = true)]
@@ -661,8 +661,8 @@ pub struct PagerArgs {
     /// Fullscreen-vs-inline still follows the alt-screen policy (--no-alt-screen, [terminal] alt_screen, terminal auto-detection).
     #[arg(long = "fullscreen", conflicts_with = "minimal")]
     pub fullscreen: bool,
-    /// Write sampling events to ~/.deepseek-build/logs/sampling.jsonl.
-    #[arg(long = "log-sampling", env = "GROK_LOG_SAMPLING", hide = true)]
+    /// Write sampling events to ~/.open-build/logs/sampling.jsonl.
+    #[arg(long = "log-sampling", env = "OPEN_BUILD_LOG_SAMPLING", hide = true)]
     pub log_sampling: bool,
     /// Show the login screen even when credentials are already available.
     #[arg(long = "force-login", hide = true)]
@@ -676,7 +676,7 @@ pub struct PagerArgs {
     /// Run standalone even when leader mode is configured.
     #[arg(long, conflicts_with = "leader", hide = true)]
     pub no_leader: bool,
-    /// Initial prompt for the interactive session, e.g. `deepseek-build "fix the bug"` or `deepseek-build --worktree=feat "create this feature"`.
+    /// Initial prompt for the interactive session, e.g. `open-build "fix the bug"` or `open-build --worktree=feat "create this feature"`.
     #[arg(
         value_name = "PROMPT",
         conflicts_with_all = &["single",
@@ -847,7 +847,7 @@ impl PagerArgs {
     }
     /// Resolve the sandbox profile to apply at startup, accounting for the profile the resumed session was created with.
     /// `saved` is the resumed session's persisted profile (read once via [`Self::saved_resume_profile`]).
-    /// An explicit `--sandbox`/`DEEPSEEK_BUILD_SANDBOX` that differs from the saved profile is refused: changing a session's sandbox on resume would be unsafe.
+    /// An explicit `--sandbox`/`OPEN_BUILD_SANDBOX` that differs from the saved profile is refused: changing a session's sandbox on resume would be unsafe.
     pub fn startup_sandbox_profile(&self, saved: Option<&str>) -> SandboxStartup {
         let explicit = self.sandbox.as_deref().filter(|s| !s.is_empty());
         Self::resolve_startup_sandbox(explicit, saved.map(String::from))
@@ -941,7 +941,7 @@ impl PagerArgs {
     }
     /// The initial interactive prompt from the positional argument, trimmed.
     /// Returns `None` when no positional prompt was given or it is only whitespace.
-    /// This is the `deepseek-build "<prompt>"` launch form; the headless `-p`/`--single` path is handled separately.
+    /// This is the `open-build "<prompt>"` launch form; the headless `-p`/`--single` path is handled separately.
     pub fn initial_prompt(&self) -> Option<&str> {
         self.prompt
             .as_deref()
@@ -1237,7 +1237,7 @@ mod tests {
     #[test]
     fn leader_mgmt_list_info_kill_parse() {
         let list = PagerArgs::try_parse_from(["grok", "leader", "list", "--json"])
-            .expect("deepseek-build leader list --json");
+            .expect("open-build leader list --json");
         assert!(matches!(
             list.command,
             Some(Command::Leader(LeaderMgmtArgs {
@@ -1245,7 +1245,7 @@ mod tests {
             }))
         ));
         let info = PagerArgs::try_parse_from(["grok", "leader", "info", "--pid", "42"])
-            .expect("deepseek-build leader info --pid");
+            .expect("open-build leader info --pid");
         assert!(matches!(
             info.command,
             Some(Command::Leader(LeaderMgmtArgs {
@@ -1255,8 +1255,8 @@ mod tests {
                 },
             }))
         ));
-        let kill = PagerArgs::try_parse_from(["grok", "leader", "kill"])
-            .expect("deepseek-build leader kill");
+        let kill =
+            PagerArgs::try_parse_from(["grok", "leader", "kill"]).expect("open-build leader kill");
         assert!(matches!(
             kill.command,
             Some(Command::Leader(LeaderMgmtArgs {

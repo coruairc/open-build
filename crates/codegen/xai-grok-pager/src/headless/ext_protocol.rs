@@ -1,4 +1,4 @@
-//! Decodes the shell's `deepseek-build/*` extension notifications into the headless [`ExtEvent`] the orchestrator dispatches.
+//! Decodes the shell's `open-build/*` extension notifications into the headless [`ExtEvent`] the orchestrator dispatches.
 //! Also answers reverse `ext_method` requests with policy replies.
 //! This module owns the wire envelope shapes and the method-to-event mapping, kept out of `headless.rs`.
 
@@ -24,15 +24,13 @@ pub(crate) fn reply_headless_ext_method(args: AcpArgsBox<acp::ExtRequest>) {
     // Known methods are answered without parsing params: even a malformed request gets the policy reply rather than a dropped channel
     let response = match method {
         // The model sees the tool's NO_OPERATOR_TEXT (headless sessions are non-interactive), not the interactive "user declined" cancel text
-        "deepseek-build/ask_user_question" => {
-            ext_response_from(&AskUserQuestionExtResponse::Cancelled)
-        }
-        "deepseek-build/mcp/elicit" => {
+        "open-build/ask_user_question" => ext_response_from(&AskUserQuestionExtResponse::Cancelled),
+        "open-build/mcp/elicit" => {
             use xai_grok_tools::mcp_elicitation::McpElicitExtResponse;
             ext_response_from(&McpElicitExtResponse::Cancel)
         }
         // The model sees "Your plan has been approved. You can now start coding.".
-        "deepseek-build/exit_plan_mode" => ext_response_from(&ExitPlanModeExtResponse {
+        "open-build/exit_plan_mode" => ext_response_from(&ExitPlanModeExtResponse {
             outcome: "approved".to_string(),
             feedback: None,
         }),
@@ -106,15 +104,15 @@ pub(crate) fn handle_ext_notification(
         return decode_session_notification(method, params);
     }
     match method {
-        "deepseek-build/task_backgrounded" => decode_task_backgrounded(method, params),
-        "deepseek-build/task_completed" => decode_task_completed(method, params),
-        "deepseek-build/monitor_event" => ExtEvent::MonitorEvent,
-        "deepseek-build/leader/version_mismatch" => {
+        "open-build/task_backgrounded" => decode_task_backgrounded(method, params),
+        "open-build/task_completed" => decode_task_completed(method, params),
+        "open-build/monitor_event" => ExtEvent::MonitorEvent,
+        "open-build/leader/version_mismatch" => {
             match crate::acp::version_mismatch_banner(params) {
-                Some(banner) => tracing::warn!(%banner, "deepseek-build/leader/version_mismatch"),
+                Some(banner) => tracing::warn!(%banner, "open-build/leader/version_mismatch"),
                 None => {
                     tracing::warn!(
-                        "ignoring deepseek-build/leader/version_mismatch without usable versions"
+                        "ignoring open-build/leader/version_mismatch without usable versions"
                     )
                 }
             }
@@ -155,7 +153,7 @@ fn decode_task_backgrounded(method: &str, params: &str) -> ExtEvent {
                 tracing::error!(
                     method,
                     payload = params,
-                    "headless: deepseek-build/task_backgrounded with mismatched sessionUpdate \
+                    "headless: open-build/task_backgrounded with mismatched sessionUpdate \
                      tag; background task will not be tracked for reaping"
                 );
                 ExtEvent::None
@@ -166,7 +164,7 @@ fn decode_task_backgrounded(method: &str, params: &str) -> ExtEvent {
                 method,
                 error = %e,
                 payload = params,
-                "headless: undecodable deepseek-build/task_backgrounded notification; \
+                "headless: undecodable open-build/task_backgrounded notification; \
                  background task will not be tracked for reaping"
             );
             ExtEvent::None
@@ -203,7 +201,7 @@ fn decode_task_completed(method: &str, params: &str) -> ExtEvent {
                 tracing::error!(
                     method,
                     payload = params,
-                    "headless: deepseek-build/task_completed with mismatched sessionUpdate \
+                    "headless: open-build/task_completed with mismatched sessionUpdate \
                      tag; background task completion will not be recorded"
                 );
                 ExtEvent::None
@@ -214,7 +212,7 @@ fn decode_task_completed(method: &str, params: &str) -> ExtEvent {
                 method,
                 error = %e,
                 payload = params,
-                "headless: undecodable deepseek-build/task_completed notification; \
+                "headless: undecodable open-build/task_completed notification; \
                  background task completion will not be recorded"
             );
             ExtEvent::None
@@ -435,7 +433,7 @@ fn decode_session_notification(method: &str, params: &str) -> ExtEvent {
                     tag,
                     payload = params,
                     "headless: background-task lifecycle tag on a session notification \
-                     (expected the dedicated deepseek-build/task_backgrounded|task_completed method); \
+                     (expected the dedicated open-build/task_backgrounded|task_completed method); \
                      background tracking will not be updated"
                 );
             }

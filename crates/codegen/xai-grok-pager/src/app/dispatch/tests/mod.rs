@@ -159,8 +159,8 @@ fn test_app() -> AppView {
         agent_override: None,
         bootstrap_acp_commands: Vec::new(),
         auth_methods: vec![acp::AuthMethod::Agent(acp::AuthMethodAgent::new(
-            acp::AuthMethodId::new(xai_grok_shell::agent::auth_method::GROK_COM_METHOD_ID),
-            "deepseek-build".to_string(),
+            acp::AuthMethodId::new(xai_grok_shell::agent::auth_method::OPEN_BUILD_COM_METHOD_ID),
+            "open-build".to_string(),
         ))],
         auth_state: AuthState::Done,
         logout_pending: false,
@@ -573,7 +573,7 @@ pub(super) fn end_turn() -> Action {
         prompt_id: None,
     })
 }
-/// Plant a Build session under the process `grok_home()` (OnceLock-cached; do not rely on setting `DEEPSEEK_BUILD_HOME` mid-process).
+/// Plant a Build session under the process `grok_home()` (OnceLock-cached; do not rely on setting `OPEN_BUILD_HOME` mid-process).
 /// Caller must remove `sess_dir`.
 fn plant_local_build_session(cwd: &std::path::Path, session_id: &str) -> std::path::PathBuf {
     let home = xai_grok_shell::util::grok_home::grok_home();
@@ -693,7 +693,7 @@ fn fork_test_app() -> AppView {
     app.agents.get_mut(&AgentId(0)).unwrap().current_branch = Some("main".into());
     app
 }
-/// Build a minimal `AcpArgs<acp::ExtRequest>` for an `deepseek-build/ask_user_question` ext-method request.
+/// Build a minimal `AcpArgs<acp::ExtRequest>` for an `open-build/ask_user_question` ext-method request.
 /// Returns the args and the receiver half of the response oneshot so the test can assert the handler completes the ACP roundtrip.
 fn make_ask_user_question_args(
     tool_call_id: &str,
@@ -722,7 +722,7 @@ fn make_ask_user_question_args(
     };
     let (tx, rx) = tokio::sync::oneshot::channel();
     let ext = acp::ExtRequest::new(
-        "deepseek-build/ask_user_question",
+        "open-build/ask_user_question",
         serde_json::value::to_raw_value(&req)
             .expect("serialize AskUserQuestionExtRequest")
             .into(),

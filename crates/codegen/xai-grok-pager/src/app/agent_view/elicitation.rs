@@ -1,4 +1,4 @@
-//! The MCP elicitation card (`deepseek-build/mcp/elicit`): routes key, mouse, and paste input and resolves accept, decline, and cancel.
+//! The MCP elicitation card (`open-build/mcp/elicit`): routes key, mouse, and paste input and resolves accept, decline, and cancel.
 //! Also promotes the next pending request when a card closes, and stashes and restores the composer draft.
 
 use super::AgentView;
@@ -501,7 +501,7 @@ impl AgentView {
     }
 }
 
-/// deepseek-build's own notice quotes only the characters an MCP catalog name allows.
+/// open-build's own notice quotes only the characters an MCP catalog name allows.
 /// Quotes, spaces, and url punctuation from a configured name could otherwise reshape the notice or become a link.
 fn notice_server_name(server: &str) -> String {
     let name: String = server

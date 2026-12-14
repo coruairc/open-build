@@ -2193,7 +2193,7 @@ fn is_restricted_tier_classification() {
 fn apply_auth_meta_clears_gate_on_subscription() {
     let mut app = test_app();
     app.gate = Some(xai_grok_login::GateInfo {
-        message: "Subscribe to use deepseek-build".into(),
+        message: "Subscribe to use open-build".into(),
         url: Some("https://api.deepseek.com/deepseek?referrer=grok-build".into()),
         label: None,
     });
@@ -2818,8 +2818,8 @@ fn consent_pending_app() -> AppView {
                 },
             ],
             links: vec![
-                "https://deepseek-build/legal/tos".to_string(),
-                "https://deepseek-build/legal/aup".to_string(),
+                "https://open-build/legal/tos".to_string(),
+                "https://open-build/legal/aup".to_string(),
             ],
             accept_label: "Accept".to_string(),
         },

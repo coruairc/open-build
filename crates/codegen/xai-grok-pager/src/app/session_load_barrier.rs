@@ -343,7 +343,7 @@ mod tests {
         }))
     }
     fn ext_session_update_raw(params: serde_json::Value) -> AcpClientMessage {
-        ext_notification("deepseek-build/session/update", params)
+        ext_notification("open-build/session/update", params)
     }
     fn ext_notification(method: &str, params: serde_json::Value) -> AcpClientMessage {
         let (tx, _rx) = tokio::sync::oneshot::channel();
@@ -817,7 +817,7 @@ mod tests {
             AcpLoadBacklog::LiveHead
         );
         let ext_notif_replay = ext_notification(
-            "deepseek-build/session_notification",
+            "open-build/session_notification",
             json!({
                 "sessionId": "s",
                 "update": { "sessionUpdate": "agent_message_chunk" },
@@ -829,7 +829,7 @@ mod tests {
             AcpLoadBacklog::ReplayHead
         );
         let other_method = ext_notification(
-            "deepseek-build/task_completed",
+            "open-build/task_completed",
             json!({ "sessionId": "s", "taskId": "t" }),
         );
         assert_eq!(

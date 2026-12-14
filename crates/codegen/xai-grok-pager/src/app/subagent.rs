@@ -353,7 +353,7 @@ struct SubagentMetaSlice {
     worktree_path: Option<String>,
 }
 
-/// deepseek-build home for the replay path (overridable in tests).
+/// open-build home for the replay path (overridable in tests).
 #[cfg(not(test))]
 fn effective_grok_home() -> std::path::PathBuf {
     xai_grok_shell::util::grok_home::grok_home()
@@ -361,19 +361,19 @@ fn effective_grok_home() -> std::path::PathBuf {
 
 #[cfg(test)]
 thread_local! {
-    static REPLAY_DEEPSEEK_BUILD_HOME: std::cell::RefCell<Option<std::path::PathBuf>> =
+    static REPLAY_OPEN_BUILD_HOME: std::cell::RefCell<Option<std::path::PathBuf>> =
         const { std::cell::RefCell::new(None) };
 }
 
 /// Override grok home for disk-replay unit tests (thread-local).
 #[cfg(test)]
 pub(crate) fn set_replay_grok_home_for_tests(home: Option<std::path::PathBuf>) {
-    REPLAY_DEEPSEEK_BUILD_HOME.with(|h| *h.borrow_mut() = home);
+    REPLAY_OPEN_BUILD_HOME.with(|h| *h.borrow_mut() = home);
 }
 
 #[cfg(test)]
 fn effective_grok_home() -> std::path::PathBuf {
-    if let Some(home) = REPLAY_DEEPSEEK_BUILD_HOME.with(|h| h.borrow().clone()) {
+    if let Some(home) = REPLAY_OPEN_BUILD_HOME.with(|h| h.borrow().clone()) {
         return home;
     }
     xai_grok_shell::util::grok_home::grok_home()

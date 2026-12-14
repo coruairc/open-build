@@ -1,6 +1,6 @@
 //! `/agent`: pick an agent interactively, or switch straight to a named one.
 //!
-//! The shell can swap a session's agent in place (`deepseek-build/session/switch_agent`), so the
+//! The shell can swap a session's agent in place (`open-build/session/switch_agent`), so the
 //! switch keeps the UI, model, permissions, and history. The pager falls back to a relaunch
 //! (`--resume <id> --agent <name>`) when the shell refuses or does not implement the method.
 //! Either way it refuses while a turn is running or cancelling so the swap never races a turn.

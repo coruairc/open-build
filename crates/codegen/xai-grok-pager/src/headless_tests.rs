@@ -45,7 +45,7 @@ fn reap_request_for_task_kills_with_session_scope() {
     let session_id = acp::SessionId::new("sess-1");
     let work = super::BackgroundWork::Task("task-42".into());
     let request = super::reap_request_for_work(&work, &session_id).unwrap();
-    assert_eq!(request.method.as_ref(), "deepseek-build/task/kill");
+    assert_eq!(request.method.as_ref(), "open-build/task/kill");
     let params: serde_json::Value = serde_json::from_str(request.params.get()).unwrap();
     assert_eq!(
         params.get("sessionId").and_then(|v| v.as_str()),
@@ -71,7 +71,7 @@ fn numeric_task_id_is_decoded_tracked_and_reaped() {
     let raw = serde_json::value::to_raw_value(&payload).unwrap();
     let (tx, _rx) = tokio::sync::oneshot::channel();
     let notif = xai_acp_lib::AcpArgs {
-        request: acp::ExtNotification::new("deepseek-build/task_backgrounded", raw.into()),
+        request: acp::ExtNotification::new("open-build/task_backgrounded", raw.into()),
         response_tx: tx,
     }
     .boxed();
@@ -86,7 +86,7 @@ fn numeric_task_id_is_decoded_tracked_and_reaped() {
     );
     let session_id = acp::SessionId::new("sess-1");
     let request = super::reap_request_for_work(&work, &session_id).unwrap();
-    assert_eq!(request.method.as_ref(), "deepseek-build/task/kill");
+    assert_eq!(request.method.as_ref(), "open-build/task/kill");
     let params: serde_json::Value = serde_json::from_str(request.params.get()).unwrap();
     assert_eq!(params.get("taskId").and_then(|v| v.as_str()), Some("4242"));
     assert_eq!(
@@ -104,7 +104,7 @@ fn reap_request_for_subagent_cancels_with_typed_id() {
     let session_id = acp::SessionId::new("sess-1");
     let work = super::BackgroundWork::Subagent("sub-7".into());
     let request = super::reap_request_for_work(&work, &session_id).unwrap();
-    assert_eq!(request.method.as_ref(), "deepseek-build/subagent/cancel");
+    assert_eq!(request.method.as_ref(), "open-build/subagent/cancel");
     let params: serde_json::Value = serde_json::from_str(request.params.get()).unwrap();
     assert_eq!(
         params.get("subagentId").and_then(|v| v.as_str()),
@@ -124,7 +124,7 @@ fn drain_records_task_backgrounded_delivered_at_exit() {
     let (resp_tx, _resp_rx) = tokio::sync::oneshot::channel();
     tx.send(xai_acp_lib::AcpClientMessage::ExtNotification(
         xai_acp_lib::AcpArgs {
-            request: acp::ExtNotification::new("deepseek-build/task_backgrounded", raw.into()),
+            request: acp::ExtNotification::new("open-build/task_backgrounded", raw.into()),
             response_tx: resp_tx,
         },
     ))
@@ -379,10 +379,7 @@ async fn worktree_create_opens_session_at_worktree_subdirectory() {
     let Some((method, params)) = log.ext.first() else {
         panic!("expected an ext call: {:?}", log.ext);
     };
-    assert_eq!(
-        method,
-        "deepseek-build/git/worktree/create_from_worktree_sync"
-    );
+    assert_eq!(method, "open-build/git/worktree/create_from_worktree_sync");
     assert_eq!(
         params.get("sourceWorktreePath").and_then(|v| v.as_str()),
         Some(launch_cwd.to_string_lossy().as_ref())
@@ -484,7 +481,7 @@ async fn worktree_create_then_session_failure_names_the_orphaned_worktree() {
 
     assert!(err.contains("agent refused"), "{err}");
     assert!(err.contains(&wt_root.path().display().to_string()), "{err}");
-    assert!(err.contains("deepseek-build worktree rm"), "{err}");
+    assert!(err.contains("open-build worktree rm"), "{err}");
 }
 
 #[tokio::test]
@@ -514,7 +511,7 @@ async fn worktree_resume_loads_reported_session_without_re_restoring_code() {
     let Some((method, params)) = log.ext.first() else {
         panic!("expected an ext call: {:?}", log.ext);
     };
-    assert_eq!(method, "deepseek-build/git/worktree/resume_session");
+    assert_eq!(method, "open-build/git/worktree/resume_session");
     assert_eq!(
         params.get("sessionId").and_then(|v| v.as_str()),
         Some("orig")
@@ -541,7 +538,7 @@ async fn worktree_resume_loads_reported_session_without_re_restoring_code() {
     let meta = meta.as_ref().unwrap();
     assert_eq!(meta.get("noReplay").and_then(|v| v.as_bool()), Some(true));
     assert!(
-        meta.get("deepseek-build/restore_code").is_none(),
+        meta.get("open-build/restore_code").is_none(),
         "load must not request code restore a second time"
     );
     assert!(log.new_sessions.is_empty());
@@ -1011,7 +1008,7 @@ fn handler_answers_ext_method_instead_of_dropping() {
     let raw = serde_json::value::to_raw_value(&serde_json::json!({})).unwrap();
     let (tx, mut rx) = tokio::sync::oneshot::channel();
     let msg = xai_acp_lib::AcpClientMessage::ExtMethod(xai_acp_lib::AcpArgs {
-        request: acp::ExtRequest::new("deepseek-build/ask_user_question", raw.into()),
+        request: acp::ExtRequest::new("open-build/ask_user_question", raw.into()),
         response_tx: tx,
     });
     let mut emitter = super::HeadlessEmitter::new(super::OutputFormat::Json, false);

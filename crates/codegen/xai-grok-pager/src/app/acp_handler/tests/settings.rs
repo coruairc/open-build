@@ -203,7 +203,7 @@
         app.current_ui.permission_mode = Some("ask".into());
 
         let killswitch = acp::ExtNotification::new(
-            "deepseek-build/settings/update",
+            "open-build/settings/update",
             serde_json::value::to_raw_value(
                 &serde_json::json!({ "auto_permission_mode_enabled": false }),
             )
@@ -238,7 +238,7 @@
         app.agents.get_mut(&AgentId(2)).unwrap().session.yolo_mode = true;
 
         let killswitch = acp::ExtNotification::new(
-            "deepseek-build/settings/update",
+            "open-build/settings/update",
             serde_json::value::to_raw_value(
                 &serde_json::json!({ "auto_permission_mode_enabled": false }),
             )
@@ -257,7 +257,7 @@
         let mut notified_sessions = Vec::new();
         while let Ok(msg) = rx.try_recv() {
             if let xai_acp_lib::AcpAgentMessage::ExtNotification(args) = msg {
-                if args.request.method.as_ref() != "deepseek-build/yolo_mode_changed" {
+                if args.request.method.as_ref() != "open-build/yolo_mode_changed" {
                     continue;
                 }
                 let params: serde_json::Value =
@@ -304,7 +304,7 @@
         app.default_yolo = false;
 
         let apply_yolo = acp::ExtNotification::new(
-            "deepseek-build/settings/update",
+            "open-build/settings/update",
             serde_json::value::to_raw_value(&serde_json::json!({
                 "permission_mode": "always-approve",
             }))
@@ -336,7 +336,7 @@
         app.auto_mode_gate = true;
 
         let unrelated = acp::ExtNotification::new(
-            "deepseek-build/settings/update",
+            "open-build/settings/update",
             serde_json::value::to_raw_value(&serde_json::json!({
                 "show_resolved_model": true,
             }))
@@ -371,7 +371,7 @@
         app.current_ui.permission_mode = Some("sentinel-not-a-mode".into());
 
         let push = acp::ExtNotification::new(
-            "deepseek-build/settings/update",
+            "open-build/settings/update",
             serde_json::value::to_raw_value(&serde_json::json!({
                 "permission_mode": "always-approve",
             }))
@@ -492,7 +492,7 @@
         app.subagent_model_inheritance.other_tiers.remote = Some(true);
         let push = |params: serde_json::Value| {
             acp::ExtNotification::new(
-                "deepseek-build/settings/update",
+                "open-build/settings/update",
                 serde_json::value::to_raw_value(&params).unwrap().into(),
             )
         };

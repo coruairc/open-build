@@ -1,4 +1,4 @@
-//! `deepseek-build models` subcommand.
+//! `open-build models` subcommand.
 
 use anyhow::Result;
 use tokio_util::sync::CancellationToken;

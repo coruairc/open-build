@@ -176,14 +176,14 @@ fn doctor_planning_opens_refuses_remote_and_rejects_stale_identity() {
         TaskResult::DoctorFixPlanned {
             target: target.clone(),
             result: Ok(crate::app::actions::DoctorPlanningOutcome::RunLocally(
-                "deepseek-build doctor fix ssh-wrap".to_owned(),
+                "open-build doctor fix ssh-wrap".to_owned(),
             )),
         },
         &mut app,
     );
     assert!(
         last_system_text(&app, id)
-            .contains("On your local computer, run: deepseek-build doctor fix ssh-wrap")
+            .contains("On your local computer, run: open-build doctor fix ssh-wrap")
     );
 
     app.agents
@@ -571,7 +571,7 @@ fn wrap_host_image_request_eligible_covers_full_miss_and_attachment_error_only()
     use crate::app::actions::{ClipboardPasteCompletion, ClipboardPasteFailure};
 
     // A clean empty miss and a remote read *error* both fall through to the wrap host-image request
-    // That request is how `deepseek-build wrap` pastes images over headless SSH
+    // That request is how `open-build wrap` pastes images over headless SSH
     assert!(wrap_host_image_request_eligible(
         ClipboardPasteCompletion::FullMiss
     ));
@@ -958,7 +958,7 @@ fn confirmation_required_builds_plugins_confirmation_with_confirmed_true() {
     }
 }
 
-/// Regression: a failed `deepseek-build/subagent/cancel` RPC must NOT finalize the row; the subagent may still be running.
+/// Regression: a failed `open-build/subagent/cancel` RPC must NOT finalize the row; the subagent may still be running.
 /// Only a shell response of "nothing live" finalizes it.
 #[test]
 fn kill_rpc_failure_does_not_finalize_but_nothing_live_does() {
@@ -1239,7 +1239,7 @@ fn switch_model_complete_success_updates_model_and_pushes_message() {
         .available
         .insert(
             model_id.clone(),
-            acp::ModelInfo::new(model_id.clone(), "deepseek-build 4.5".to_string()),
+            acp::ModelInfo::new(model_id.clone(), "open-build 4.5".to_string()),
         );
     app.agents
         .get_mut(&id)
@@ -1286,7 +1286,7 @@ fn switch_model_complete_skips_message_and_persist_when_unchanged() {
     let agent = app.agents.get_mut(&id).unwrap();
     agent.session.models.available.insert(
         model_id.clone(),
-        acp::ModelInfo::new(model_id.clone(), "deepseek-build 4.5".to_string()),
+        acp::ModelInfo::new(model_id.clone(), "open-build 4.5".to_string()),
     );
     agent.session.models.current = Some(model_id.clone());
     agent.session.models.reasoning_effort = None;
@@ -1407,7 +1407,7 @@ fn switch_to_non_reasoning_model_clears_persisted_effort() {
         .available
         .insert(
             model_id.clone(),
-            acp::ModelInfo::new(model_id.clone(), "deepseek-build".to_string()),
+            acp::ModelInfo::new(model_id.clone(), "open-build".to_string()),
         );
     app.agents
         .get_mut(&id)
@@ -1672,12 +1672,12 @@ fn same_agent_type_switch_no_modal() {
     let agent = app.agents.get_mut(&id).unwrap();
     agent.session.models.available.insert(
         model_a.clone(),
-        acp::ModelInfo::new(model_a.clone(), "deepseek-build A".to_string()),
+        acp::ModelInfo::new(model_a.clone(), "open-build A".to_string()),
     );
     agent.session.models.set_current(model_a, None);
     agent.session.models.available.insert(
         model_b.clone(),
-        acp::ModelInfo::new(model_b.clone(), "deepseek-build B".to_string()),
+        acp::ModelInfo::new(model_b.clone(), "open-build B".to_string()),
     );
     agent.session.model_switch_pending = true;
 

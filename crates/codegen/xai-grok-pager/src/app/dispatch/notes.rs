@@ -394,7 +394,7 @@ pub(crate) struct BtwImageEncode {
     pub skipped_display_numbers: Vec<usize>,
 }
 
-/// Encode composer images into `deepseek-build/btw` content blocks.
+/// Encode composer images into `open-build/btw` content blocks.
 /// `blocks: None` keeps the text-only wire. `omitted` is how many attachments did not encode.
 /// Caller unlinks the image files after this returns.
 pub(crate) fn encode_btw_images(
@@ -494,7 +494,7 @@ pub(super) fn dispatch_send_recap(app: &mut AppView, auto: bool) -> Vec<Effect> 
     };
 
     // The shell is authoritative (remote settings, config, env)
-    // Skip client requests entirely when the feature is off so we never hit `deepseek-build/recap`
+    // Skip client requests entirely when the feature is off so we never hit `open-build/recap`
     if !app.session_recap_available {
         if !auto {
             agent.show_toast("Session recap is not enabled");

@@ -1080,7 +1080,7 @@ pub(super) fn dispatch_send_prompt_submission(
         return effects;
     } else {
         // Server-authoritative immediate send (plain prompt only)
-        // The agent appends it to its authoritative `pending_inputs` (turn starts never overlap) and drives the drain via `deepseek-build/queue/changed`
+        // The agent appends it to its authoritative `pending_inputs` (turn starts never overlap) and drives the drain via `open-build/queue/changed`
         // So the chips are cleared ONLY when the suggestion actually sends or enqueues
         agent.release_hook_block_hold();
         if is_follow_up && agent.session.session_id.is_some() {
@@ -1431,7 +1431,7 @@ pub(super) fn handle_prompt_response(
                     }
                 }
                 // This prompt's RPC resolved without becoming the running turn (removed, cancelled, rewound)
-                // Retire its optimistic echo so a later `deepseek-build/queue/changed` broadcast can't re-pin a stale placeholder and reorder the queue
+                // Retire its optimistic echo so a later `open-build/queue/changed` broadcast can't re-pin a stale placeholder and reorder the queue
                 if let Some(sid) = agent.session.session_id.as_ref().map(|s| s.0.to_string()) {
                     retire_optimistic_echo(
                         &mut app.optimistic_prompt_echoes,
@@ -1736,7 +1736,7 @@ pub(super) fn handle_prompt_response(
                 // For body-only protocols (Warp, iTerm2/OSC 9), emit_notification folds the title into the body automatically
                 let notif_title = session_name
                     .map(|s| s.to_string())
-                    .unwrap_or_else(|| "deepseek-build".into());
+                    .unwrap_or_else(|| "open-build".into());
 
                 app.deferred_notification = Some((
                     NotificationEvent {

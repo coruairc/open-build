@@ -20,7 +20,7 @@ use xai_fast_worktree::{
 const SCHEMA_VERSION: u32 = 2;
 fn disk_usage_after_help() -> String {
     format!(
-        "Lists every top-level directory in the deepseek-build home, largest first, then every \
+        "Lists every top-level directory in the open-build home, largest first, then every \
 worktree under `worktrees/` and `worktree_pool/` with its size, age, and label. To reclaim space, preview a sweep with \
 `{cmd} worktree gc --max-age 7d --dry-run`: without `--max-age`, gc expires nothing, it \
 visits only worktrees the registry tracks, and it keeps a worktree whose work \

@@ -971,7 +971,7 @@ pub(super) fn handle_skills_toggle_done(
             }
         }
     }
-    // The toggle effect already called deepseek-build/skills/refresh-baseline
+    // The toggle effect already called open-build/skills/refresh-baseline
     // That triggers the session to reload skills and push an AvailableCommandsUpdate notification with the updated list
     vec![]
 }

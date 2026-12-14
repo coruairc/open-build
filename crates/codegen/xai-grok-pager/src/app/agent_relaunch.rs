@@ -1,7 +1,7 @@
 //! Relaunch the pager into the same session under a different agent.
 //!
 //! This is the **fallback** for `/agent`: the shell normally swaps the harness in place
-//! (`deepseek-build/session/switch_agent`). When the swap is unavailable or fails, the event loop
+//! (`open-build/session/switch_agent`). When the swap is unavailable or fails, the event loop
 //! quits, the terminal is restored, and this module re-execs the binary with
 //! `--resume <session> --agent <name>`; the new process replays the conversation under the
 //! requested agent.
@@ -17,7 +17,7 @@ use super::screen_mode_relaunch::flag_takes_value;
 
 /// Internal marker set on the re-exec so the new process can show a one-line "switched" notice.
 /// Read and removed exactly once at startup by [`take_agent_switch_env_override`]; not a user interface.
-pub(crate) const AGENT_SWITCH_ENV: &str = "DEEPSEEK_BUILD_AGENT_SWITCH";
+pub(crate) const AGENT_SWITCH_ENV: &str = "OPEN_BUILD_AGENT_SWITCH";
 
 /// Build argv (without the binary name) that resumes `session_id` under `agent_name`.
 ///
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn minimal_argv_is_resume_then_agent() {
-        let out = build_agent_relaunch_args(args(&["deepseek-build"]), "sid-1", "explore");
+        let out = build_agent_relaunch_args(args(&["open-build"]), "sid-1", "explore");
         assert_eq!(as_strs(&out), ["--resume", "sid-1", "--agent", "explore"]);
     }
 
@@ -227,7 +227,7 @@ mod tests {
     fn preserves_unrelated_flags_and_values() {
         let out = build_agent_relaunch_args(
             args(&[
-                "deepseek-build",
+                "open-build",
                 "--model",
                 "deepseek-v4-pro",
                 "--minimal",
@@ -254,8 +254,8 @@ mod tests {
     #[test]
     fn replaces_old_agent_in_both_forms() {
         for old in [
-            vec!["deepseek-build", "--agent", "plan", "--effort", "high"],
-            vec!["deepseek-build", "--agent=plan", "--effort", "high"],
+            vec!["open-build", "--agent", "plan", "--effort", "high"],
+            vec!["open-build", "--agent=plan", "--effort", "high"],
         ] {
             let out = build_agent_relaunch_args(old, "sid-2", "explore");
             assert_eq!(
@@ -270,17 +270,17 @@ mod tests {
     #[test]
     fn drops_prior_session_selection_and_prompt() {
         for old in [
-            vec!["deepseek-build", "--resume", "old", "--agent", "plan"],
-            vec!["deepseek-build", "-r", "old"],
-            vec!["deepseek-build", "--session-id", "old"],
-            vec!["deepseek-build", "--resume=old"],
-            vec!["deepseek-build", "--continue"],
-            vec!["deepseek-build", "-c"],
-            vec!["deepseek-build", "--fork-session"],
-            vec!["deepseek-build", "--restore-code"],
-            vec!["deepseek-build", "--worktree", "wt"],
-            vec!["deepseek-build", "--", "fix the bug"],
-            vec!["deepseek-build", "fix the bug"],
+            vec!["open-build", "--resume", "old", "--agent", "plan"],
+            vec!["open-build", "-r", "old"],
+            vec!["open-build", "--session-id", "old"],
+            vec!["open-build", "--resume=old"],
+            vec!["open-build", "--continue"],
+            vec!["open-build", "-c"],
+            vec!["open-build", "--fork-session"],
+            vec!["open-build", "--restore-code"],
+            vec!["open-build", "--worktree", "wt"],
+            vec!["open-build", "--", "fix the bug"],
+            vec!["open-build", "fix the bug"],
         ] {
             let label = format!("{old:?}");
             let out = build_agent_relaunch_args(old, "sid-3", "explore");

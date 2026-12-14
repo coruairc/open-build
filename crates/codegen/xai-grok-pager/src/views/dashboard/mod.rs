@@ -78,12 +78,12 @@ pub fn overlay_cycle_order(
         .collect()
 }
 
-/// The env override wins (`DEEPSEEK_BUILD_AGENT_DASHBOARD=0` turns the dashboard off; no other
+/// The env override wins (`OPEN_BUILD_AGENT_DASHBOARD=0` turns the dashboard off; no other
 /// name is read), else the persisted `[dashboard].enabled` flag (default `true`).
 /// The slash command and CLI subcommand check this before opening; on `false` they print a toast and stay where they are.
 /// `var_os` avoids the per-call allocation of `var`.
 pub fn dashboard_enabled() -> bool {
-    if std::env::var_os("DEEPSEEK_BUILD_AGENT_DASHBOARD")
+    if std::env::var_os("OPEN_BUILD_AGENT_DASHBOARD")
         .as_deref()
         .is_some_and(|v| v == std::ffi::OsStr::new("0"))
     {
@@ -109,27 +109,27 @@ mod tests {
     use super::*;
 
     /// Minimal mode always points at `/resume`: the dashboard is refused there no matter what the feature flag says, so the hint must not depend on it.
-    /// Runs under the same serial key as the other `DEEPSEEK_BUILD_AGENT_DASHBOARD` env-mutating tests.
-    #[serial_test::serial(DEEPSEEK_BUILD_AGENT_DASHBOARD)]
+    /// Runs under the same serial key as the other `OPEN_BUILD_AGENT_DASHBOARD` env-mutating tests.
+    #[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
     #[test]
     fn switch_hint_minimal_is_resume_even_with_dashboard_disabled() {
         // SAFETY: the test temporarily mutates a process-wide env var.
         // `serial_test`'s lock ensures no other test marked with the same
         // key reads it concurrently.
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT_DASHBOARD", "0") };
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT_DASHBOARD", "0") };
         assert_eq!(session_switch_hint_command(true), Some("/resume"));
-        unsafe { std::env::remove_var("DEEPSEEK_BUILD_AGENT_DASHBOARD") };
+        unsafe { std::env::remove_var("OPEN_BUILD_AGENT_DASHBOARD") };
     }
 
-    /// The pre-rebrand `GROK_AGENT_DASHBOARD` name is ignored: only the
+    /// The pre-rebrand `OPEN_BUILD_AGENT_DASHBOARD` name is ignored: only the
     /// branded variable can turn the dashboard off.
-    #[serial_test::serial(DEEPSEEK_BUILD_AGENT_DASHBOARD)]
+    #[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
     #[test]
     fn legacy_agent_dashboard_env_is_ignored() {
         // SAFETY: see above.
-        unsafe { std::env::set_var("GROK_AGENT_DASHBOARD", "0") };
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT_DASHBOARD", "0") };
         let with_legacy = dashboard_enabled();
-        unsafe { std::env::remove_var("GROK_AGENT_DASHBOARD") };
+        unsafe { std::env::remove_var("OPEN_BUILD_AGENT_DASHBOARD") };
         assert_eq!(
             with_legacy,
             dashboard_enabled(),
@@ -140,13 +140,13 @@ mod tests {
     /// Outside minimal the hint mirrors the dashboard flag.
     /// `None` when the env override disables it (the tip would name a refused command), otherwise whatever `dashboard_enabled()` says.
     /// The second assert checks consistency, not a fixed value, so the test doesn't depend on the machine's persisted `[dashboard].enabled`.
-    #[serial_test::serial(DEEPSEEK_BUILD_AGENT_DASHBOARD)]
+    #[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
     #[test]
     fn switch_hint_non_minimal_follows_dashboard_flag() {
-        // SAFETY: see above; serialized on the DEEPSEEK_BUILD_AGENT_DASHBOARD key
-        unsafe { std::env::set_var("DEEPSEEK_BUILD_AGENT_DASHBOARD", "0") };
+        // SAFETY: see above; serialized on the OPEN_BUILD_AGENT_DASHBOARD key
+        unsafe { std::env::set_var("OPEN_BUILD_AGENT_DASHBOARD", "0") };
         assert_eq!(session_switch_hint_command(false), None);
-        unsafe { std::env::remove_var("DEEPSEEK_BUILD_AGENT_DASHBOARD") };
+        unsafe { std::env::remove_var("OPEN_BUILD_AGENT_DASHBOARD") };
         assert_eq!(
             session_switch_hint_command(false),
             dashboard_enabled().then_some("/dashboard")

@@ -3078,7 +3078,7 @@ fn picker_long_description_wraps_to_multiple_lines() {
         category: SettingCategory::Privacy,
         owner: SettingOwner::Shared,
         label: "Coding data sharing",
-        description: "Controls whether deepseek-build may retain and train on coding data.",
+        description: "Controls whether open-build may retain and train on coding data.",
         keywords: &["test"],
         kind: SettingKind::Enum {
             default: "opt-out",
@@ -3086,7 +3086,7 @@ fn picker_long_description_wraps_to_multiple_lines() {
                 EnumChoice {
                     canonical: "opt-in",
                     display: "Opt in",
-                    description: "Allow deepseek-build to retain and use coding session data for training and product improvement.",
+                    description: "Allow open-build to retain and use coding session data for training and product improvement.",
                 },
                 EnumChoice {
                     canonical: "opt-out",
@@ -3141,7 +3141,7 @@ fn picker_long_description_wraps_to_multiple_lines() {
         "choice 0 line 1 must contain the `·` separator, got: {r3:?}"
     );
     assert!(
-        r3.contains("Allow deepseek-build"),
+        r3.contains("Allow open-build"),
         "choice 0 line 1 must start the description, got: {r3:?}"
     );
 
@@ -3178,7 +3178,7 @@ fn picker_long_description_wraps_to_multiple_lines() {
     );
     for word in [
         "Allow",
-        "deepseek-build",
+        "open-build",
         "retain",
         "session",
         "training",
@@ -3337,7 +3337,7 @@ fn picker_multi_line_choice_hit_rect_spans_all_lines() {
         category: SettingCategory::Privacy,
         owner: SettingOwner::Shared,
         label: "Coding data sharing",
-        description: "Controls whether deepseek-build may retain coding data.",
+        description: "Controls whether open-build may retain coding data.",
         keywords: &["test"],
         kind: SettingKind::Enum {
             default: "opt-in",
@@ -3345,7 +3345,7 @@ fn picker_multi_line_choice_hit_rect_spans_all_lines() {
                 EnumChoice {
                     canonical: "opt-in",
                     display: "Opt in",
-                    description: "Allow deepseek-build to retain and use coding session data for training and product improvement.",
+                    description: "Allow open-build to retain and use coding session data for training and product improvement.",
                 },
                 EnumChoice {
                     canonical: "opt-out",
@@ -5617,7 +5617,7 @@ fn docs_footer_tip_is_centered() {
     );
 
     // SHORT path: width that fits SHORT but not LONG.
-    // SHORT is "Tip · Ask deepseek-build to change a setting" (44 cells); LONG is 88 cells. width=60 lands in the SHORT band.
+    // SHORT is "Tip · Ask open-build to change a setting" (44 cells); LONG is 88 cells. width=60 lands in the SHORT band.
     let (row_short, tip_start_short, trailing_short) = render(60);
     assert!(
         row_short.contains("change a setting"),
@@ -5665,7 +5665,7 @@ fn tip_line_has_blank_row_above() {
     let mut tip_y: Option<u16> = None;
     for y in 0..area.height {
         let txt = buf_row_text(&buf, y, area.x, area.width);
-        if txt.contains("Tip") && txt.contains("Ask deepseek-build") {
+        if txt.contains("Tip") && txt.contains("Ask open-build") {
             tip_y = Some(y);
             break;
         }
@@ -6271,7 +6271,7 @@ fn consent_chooser_drops_tip_and_reset() {
     let mut consent = enter_picker_for("coding_data_sharing");
     let text = screen(&mut consent);
     assert!(
-        !text.contains("Ask deepseek-build"),
+        !text.contains("Ask open-build"),
         "consent chooser must not render the docs tip:\n{text}"
     );
     assert!(
@@ -6300,7 +6300,7 @@ fn consent_chooser_drops_tip_and_reset() {
     let mut ordinary = enter_picker_for("theme");
     let text = screen(&mut ordinary);
     assert!(
-        text.contains("d reset") && text.contains("Ask deepseek-build"),
+        text.contains("d reset") && text.contains("Ask open-build"),
         "ordinary pickers keep the tip and the reset hint:\n{text}"
     );
     assert!(

@@ -3,7 +3,7 @@ use crate::glyphs::sanitize_toast_message;
 
 fn expected_banner(client: &str, leader: &str) -> String {
     sanitize_toast_message(&format!(
-        "⚠ Version mismatch: client {client}, leader {leader}. Restart deepseek-build to match"
+        "⚠ Version mismatch: client {client}, leader {leader}. Restart open-build to match"
     ))
     .into_owned()
 }

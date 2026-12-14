@@ -64,7 +64,7 @@ mod tests {
         let prompt = Rect::new(0, 4, 40, 2);
         let mut buf = Buffer::empty(area);
         let long = crate::app::link_opener::browser_unavailable_line(
-            "https://deepseek-build/legal/terms-of-service",
+            "https://open-build/legal/terms-of-service",
             false,
         );
 
@@ -76,7 +76,7 @@ mod tests {
             "narrow width must truncate with ellipsis: {long_row:?}"
         );
         assert!(
-            long_row.contains("https://deepseek-build"),
+            long_row.contains("https://open-build"),
             "URL-first message should keep the URL prefix under truncation: {long_row:?}"
         );
         assert!(

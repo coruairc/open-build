@@ -429,14 +429,14 @@ impl PendingAction {
         Instant::now() >= self.expires_at
     }
 }
-/// Cap for the `GROK_ESC_DOUBLE_PRESS_MS` override; the pty_e2e suite sets exactly this value.
+/// Cap for the `OPEN_BUILD_ESC_DOUBLE_PRESS_MS` override; the pty_e2e suite sets exactly this value.
 pub const ESC_DOUBLE_PRESS_TEST_MS: u64 = 60_000;
-/// Idle-Esc double-press confirm window, `GROK_ESC_DOUBLE_PRESS_MS`-overridable (read once, bounded).
+/// Idle-Esc double-press confirm window, `OPEN_BUILD_ESC_DOUBLE_PRESS_MS`-overridable (read once, bounded).
 /// The override exists for tests: a loaded pty_e2e shard's render round-trip between the presses can outlast the 800ms default and expire the arm.
 pub(crate) fn esc_double_press_ttl() -> Duration {
     use std::sync::OnceLock;
     static TTL: OnceLock<Duration> = OnceLock::new();
-    *TTL.get_or_init(|| parse_esc_ttl(std::env::var("GROK_ESC_DOUBLE_PRESS_MS").ok()))
+    *TTL.get_or_init(|| parse_esc_ttl(std::env::var("OPEN_BUILD_ESC_DOUBLE_PRESS_MS").ok()))
 }
 /// Extracted pure (no `OnceLock`) so the bounds are unit-testable: zero or garbage falls back to the default, oversized clamps.
 fn parse_esc_ttl(raw: Option<String>) -> Duration {
@@ -575,10 +575,10 @@ pub struct AppView {
     /// Tracing log channel receiver. Set by the event loop after `init_tracing()`.
     /// Drained into `tracing_pane` each tick in debug/dev builds; otherwise drained-and-discarded.
     pub tracing_rx: Option<crate::tracing::LogRx>,
-    /// Scroll-diagnostics HUD (`GROK_SCROLL_DEBUG` env / `/debug scroll`).
+    /// Scroll-diagnostics HUD (`OPEN_BUILD_SCROLL_DEBUG` env / `/debug scroll`).
     /// Release-compiled behind its runtime gate; see the module doc.
     pub scroll_debug_hud: crate::views::scroll_debug_hud::ScrollDebugHud,
-    /// Release-safe FPS HUD (`/debug fps`; `GROK_FPS` env on release builds, where the dev overlay is compiled out); see the module doc.
+    /// Release-safe FPS HUD (`/debug fps`; `OPEN_BUILD_FPS` env on release builds, where the dev overlay is compiled out); see the module doc.
     pub fps_hud: crate::views::fps_hud::FpsHud,
     /// Selected welcome announcement for this pager launch.
     pub announcement: Option<xai_grok_shell::util::config::RemoteAnnouncement>,
@@ -595,7 +595,7 @@ pub struct AppView {
     /// Whether to show the resolved model ID in /session-info output.
     pub show_resolved_model: bool,
     /// Whether the plugin marketplace CTA is enabled.
-    /// Env `GROK_PLUGIN_CTA` overrides `RemoteSettings.plugin_cta` (remote settings); defaults to `false`.
+    /// Env `OPEN_BUILD_PLUGIN_CTA` overrides `RemoteSettings.plugin_cta` (remote settings); defaults to `false`.
     pub plugin_cta_enabled: bool,
     /// Marketplace source name the plugin CTA draws candidates from, when `[marketplace].plugin_cta_marketplace` is set in the effective config.
     /// `None` keeps the default xAI Official source.
@@ -624,18 +624,18 @@ pub struct AppView {
     /// Periodic billing poll requested (credits >= 99%).
     pub billing_poll_wanted: bool,
     /// Leader-mode session roster (FleetView dashboard).
-    /// Populated from `deepseek-build/sessions/list` polls and `deepseek-build/sessions/changed` broadcasts.
+    /// Populated from `open-build/sessions/list` polls and `open-build/sessions/changed` broadcasts.
     /// Empty in non-leader mode, which gates roster rendering.
     pub leader_roster: Vec<crate::app::roster::RosterEntry>,
     /// Local on-disk session list (dormant/idle sessions) shown on the dashboard when NOT in leader mode.
     /// There is no live leader roster to poll outside leader mode.
-    /// We fetch the same `deepseek-build/session/list` the resume picker uses and render those as idle rows.
+    /// We fetch the same `open-build/session/list` the resume picker uses and render those as idle rows.
     pub dashboard_local_sessions: Vec<crate::app::roster::RosterEntry>,
     /// Whether the dashboard is currently loading local sessions (non-leader mode).
     pub dashboard_sessions_loading: bool,
     pub(crate) workspace_membership: crate::app::workspace_membership::WorkspaceMembership,
     /// Server-authoritative shared prompt queues, keyed by `sessionId`.
-    /// Reconciled from `deepseek-build/queue/changed` broadcasts so every client renders the same ordered queue (including prompts queued by other clients).
+    /// Reconciled from `open-build/queue/changed` broadcasts so every client renders the same ordered queue (including prompts queued by other clients).
     /// Empty in non-leader mode.
     pub shared_prompt_queues:
         std::collections::HashMap<String, Vec<crate::app::prompt_queue::QueueEntryWire>>,
@@ -650,14 +650,14 @@ pub struct AppView {
     pub(crate) pending_running_adoptions:
         std::collections::HashMap<AgentId, crate::app::acp_handler::PendingRunningAdoption>,
     /// Whether the session picker groups entries by repo name with non-selectable headers.
-    /// Gated by `GROK_SESSION_PICKER_GROUPED` env var or remote settings `session_picker_grouped`; defaults to `false`.
+    /// Gated by `OPEN_BUILD_SESSION_PICKER_GROUPED` env var or remote settings `session_picker_grouped`; defaults to `false`.
     pub session_picker_grouped: bool,
     /// Whether Ctrl+C before first server activity rewinds the prompt back into the input box.
-    /// Gated by `DEEPSEEK_BUILD_CANCEL_REWIND` env / `[features] cancel_rewind` config / remote settings flag.
+    /// Gated by `OPEN_BUILD_CANCEL_REWIND` env / `[features] cancel_rewind` config / remote settings flag.
     pub cancel_rewind_enabled: bool,
     /// Whether session recap (`/recap` and the automatic away recap) is rolled out.
     /// Resolved by the shell and advertised on ACP initialize (`sessionRecap`).
-    /// When false, the pager must not request recaps (zero `deepseek-build/recap` traffic).
+    /// When false, the pager must not request recaps (zero `open-build/recap` traffic).
     pub session_recap_available: bool,
     /// Shell-advertised eligibility for the `/feedback` trace-upload offer, exactly as received (initialize meta / auth-meta refreshes).
     /// Read it through [`Self::feedback_trace_offer`], which subtracts the latch.
@@ -862,7 +862,7 @@ pub struct AppView {
     /// Automatically enabled by `plan_mode`.
     pub ask_user: bool,
     /// Process-wide gateway light-frontend from CLI `--chat` only.
-    /// Stamps `_meta["deepseek-build/session"].kind = "chat"` and omits Build agent profiles on create/load while set.
+    /// Stamps `_meta["open-build/session"].kind = "chat"` and omits Build agent profiles on create/load while set.
     /// `/chat` does **not** set this (uses [`Self::deferred_startup`] one-shot state instead).
     pub chat_mode: bool,
     /// Post-turn CreatePlan review. ACP connect seed for backends that implement ExecutePlan.
@@ -892,7 +892,7 @@ pub struct AppView {
     pub api_key_modal: Option<crate::views::api_key_modal::ApiKeyModalState>,
     /// Default all ON.
     /// Resolved at startup and on settings toggles.
-    /// Precedence: `GROK_CONTEXTUAL_HINTS` (master) > `[ui.contextual_hints]` user config > remote tier > default.
+    /// Precedence: `OPEN_BUILD_CONTEXTUAL_HINTS` (master) > `[ui.contextual_hints]` user config > remote tier > default.
     pub contextual_hints: xai_grok_shell::util::config::ResolvedContextualHints,
     /// Remote tier for the contextual hints, kept so a settings toggle can re-resolve the untouched tips against the same remote defaults.
     pub remote_contextual_hints: Option<xai_grok_shell::util::config::ContextualHintsRemote>,
@@ -909,7 +909,7 @@ pub struct AppView {
     /// One-shot gate for the small-screen `/compact-mode` tip: set after the first evaluation at a stable agent-view draw (regardless of outcome).
     /// Later resizes thus can never re-trigger the tip within this run.
     pub small_screen_tip_evaluated: bool,
-    /// One-shot gate for the SSH `deepseek-build wrap` tip: set after the first evaluation at a stable agent-view draw.
+    /// One-shot gate for the SSH `open-build wrap` tip: set after the first evaluation at a stable agent-view draw.
     /// The environment gates are process-constant, so one evaluation decides the run.
     pub ssh_wrap_tip_evaluated: bool,
     /// State for the clipboard-image tip, polled opportunistically and only while the terminal is focused.
@@ -1725,7 +1725,7 @@ impl AppView {
             &self.dashboard_local_sessions
         }
     }
-    /// Reconcile the shared prompt queue for a session from a `deepseek-build/queue/changed` broadcast.
+    /// Reconcile the shared prompt queue for a session from a `open-build/queue/changed` broadcast.
     /// Returns `(old_id, new_id)` for echoes retired via the kind-and-text fallback (re-keyed: the old id never appears in any broadcast).
     /// The caller routes these through `AgentView::note_queue_echo_rekeyed` so per-agent state moves with the message instead of leaking.
     pub fn apply_queue_changed(
@@ -1791,7 +1791,7 @@ impl AppView {
     }
     /// Push an optimistic echo row for a server-authoritative prompt the pager just sent.
     /// (A plain prompt or agent-bound kind typed while a turn is running.)
-    /// The row is keyed by `prompt_id` so the authoritative `deepseek-build/queue/changed` broadcast replaces it (matched by `id`) rather than duplicating it.
+    /// The row is keyed by `prompt_id` so the authoritative `open-build/queue/changed` broadcast replaces it (matched by `id`) rather than duplicating it.
     pub fn push_optimistic_prompt_echo(
         &mut self,
         session_id: &str,
@@ -1925,7 +1925,7 @@ impl AppView {
             top_offset,
         })
     }
-    /// Rows the dev `GROK_FPS` overlay occupies (0 in non-dev builds), so runtime debug overlays stack below instead of overpainting it.
+    /// Rows the dev `OPEN_BUILD_FPS` overlay occupies (0 in non-dev builds), so runtime debug overlays stack below instead of overpainting it.
     fn dev_fps_rows(&self) -> u16 {
         0
     }
@@ -4757,7 +4757,7 @@ impl AppView {
         self.small_screen_tip_evaluated = true;
         super::dispatch::show_small_screen_tip(self);
     }
-    /// One-shot SSH `deepseek-build wrap` tip trigger, run at the top of every `draw` right after [`Self::maybe_trigger_small_screen_tip`].
+    /// One-shot SSH `open-build wrap` tip trigger, run at the top of every `draw` right after [`Self::maybe_trigger_small_screen_tip`].
     /// The welcome screen has no ephemeral-tip row, so the first stable agent-view draw is the earliest surface that can paint a session-load tip.
     /// Reads the live environment (cached statics) and delegates to the injectable inner so tests never depend on the host's SSH shape.
     pub(crate) fn maybe_trigger_ssh_wrap_tip(&mut self) {

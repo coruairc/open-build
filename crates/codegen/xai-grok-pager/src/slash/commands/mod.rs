@@ -169,12 +169,12 @@ mod tests {
         let id_fast = acp::ModelId::new(Arc::from("deepseek-4.5"));
         models.available.insert(
             id_fast.clone(),
-            acp::ModelInfo::new(id_fast.clone(), "deepseek-build 4.5".to_string()),
+            acp::ModelInfo::new(id_fast.clone(), "open-build 4.5".to_string()),
         );
         let id_pro = acp::ModelId::new(Arc::from("deepseek-4.3"));
         models.available.insert(
             id_pro.clone(),
-            acp::ModelInfo::new(id_pro.clone(), "deepseek-build 4.3".to_string()),
+            acp::ModelInfo::new(id_pro.clone(), "open-build 4.3".to_string()),
         );
         models.current = Some(id_fast);
         models
@@ -358,7 +358,7 @@ mod tests {
         let models = sample_models();
         let mut ctx = make_ctx(&models);
         let cmd = model::ModelCommand;
-        let result = cmd.run(&mut ctx, "deepseek-build 4.5");
+        let result = cmd.run(&mut ctx, "open-build 4.5");
         match result {
             CommandResult::Action(Action::SetDefaultModel(id)) => {
                 assert_eq!(id.0.as_ref(), "deepseek-4.5");
@@ -384,7 +384,7 @@ mod tests {
         let models = sample_models();
         let mut ctx = make_ctx(&models);
         let cmd = model::ModelCommand;
-        let result = cmd.run(&mut ctx, "deepseek-build 4.5");
+        let result = cmd.run(&mut ctx, "open-build 4.5");
         match result {
             CommandResult::Action(Action::SetDefaultModel(id)) => {
                 assert_eq!(id.0.as_ref(), "deepseek-4.5");
@@ -445,13 +445,13 @@ mod tests {
         assert!(
             items
                 .iter()
-                .any(|i| i.display.starts_with("deepseek-build 4.5")
-                    && i.insert_text == "deepseek-build 4.5")
+                .any(|i| i.display.starts_with("open-build 4.5")
+                    && i.insert_text == "open-build 4.5")
         );
         assert!(
             items
                 .iter()
-                .any(|i| i.display == "deepseek-build 4.3" && i.insert_text == "deepseek-build 4.3")
+                .any(|i| i.display == "open-build 4.3" && i.insert_text == "open-build 4.3")
         );
     }
     #[test]

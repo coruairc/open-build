@@ -175,7 +175,7 @@ fn synthesize_replay_turn_marker(
         })
     })
 }
-/// Handle `deepseek-build/session_notification` and replay-path `deepseek-build/session/update`.
+/// Handle `open-build/session_notification` and replay-path `open-build/session/update`.
 /// Routes by `session_id` so events for an inactive agent still mutate that agent's state.
 /// The redraw decision is gated on whether the matched agent is the currently visible one.
 pub(super) fn handle_session_notification(notif: &acp::ExtNotification, app: &mut AppView) -> bool {
@@ -212,7 +212,7 @@ pub(super) fn handle_session_notification_with_origin(
             tracing::debug!(
                 session_id = session_notif.session_id.0.as_ref(),
                 method = notif.method.as_ref(),
-                "load-race: deepseek-build/session_notification DROPPED — no agent matches session_id"
+                "load-race: open-build/session_notification DROPPED — no agent matches session_id"
             );
             return false;
         }
@@ -239,7 +239,7 @@ pub(super) fn handle_session_notification_with_origin(
         agent,
         &meta,
         session_notif.session_id.0.as_ref(),
-        "deepseek-build/session/update",
+        "open-build/session/update",
     ) {
         return false;
     }
@@ -282,7 +282,7 @@ pub(super) fn handle_session_notification_with_origin(
             session_id = session_notif.session_id.0.as_ref(),
             event_seq = meta.event_seq,
             last_applied = agent.last_applied_xai_event_seq,
-            "deepseek-build/session update DROPPED by dedup highwater (event_seq <= last_applied)"
+            "open-build/session update DROPPED by dedup highwater (event_seq <= last_applied)"
         );
         return false;
     }
@@ -1382,7 +1382,7 @@ pub(super) fn handle_session_notification_with_origin(
     if let Some((payload, origin)) = pending_finish_for_spawn
         && let Ok(params) = serde_json::value::to_raw_value(&payload)
     {
-        let deferred = acp::ExtNotification::new("deepseek-build/session/update", params.into());
+        let deferred = acp::ExtNotification::new("open-build/session/update", params.into());
         let _ = handle_session_notification_with_origin(&deferred, app, origin);
     }
     if queue_wake_turn_complete {
@@ -1437,7 +1437,7 @@ fn queue_wake_turn_complete_notification(app: &mut AppView, agent_id: AgentId) {
     app.deferred_notification = Some((
         NotificationEvent {
             kind: NotificationEventKind::TurnComplete,
-            title: session_name.unwrap_or_else(|| "deepseek-build".into()),
+            title: session_name.unwrap_or_else(|| "open-build".into()),
             body: String::from("Turn complete."),
             session_id,
         },

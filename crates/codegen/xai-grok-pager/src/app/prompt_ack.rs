@@ -1,7 +1,7 @@
 //! Bounded wait for the agent's first acknowledgment of a sent prompt.
 //!
 //! A `session/prompt` RPC has no deadline of its own, so this bounds only the *acknowledgment*: the first
-//! `deepseek-build/queue/changed`, `session/update`, or turn end that names the prompt id. Shared by the TUI reconcile
+//! `open-build/queue/changed`, `session/update`, or turn end that names the prompt id. Shared by the TUI reconcile
 //! (`dispatch::reconcile_overdue_prompt_acks`) and the headless runner.
 //!
 //! Invariant: a [`PromptAckWatch`] exists on an agent only while `current_prompt_id == watch.prompt_id`
@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-const PROMPT_ACK_TIMEOUT_ENV: &str = "GROK_PROMPT_ACK_TIMEOUT_SECS";
+const PROMPT_ACK_TIMEOUT_ENV: &str = "OPEN_BUILD_PROMPT_ACK_TIMEOUT_SECS";
 /// Status-line notice ("waiting for the agent to accept…") before the hard deadline.
 pub(crate) const PROMPT_ACK_SOFT_NOTICE: Duration = Duration::from_secs(10);
 /// Sized above the shell's first-prompt worst case, which acknowledges only after its whole
@@ -125,7 +125,7 @@ impl PromptAckWatch {
     }
 }
 
-/// Whether a `deepseek-build/queue/changed` payload proves the shell holds `prompt_id` (queued or running).
+/// Whether a `open-build/queue/changed` payload proves the shell holds `prompt_id` (queued or running).
 pub(crate) fn queue_changed_acks(
     changed: &crate::app::prompt_queue::QueueChanged,
     prompt_id: &str,

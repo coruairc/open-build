@@ -11,7 +11,7 @@
 //! `/` enters filter mode (type to search names and note contents, Escape to exit).
 //! Dragging over the preview copies the selected text on release.
 //! `x` deletes with double-press confirmation: v2 topics and inbox observations via the shell's
-//! `deepseek-build/memory/forget` (tombstone + index + manifest update), legacy session logs by unlink.
+//! `open-build/memory/forget` (tombstone + index + manifest update), legacy session logs by unlink.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -67,7 +67,7 @@ fn empty_state_markdown(capture_enabled: bool, dream_enabled: bool) -> String {
         text.push_str("- `/dream` organizes saved notes into topics.\n");
     }
     text.push_str(
-        "\ndeepseek-build remembers conventions, decisions, and project facts across sessions so you \
+        "\nopen-build remembers conventions, decisions, and project facts across sessions so you \
          don't have to repeat yourself. Notes live in **workspace** memory for this repository and \
          **global** memory shared across all your projects; each has a generated `MEMORY.md` index \
          that fills in as notes are saved.\n",
@@ -81,7 +81,7 @@ fn disabled_state_markdown(reason: Option<MemoryDisabledReason>) -> &'static str
             "\
 **Memory is off for this session.** Press **t** to turn it back on.
 
-While off, deepseek-build isn't reading or saving notes; anything already remembered is kept on disk. \
+While off, open-build isn't reading or saving notes; anything already remembered is kept on disk. \
 Memory carries conventions, decisions, and project facts between sessions so you don't have \
 to repeat yourself."
         }
@@ -96,9 +96,9 @@ there (or remove the line) to keep memory on. Anything already remembered is kep
         Some(MemoryDisabledReason::ProcessDisabled) => {
             "\
 **Memory is off for this process.** Start a new session without `--no-memory` or \
-`DEEPSEEK_BUILD_MEMORY=0` to use it.
+`OPEN_BUILD_MEMORY=0` to use it.
 
-Memory was turned off when deepseek-build started, so it can't be turned on here. Anything already \
+Memory was turned off when open-build started, so it can't be turned on here. Anything already \
 remembered is kept on disk."
         }
         Some(MemoryDisabledReason::RolloutRestricted) => {
@@ -118,7 +118,7 @@ No memory storage is set up for this session, so there is nothing to browse or t
             "\
 **Memory is off for this session.** Press **s** for details.
 
-This session reports a reason this version of deepseek-build doesn't recognize; press **t** to try \
+This session reports a reason this version of open-build doesn't recognize; press **t** to try \
 turning it back on."
         }
     }

@@ -557,7 +557,7 @@
             &RetryState::Failed {
                 error_type: "api".into(),
                 message:
-                    "API error (status 402 Payment Required): deepseek-build usage balance exhausted"
+                    "API error (status 402 Payment Required): open-build usage balance exhausted"
                         .into(),
             },
             &mut session,
@@ -693,7 +693,7 @@
         ));
     }
 
-    /// Legacy WebLogin auth keeps its verbose message (with `grok logout` / `deepseek-build login` guidance), not the generic re-auth prompt.
+    /// Legacy WebLogin auth keeps its verbose message (with `grok logout` / `open-build login` guidance), not the generic re-auth prompt.
     #[test]
     fn apply_retry_state_legacy_auth_keeps_detailed_message() {
         let mut session = make_session(Some("s1"));
@@ -702,7 +702,7 @@
             &RetryState::Failed {
                 error_type: "legacy_auth".into(),
                 message: "Unauthorized (401) ... deprecated authentication method (WebLogin) ... \
-                          run `grok logout` then `deepseek-build login`"
+                          run `grok logout` then `open-build login`"
                     .into(),
             },
             &mut session,
@@ -1390,7 +1390,7 @@
             meta: Some(serde_json::json!({ "isReplay": true })),
         };
         let raw = serde_json::value::to_raw_value(&payload).unwrap();
-        let request = acp::ExtNotification::new("deepseek-build/session_notification", raw.into());
+        let request = acp::ExtNotification::new("open-build/session_notification", raw.into());
         let changed = handle(
             AcpClientMessage::ExtNotification(xai_acp_lib::AcpArgs {
                 request,
@@ -1470,7 +1470,7 @@
             meta,
         };
         let raw = serde_json::value::to_raw_value(&notif).unwrap();
-        acp::ExtNotification::new("deepseek-build/session_notification", std::sync::Arc::from(raw))
+        acp::ExtNotification::new("open-build/session_notification", std::sync::Arc::from(raw))
     }
 
     #[test]
@@ -1557,10 +1557,10 @@
             update: XaiSessionUpdate::SessionSummaryGenerated {
                 session_summary: String::new(),
             },
-            meta: Some(serde_json::json!({ "deepseek-build/titleIsManual": false })),
+            meta: Some(serde_json::json!({ "open-build/titleIsManual": false })),
         };
         let raw = serde_json::value::to_raw_value(&n).unwrap();
-        let notif = acp::ExtNotification::new("deepseek-build/session_notification", std::sync::Arc::from(raw));
+        let notif = acp::ExtNotification::new("open-build/session_notification", std::sync::Arc::from(raw));
         assert!(handle_session_notification(&notif, &mut app));
         let agent = &app.agents.get(&AgentId(0)).unwrap_or_else(|| panic!("missing map entry"));
         assert!(
@@ -1584,10 +1584,10 @@
             update: XaiSessionUpdate::SessionSummaryGenerated {
                 session_summary: String::new(),
             },
-            meta: Some(serde_json::json!({ "deepseek-build/titleIsManual": false })),
+            meta: Some(serde_json::json!({ "open-build/titleIsManual": false })),
         };
         let raw = serde_json::value::to_raw_value(&n).unwrap();
-        let notif = acp::ExtNotification::new("deepseek-build/session_notification", std::sync::Arc::from(raw));
+        let notif = acp::ExtNotification::new("open-build/session_notification", std::sync::Arc::from(raw));
         assert!(handle_session_notification(&notif, &mut app));
         let agent = &app.agents.get(&AgentId(0)).unwrap_or_else(|| panic!("missing map entry"));
         assert!(
@@ -1651,7 +1651,7 @@
         );
     }
 
-    // ── HooksChanged (deepseek-build/session/update push) ─────────────────────────
+    // ── HooksChanged (open-build/session/update push) ─────────────────────────
 
     fn hooks_changed_ext(
         session_id: &str,
@@ -1667,7 +1667,7 @@
             meta: None,
         };
         let raw = serde_json::value::to_raw_value(&notif).unwrap();
-        acp::ExtNotification::new("deepseek-build/session_notification", std::sync::Arc::from(raw))
+        acp::ExtNotification::new("open-build/session_notification", std::sync::Arc::from(raw))
     }
 
     fn push_hook(name: &str, source_dir: &str) -> xai_hooks_plugins_types::HookInfo {

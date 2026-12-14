@@ -311,7 +311,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert_eq!(mgr.last_title, "my project - deepseek-build");
+        assert_eq!(mgr.last_title, "my project - open-build");
     }
 
     #[test]
@@ -349,7 +349,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert!(mgr.last_title.contains(" - deepseek-build"));
+        assert!(mgr.last_title.contains(" - open-build"));
         let spinner_part: String = mgr.last_title.chars().take(1).collect();
         assert!(
             TITLE_SPINNER.contains(&spinner_part.chars().next().unwrap()),
@@ -523,7 +523,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert!(mgr.last_title.contains(" - deepseek-build"));
+        assert!(mgr.last_title.contains(" - open-build"));
         let spinner_part: String = mgr.last_title.chars().take(1).collect();
         assert!(
             TITLE_SPINNER.contains(&spinner_part.chars().next().unwrap()),
@@ -541,7 +541,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert_eq!(mgr.last_title, "Waiting - deepseek-build");
+        assert_eq!(mgr.last_title, "Waiting - open-build");
     }
 
     #[test]
@@ -555,7 +555,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert_eq!(mgr.last_title, "Thinking - deepseek-build");
+        assert_eq!(mgr.last_title, "Thinking - open-build");
     }
 
     #[test]
@@ -653,7 +653,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert_eq!(mgr.last_title, "deepseek-3 - deepseek-build");
+        assert_eq!(mgr.last_title, "deepseek-3 - open-build");
     }
 
     #[test]
@@ -673,7 +673,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert_eq!(mgr.last_title, "my-project - deepseek-build");
+        assert_eq!(mgr.last_title, "my-project - open-build");
     }
 
     #[test]
@@ -685,7 +685,7 @@ mod tests {
             ..idle_state()
         };
         mgr.update(&state);
-        assert_eq!(mgr.last_title, "42s - deepseek-build");
+        assert_eq!(mgr.last_title, "42s - open-build");
     }
 
     #[test]
@@ -811,7 +811,7 @@ mod tests {
         mgr.update(&state);
         assert_eq!(
             mgr.last_title,
-            "Thinking - proj - deepseek-3 - workspace - deepseek-build"
+            "Thinking - proj - deepseek-3 - workspace - open-build"
         );
     }
 

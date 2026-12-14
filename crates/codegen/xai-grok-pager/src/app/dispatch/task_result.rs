@@ -164,7 +164,7 @@ fn apply_workspace_transition(
                 ));
             }
             WorkspaceNotice::ReadOnly => {
-                app.show_toast("Dashboard workspace is read-only in this deepseek-build version");
+                app.show_toast("Dashboard workspace is read-only in this open-build version");
             }
             WorkspaceNotice::WriterFailed { error } => {
                 tracing::error!(error = %error, "dashboard workspace writer failed");
@@ -264,7 +264,7 @@ pub(super) fn maybe_show_x11_primary_paste_hint(
     show_clipboard_toast(target, X11_PRIMARY_PASTE_HINT, app);
 }
 /// A clean `FullMiss` always qualifies; a remote read *error* (`AttachmentRead`) qualifies too.
-/// Inside `deepseek-build wrap` the authoritative pasteboard is the local host's, not the (absent) remote one.
+/// Inside `open-build wrap` the authoritative pasteboard is the local host's, not the (absent) remote one.
 /// Every other failure (`TextRead`, `TargetInsertion`, `AlreadyReported`) is a real dead end and must keep toasting.
 pub(super) fn wrap_host_image_request_eligible(completion: ClipboardPasteCompletion) -> bool {
     matches!(
@@ -1299,7 +1299,7 @@ pub(super) fn dispatch_task_result(result: TaskResult, app: &mut AppView) -> Vec
             fallback,
         } => {
             // The TUI is about to be replaced when the relaunch runs, so record the reason where
-            // it survives: ~/.deepseek-build/logs/unified.jsonl.
+            // it survives: ~/.open-build/logs/unified.jsonl.
             record_agent_switch(
                 if fallback {
                     "failed-fallback"
@@ -1961,7 +1961,7 @@ pub(super) fn dispatch_task_result(result: TaskResult, app: &mut AppView) -> Vec
 /// A switch that triggers a relaunch destroys the TUI, and so its scrollback. Write the outcome
 /// somewhere that survives `exec` so a repeat can be diagnosed without guessing.
 fn record_agent_switch(outcome: &str, name: &str, detail: &str) {
-    let path = std::env::temp_dir().join("deepseek-build-agent-switch.log");
+    let path = std::env::temp_dir().join("open-build-agent-switch.log");
     if let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)

@@ -320,11 +320,7 @@ mod tests {
             vec![],
             &terminal,
         );
-        assert_eq!(
-            map.len(),
-            1,
-            "opaque relative paint stays deepseek-build-owned"
-        );
+        assert_eq!(map.len(), 1, "opaque relative paint stays open-build-owned");
         assert!(!map.is_stale(state.generation()));
 
         let new_cwd = std::path::PathBuf::from("/worktree");

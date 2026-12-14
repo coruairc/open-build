@@ -1,14 +1,14 @@
 use super::*;
 use serde::Deserialize;
 
-/// Handle `deepseek-build/models/update`: the model list changed (etag-triggered refresh).
+/// Handle `open-build/models/update`: the model list changed (etag-triggered refresh).
 pub(super) fn handle_models_update(notif: &acp::ExtNotification, app: &mut AppView) -> bool {
     if let Ok(model_state) = serde_json::from_str::<acp::SessionModelState>(notif.params.get()) {
         use crate::acp::model_state::ModelState;
         let new_models = ModelState::from(Some(model_state));
         tracing::info!(
             count = new_models.available.len(),
-            "models updated via deepseek-build/models/update"
+            "models updated via open-build/models/update"
         );
 
         app.models.update_catalog(new_models.available.clone());
@@ -39,15 +39,15 @@ pub(super) fn handle_models_update(notif: &acp::ExtNotification, app: &mut AppVi
         }
         true
     } else {
-        tracing::warn!("Failed to parse deepseek-build/models/update");
+        tracing::warn!("Failed to parse open-build/models/update");
         false
     }
 }
 
-/// Handle `deepseek-build/settings/update`: remote settings refreshed on `/new`.
+/// Handle `open-build/settings/update`: remote settings refreshed on `/new`.
 pub(super) fn handle_settings_update(notif: &acp::ExtNotification, app: &mut AppView) -> bool {
     let Ok(update) = serde_json::from_str::<PagerSettingsUpdate>(notif.params.get()) else {
-        tracing::warn!("Failed to parse deepseek-build/settings/update");
+        tracing::warn!("Failed to parse open-build/settings/update");
         return false;
     };
 
@@ -119,11 +119,11 @@ pub(super) fn handle_settings_update(notif: &acp::ExtNotification, app: &mut App
     // Otherwise the proxy's explicit `false` (sent as a kill switch) clobbers a local test override moments after launch
     if let Some(v) = update.privacy_notice_rollout {
         app.privacy_notice_rollout =
-            xai_grok_config::env_bool("GROK_PRIVACY_NOTICE_ROLLOUT").unwrap_or(v);
+            xai_grok_config::env_bool("OPEN_BUILD_PRIVACY_NOTICE_ROLLOUT").unwrap_or(v);
     }
     if let Some(v) = update.privacy_banner_reshow_days {
         app.privacy_banner_reshow_days = Some(
-            std::env::var("GROK_PRIVACY_BANNER_RESHOW_DAYS")
+            std::env::var("OPEN_BUILD_PRIVACY_BANNER_RESHOW_DAYS")
                 .ok()
                 .and_then(|s| s.trim().parse().ok())
                 .unwrap_or(v),
@@ -166,7 +166,7 @@ pub(super) fn handle_settings_update(notif: &acp::ExtNotification, app: &mut App
     // TODO: extract resolve_session_picker_grouped helper (duplicates event_loop.rs:143-160)
     // The env var beats config, which beats remote (mirrors event_loop.rs startup)
     if let Some(remote_val) = update.session_picker_grouped {
-        let resolved = std::env::var("GROK_SESSION_PICKER_GROUPED")
+        let resolved = std::env::var("OPEN_BUILD_SESSION_PICKER_GROUPED")
             .ok()
             .and_then(|v| match v.as_str() {
                 "1" | "true" => Some(true),
@@ -324,7 +324,7 @@ pub(super) fn handle_settings_update(notif: &acp::ExtNotification, app: &mut App
             resolve_slash_command_tags(tags_config, remote_tags.as_ref());
     }
 
-    tracing::info!("settings updated via deepseek-build/settings/update");
+    tracing::info!("settings updated via open-build/settings/update");
     true
 }
 
@@ -369,7 +369,7 @@ pub(super) fn notify_sessions_leave_auto(app: &AppView, session_ids: &[acp::Sess
             "permission_mode": "ask",
         });
         let notification = acp::ExtNotification::new(
-            "deepseek-build/yolo_mode_changed",
+            "open-build/yolo_mode_changed",
             serde_json::value::to_raw_value(&params)
                 .expect("serialize yolo_mode_changed params")
                 .into(),
@@ -384,11 +384,11 @@ pub(super) fn notify_sessions_leave_auto(app: &AppView, session_ids: &[acp::Sess
     }
 }
 
-/// Handle `deepseek-build/sessions/changed`: the leader broadcasts roster upserts/removals to all clients (FleetView dashboard).
+/// Handle `open-build/sessions/changed`: the leader broadcasts roster upserts/removals to all clients (FleetView dashboard).
 pub(super) fn handle_sessions_changed(notif: &acp::ExtNotification, app: &mut AppView) -> bool {
     let Ok(changed) = serde_json::from_str::<crate::app::roster::RosterChanged>(notif.params.get())
     else {
-        tracing::warn!("Failed to parse deepseek-build/sessions/changed");
+        tracing::warn!("Failed to parse open-build/sessions/changed");
         return false;
     };
     let mut affected = false;
@@ -403,7 +403,7 @@ pub(super) fn handle_sessions_changed(notif: &acp::ExtNotification, app: &mut Ap
     affected
 }
 
-/// Deserialization type for the `deepseek-build/settings/update` notification payload.
+/// Deserialization type for the `open-build/settings/update` notification payload.
 /// This side derives `Deserialize` and consumes only the fields the TUI uses.
 /// Separate structs keep the pager decoupled from shell internals (a shell-only field needs no pager change).
 #[derive(serde::Deserialize)]
