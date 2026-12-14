@@ -1,5 +1,5 @@
 # =============================================================================
-# deepseek-build production Docker image
+# open-build production Docker image
 # =============================================================================
 # Independent project, not affiliated with DeepSeek.
 #
@@ -13,7 +13,7 @@
 FROM debian:bookworm-slim
 
 # OCI labels (the CI metadata-action adds version/revision/source on top).
-LABEL org.opencontainers.image.title="deepseek-build" \
+LABEL org.opencontainers.image.title="open-build" \
       org.opencontainers.image.description="DeepSeek-first terminal coding agent. Independent project, not affiliated with DeepSeek." \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.vendor="Independent project, not affiliated with DeepSeek"
@@ -38,18 +38,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN useradd --create-home --uid 1000 --shell /bin/bash app
 
 # License/attribution files live in the conventional docs directory.
-COPY LICENSE NOTICE THIRD-PARTY-NOTICES /usr/share/doc/deepseek-build/
-COPY README.txt /usr/share/doc/deepseek-build/README.txt
+COPY LICENSE NOTICE THIRD-PARTY-NOTICES /usr/share/doc/open-build/
+COPY README.txt /usr/share/doc/open-build/README.txt
 
 # The binary is installed on PATH. The build context stages one binary per
-# target arch as deepseek-build-amd64 / deepseek-build-arm64; buildx sets
+# target arch as open-build-amd64 / open-build-arm64; buildx sets
 # TARGETARCH for each platform in a multi-platform build.
 ARG TARGETARCH
-COPY deepseek-build-${TARGETARCH} /usr/local/bin/deepseek-build
-RUN chmod 755 /usr/local/bin/deepseek-build \
-    && ln -sf deepseek-build /usr/local/bin/dsb
+COPY open-build-${TARGETARCH} /usr/local/bin/open-build
+RUN chmod 755 /usr/local/bin/open-build \
+    && ln -sf open-build /usr/local/bin/ob \
+    && ln -sf open-build /usr/local/bin/dsb
 
 WORKDIR /work
 USER 1000:1000
 
-ENTRYPOINT ["deepseek-build"]
+ENTRYPOINT ["open-build"]

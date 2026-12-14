@@ -19,7 +19,7 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 GUARD="$ROOT/scripts/guard-image-tags.sh"
-IMAGE=ghcr.io/coruairc/deepseek-build
+IMAGE=ghcr.io/coruairc/open-build
 RELEASE_VERSION=0.1.0
 
 PASS=0
@@ -252,7 +252,7 @@ check ref-outside-image fail false "$(tags \
     "${IMAGE}:0.1" \
     "${IMAGE}:0" \
     "${IMAGE}:latest" \
-    "ghcr.io/someone-else/deepseek-build:0.1.0")" \
+    "ghcr.io/someone-else/open-build:0.1.0")" \
     "is not under"
 
 check duplicate-version fail false "$(tags \

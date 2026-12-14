@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Text-level assertions over the in-tree Homebrew formula.
 
-This checker reads ``packaging/homebrew/deepseek-build.rb`` as **text** and
+This checker reads ``packaging/homebrew/open-build.rb`` as **text** and
 asserts the facts a reader can verify from the repository alone: the pinned
 release URLs, the sha256 values, the platform blocks that pair them, the
 install/test stanzas, and the absence of a source build or a placeholder hash.
@@ -16,7 +16,7 @@ script. Everything here is a string assertion plus (with ``--online``) a
 Usage::
 
     python3 scripts/check-homebrew-formula.py \\
-        --formula packaging/homebrew/deepseek-build.rb \\
+        --formula packaging/homebrew/open-build.rb \\
         --sums docs/evidence/04-distribution-proof/tag-run/SHA256SUMS \\
         --release-json docs/evidence/04-distribution-proof/tag-run/release.json \\
         [--online] [--self-test]
@@ -37,12 +37,12 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-REPO = "coruairc/deepseek-build"
+REPO = "coruairc/open-build"
 HOST = "github.com"
 DOWNLOAD_PATH = f"/{REPO}/releases/download/"
 TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin")
 
-NAME_CLASS = "class: exactly one Formula subclass named DeepseekBuild"
+NAME_CLASS = "class: exactly one Formula subclass named OpenBuild"
 NAME_VERSION = "version: one literal matching the tag in the URLs"
 NAME_URL_COUNT = "url: exactly two url lines"
 NAME_URL_TARGETS = "url: exactly one aarch64 and one x86_64 darwin asset"
@@ -51,7 +51,7 @@ NAME_URL_BLOCKS = "url: on_macos wraps on_arm and on_intel, each before its asse
 NAME_SHA_COUNT = "sha256: exactly two 64-hex literals, distinct"
 NAME_SHA_SUMS = "sha256: each matches the release SHA256SUMS line for its url"
 NAME_SHA_RELEASE = "sha256: release.json asset digests agree with SHA256SUMS"
-NAME_INSTALL = "install: bin.install, dsb symlink, licence docs and a --version test"
+NAME_INSTALL = "install: bin.install, ob and deprecated dsb symlinks, licence docs and a --version test"
 NAME_METADATA = "metadata: desc, homepage and Apache-2.0 licence"
 NAME_SOURCE = "source build: no head, branch, patch or Xcode dependency"
 NAME_HOSTS = "hosts: no URL host other than github.com"
@@ -120,7 +120,7 @@ def evaluate(text: str, sums: dict[str, str], release: dict) -> list[tuple[str, 
     classes = re.findall(r"^class\s+(\w+)\s*<\s*Formula\s*$", text, re.MULTILINE)
     record(
         NAME_CLASS,
-        classes == ["DeepseekBuild"],
+        classes == ["OpenBuild"],
         f"found {classes!r}",
     )
 
@@ -149,7 +149,7 @@ def evaluate(text: str, sums: dict[str, str], release: dict) -> list[tuple[str, 
     bases = {base for _, base in parsed}
     derived_version = tags.pop()[1:] if len(tags) == 1 else None
     expected_bases = {
-        f"deepseek-build-{derived_version}-{target}.tar.gz" for target in TARGETS
+        f"open-build-{derived_version}-{target}.tar.gz" for target in TARGETS
     }
     record(
         NAME_VERSION,
@@ -242,10 +242,12 @@ def evaluate(text: str, sums: dict[str, str], release: dict) -> list[tuple[str, 
 
     # 8. install stanzas
     install_errors: list[str] = []
-    if not re.search(r'^\s*bin\.install\s+"deepseek-build"\s*$', text, re.MULTILINE):
-        install_errors.append('no `bin.install "deepseek-build"`')
-    if not re.search(r'^\s*bin\.install_symlink\s+"deepseek-build"\s*=>\s*"dsb"\s*$', text, re.MULTILINE):
-        install_errors.append('no `bin.install_symlink "deepseek-build" => "dsb"`')
+    if not re.search(r'^\s*bin\.install\s+"open-build"\s*$', text, re.MULTILINE):
+        install_errors.append('no `bin.install "open-build"`')
+    if not re.search(r'^\s*bin\.install_symlink\s+"open-build"\s*=>\s*"ob"\s*$', text, re.MULTILINE):
+        install_errors.append('no `bin.install_symlink "open-build" => "ob"`')
+    if not re.search(r'^\s*bin\.install_symlink\s+"open-build"\s*=>\s*"dsb"\s*$', text, re.MULTILINE):
+        install_errors.append('no `bin.install_symlink "open-build" => "dsb"` (deprecated alias)')
     doc_install = re.search(r"^\s*doc\.install(.+)$", text, re.MULTILINE)
     doc_line = doc_install.group(1) if doc_install else ""
     for needed in ("LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"):
@@ -256,7 +258,7 @@ def evaluate(text: str, sums: dict[str, str], release: dict) -> list[tuple[str, 
         install_errors.append("no `test do` block")
     elif "--version" not in test_block.group(1):
         install_errors.append("test block does not run --version")
-    record(NAME_INSTALL, not install_errors, "; ".join(install_errors) or "binary, dsb symlink, licence docs, --version test")
+    record(NAME_INSTALL, not install_errors, "; ".join(install_errors) or "binary, ob and dsb symlinks, licence docs, --version test")
 
     # 9. metadata
     meta_errors: list[str] = []
@@ -421,8 +423,8 @@ def self_test(text: str, sums: dict[str, str], release: dict) -> bool:
         (
             "non-github-url",
             text.replace(
-                "https://github.com/coruairc/deepseek-build/releases/download/",
-                "https://downloads.example.com/coruairc/deepseek-build/releases/download/",
+                "https://github.com/coruairc/open-build/releases/download/",
+                "https://downloads.example.com/coruairc/open-build/releases/download/",
                 1,
             ),
             NAME_HOSTS,

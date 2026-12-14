@@ -2,7 +2,7 @@
 # guard-image-tags.sh — fail loudly on a bad docker/metadata-action tag list.
 #
 # Contract (all required in the environment):
-#   IMAGE            image name without a tag, e.g. ghcr.io/coruairc/deepseek-build
+#   IMAGE            image name without a tag, e.g. ghcr.io/coruairc/open-build
 #   TAGS            the newline-separated `steps.meta.outputs.tags` value
 #   RELEASE_VERSION the version derived by the `version` job (e.g. 0.1.0)
 #   IS_PRERELEASE   "true" or "false"

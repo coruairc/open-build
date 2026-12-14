@@ -78,6 +78,6 @@ expect "tag-shape checker" "$CAP_OUT" "tag-shape: 17/17 assertions PASS"
 say "6/6 installer harness (loopback fake release tree)"
 capture "installer harness" sh scripts/test-install.sh
 printf '%s\n' "$CAP_OUT" | tail -n 1
-expect "installer harness" "$CAP_OUT" "ALL PASS (58/58 assertions)"
+expect "installer harness" "$CAP_OUT" "ALL PASS (72/72 assertions)"
 
 say "release-pipeline: all gates PASS"

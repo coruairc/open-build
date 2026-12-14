@@ -89,7 +89,7 @@ def stage_container(checks, text, digest, visibility):
         "states the image ships no sandbox (and does not recommend --sandbox devbox)",
         "ships no sandbox" in text and "--sandbox devbox" not in text,
     )
-    checks.contains(text, "/home/app/.deepseek-build")
+    checks.contains(text, "/home/app/.open-build")
     if visibility == "private":
         checks.contains(text, "docker login ghcr.io")
     checks.absent(text, "Not yet built or published")

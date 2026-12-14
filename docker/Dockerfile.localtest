@@ -1,5 +1,5 @@
 # =============================================================================
-# deepseek-build local-test Docker image
+# open-build local-test Docker image
 # =============================================================================
 # TEST-ONLY — NOT the production image.
 #
@@ -9,9 +9,9 @@
 # suitable for production and is NOT built or published by CI.
 #
 # Usage:
-#   docker build -f docker/Dockerfile.localtest -t deepseek-build:localtest .
-#   docker run -it --rm -e DEEPSEEK_API_KEY deepseek-build:localtest --version
-#   docker run -it --rm -e DEEPSEEK_API_KEY -v "$PWD":/work deepseek-build:localtest
+#   docker build -f docker/Dockerfile.localtest -t open-build:localtest .
+#   docker run -it --rm -e DEEPSEEK_API_KEY open-build:localtest --version
+#   docker run -it --rm -e DEEPSEEK_API_KEY -v "$PWD":/work open-build:localtest
 # =============================================================================
 
 FROM debian:unstable-slim
@@ -32,16 +32,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN useradd --create-home --uid 1000 --shell /bin/bash app
 
-COPY LICENSE NOTICE THIRD-PARTY-NOTICES /usr/share/doc/deepseek-build/
-COPY README.txt /usr/share/doc/deepseek-build/README.txt
+COPY LICENSE NOTICE THIRD-PARTY-NOTICES /usr/share/doc/open-build/
+COPY README.txt /usr/share/doc/open-build/README.txt
 
-# Local test context must contain the binary as `deepseek-build` plus the
+# Local test context must contain the binary as `open-build` plus the
 # license files (see the usage note above).
-COPY deepseek-build /usr/local/bin/deepseek-build
-RUN chmod 755 /usr/local/bin/deepseek-build \
-    && ln -sf deepseek-build /usr/local/bin/dsb
+COPY open-build /usr/local/bin/open-build
+RUN chmod 755 /usr/local/bin/open-build \
+    && ln -sf open-build /usr/local/bin/ob \
+    && ln -sf open-build /usr/local/bin/dsb
 
 WORKDIR /work
 USER 1000:1000
 
-ENTRYPOINT ["deepseek-build"]
+ENTRYPOINT ["open-build"]

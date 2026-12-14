@@ -70,9 +70,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-REPO = "coruairc/deepseek-build"
+REPO = "coruairc/open-build"
 OWNER = "coruairc"
-IMAGE = f"ghcr.io/{OWNER}/deepseek-build"
+IMAGE = f"ghcr.io/{OWNER}/open-build"
 REGISTRY_HOST = "ghcr.io"
 
 TARGETS = (
@@ -84,7 +84,7 @@ TARGETS = (
 LINUX_X86_64 = "x86_64-unknown-linux-gnu"
 
 TOP_LEVEL_ENTRIES = frozenset(
-    {"deepseek-build", "LICENSE", "NOTICE", "THIRD-PARTY-NOTICES", "README.txt"}
+    {"open-build", "LICENSE", "NOTICE", "THIRD-PARTY-NOTICES", "README.txt"}
 )
 DEBUG_SUFFIXES = (".dSYM", ".debug")
 
@@ -120,7 +120,7 @@ PUSHED_NAME_RE = re.compile(
 )
 LATEST_LINE_RE = re.compile(r"Pre-release .*:latest unchanged")
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
-VERSION_OUTPUT_RE = re.compile(r"^deepseek-build [^ ]+ \([0-9a-f]{7,40}\)$")
+VERSION_OUTPUT_RE = re.compile(r"^open-build [^ ]+ \([0-9a-f]{7,40}\)$")
 PLATFORM_RE = re.compile(r"^(linux/amd64|linux/arm64)$")
 
 # An OCI index / Docker manifest list is the only shape a multi-arch tag may
@@ -154,7 +154,7 @@ def version_of(tag):
 
 
 def expected_asset_names(version):
-    names = {f"deepseek-build-{version}-{target}.tar.gz" for target in TARGETS}
+    names = {f"open-build-{version}-{target}.tar.gz" for target in TARGETS}
     names.update({"SHA256SUMS", "install.sh"})
     return names
 
@@ -220,7 +220,7 @@ def parse_sums(text):
 
 def assert_sums_digests(release, sums, version):
     """Every SHA256SUMS line must name a real asset whose GitHub digest matches."""
-    tarballs = {f"deepseek-build-{version}-{target}.tar.gz" for target in TARGETS}
+    tarballs = {f"open-build-{version}-{target}.tar.gz" for target in TARGETS}
     assets = {asset["name"]: asset for asset in release.get("assets", [])}
     missing = sorted(tarballs - set(sums))
     require(not missing, f"SHA256SUMS is missing tarball line(s): {', '.join(missing)}")
@@ -286,7 +286,7 @@ def assert_tarball_members(tarball, members):
 def assert_version_output(output, version):
     text = (output or "").strip()
     require(
-        text.startswith(f"deepseek-build {version} ("),
+        text.startswith(f"open-build {version} ("),
         f"extracted binary reports {text!r}, not the release version {version!r}",
     )
     require(
@@ -495,8 +495,8 @@ def assert_image_config(registry):
     require(config.get("WorkingDir") == "/work", f"image WorkingDir is {config.get('WorkingDir')!r}, not '/work'")
     require(config.get("User") == "1000:1000", f"image User is {config.get('User')!r}, not '1000:1000'")
     require(
-        config.get("Entrypoint") == ["deepseek-build"],
-        f"image Entrypoint is {config.get('Entrypoint')!r}, not ['deepseek-build']",
+        config.get("Entrypoint") == ["open-build"],
+        f"image Entrypoint is {config.get('Entrypoint')!r}, not ['open-build']",
     )
     env_names = config.get("env_names") or []
     require(
@@ -552,7 +552,7 @@ def _fixture_release():
     for target in TARGETS:
         assets.append(
             {
-                "name": f"deepseek-build-{VALID_VERSION}-{target}.tar.gz",
+                "name": f"open-build-{VALID_VERSION}-{target}.tar.gz",
                 "size": 50_000_000,
                 "digest": "sha256:" + hashlib.sha256(target.encode()).hexdigest(),
             }
@@ -653,7 +653,7 @@ def _fixture_registry():
         "config": {
             "User": "1000:1000",
             "WorkingDir": "/work",
-            "Entrypoint": ["deepseek-build"],
+            "Entrypoint": ["open-build"],
             "env_names": ["PATH", "DEBIAN_FRONTEND"],
         },
     }
@@ -710,7 +710,7 @@ def _fixture_cases():
         ("tarball: exactly five top-level entries are accepted",
          lambda: assert_tarball_members("ok.tar.gz", sorted(TOP_LEVEL_ENTRIES)), "pass", None),
         ("version: the stamped version is accepted",
-         lambda: assert_version_output("deepseek-build 0.1.0-proof1 (b14d28eb2bc7)", VALID_VERSION),
+         lambda: assert_version_output("open-build 0.1.0-proof1 (b14d28eb2bc7)", VALID_VERSION),
          "pass", None),
         ("macho: a Mach-O arm64 binary is accepted",
          lambda: assert_macho("ok.tar.gz", "Mach-O 64-bit executable arm64", "arm64"), "pass", None),
@@ -749,18 +749,18 @@ def _fixture_cases():
         ("release: a downloaded file disagreeing with SHA256SUMS is rejected",
          lambda: assert_downloaded_files(
              release, sums, {**files,
-                             f"deepseek-build-{VALID_VERSION}-{TARGETS[0]}.tar.gz": "0" * 64}),
+                             f"open-build-{VALID_VERSION}-{TARGETS[0]}.tar.gz": "0" * 64}),
          "fail", "SHA256SUMS"),
         ("release: a v0.1.0 release is rejected",
          lambda: assert_no_v010(_mutate(release, "v0_1_0_status", 200)), "fail", "v0.1.0"),
         ("tarball: a debug member is rejected",
-         lambda: assert_tarball_members("bad.tar.gz", sorted(TOP_LEVEL_ENTRIES) + ["deepseek-build.dSYM/Contents"]),
+         lambda: assert_tarball_members("bad.tar.gz", sorted(TOP_LEVEL_ENTRIES) + ["open-build.dSYM/Contents"]),
          "fail", "debug"),
         ("tarball: a sixth entry is rejected",
          lambda: assert_tarball_members("bad.tar.gz", sorted(TOP_LEVEL_ENTRIES) + ["extra.txt"]),
          "fail", "top-level entries"),
         ("version: a wrong version is rejected",
-         lambda: assert_version_output("deepseek-build 0.0.1-rc5 (4b305bd0c1ab)", VALID_VERSION),
+         lambda: assert_version_output("open-build 0.0.1-rc5 (4b305bd0c1ab)", VALID_VERSION),
          "fail", "release version"),
         ("run: a skipped container job is rejected",
          lambda: assert_run(_mutate(_mutate(run, "container.conclusion", "skipped"), "container.skipped", True)),
@@ -940,7 +940,7 @@ def release_meta(tag):
 # --- registry (no daemon) -------------------------------------------------
 
 
-def registry_token(scope=f"repository:{OWNER}/deepseek-build:pull"):
+def registry_token(scope=f"repository:{OWNER}/open-build:pull"):
     url = f"https://{REGISTRY_HOST}/token?service={REGISTRY_HOST}&scope={urllib.parse.quote(scope)}"
     with urllib.request.urlopen(url, timeout=30) as response:
         return json.loads(response.read())["token"]
@@ -959,7 +959,7 @@ MANIFEST_ACCEPT = ", ".join(
 def registry_manifest(ref, token=None):
     """GET one manifest; returns {status, digest, body, json}. 404 is a result."""
     token = token or registry_token()
-    request = urllib.request.Request(f"https://{REGISTRY_HOST}/v2/{OWNER}/deepseek-build/manifests/{ref}")
+    request = urllib.request.Request(f"https://{REGISTRY_HOST}/v2/{OWNER}/open-build/manifests/{ref}")
     request.add_header("Authorization", f"Bearer {token}")
     request.add_header("Accept", MANIFEST_ACCEPT)
     try:
@@ -984,7 +984,7 @@ def registry_manifest(ref, token=None):
 def registry_tags(token=None):
     token = token or registry_token()
     request = urllib.request.Request(
-        f"https://{REGISTRY_HOST}/v2/{OWNER}/deepseek-build/tags/list?n=100"
+        f"https://{REGISTRY_HOST}/v2/{OWNER}/open-build/tags/list?n=100"
     )
     request.add_header("Authorization", f"Bearer {token}")
     try:
@@ -1001,7 +1001,7 @@ def registry_blob(blob_digest, token=None):
     if not blob_digest:
         return None
     token = token or registry_token()
-    request = urllib.request.Request(f"https://{REGISTRY_HOST}/v2/{OWNER}/deepseek-build/blobs/{blob_digest}")
+    request = urllib.request.Request(f"https://{REGISTRY_HOST}/v2/{OWNER}/open-build/blobs/{blob_digest}")
     request.add_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -1096,7 +1096,7 @@ def registry_snapshot():
         return "docker-manifest-inspect", None, [], status, None, tried
 
     packages = run_cmd(
-        ["gh", "api", f"/users/{OWNER}/packages/container/deepseek-build/versions"], check=False
+        ["gh", "api", f"/users/{OWNER}/packages/container/open-build/versions"], check=False
     )
     tried.append({"transport": "gh-api-packages", "exit": packages.returncode})
     return "gh-api-packages", packages.returncode, [], "unknown", None, tried
@@ -1336,8 +1336,8 @@ def extract_binary(tarball, dest):
     Path(dest).mkdir(parents=True, exist_ok=True)
     with tarfile.open(tarball, "r:gz") as archive:
         archive.extractall(dest)
-    binary = Path(dest) / "deepseek-build"
-    require(binary.exists(), f"{Path(tarball).name} has no top-level deepseek-build member")
+    binary = Path(dest) / "open-build"
+    require(binary.exists(), f"{Path(tarball).name} has no top-level open-build member")
     os.chmod(binary, 0o755)
     return binary
 
@@ -1374,13 +1374,13 @@ def cmd_release(args):
             "debug_members": sorted(m for m in members if is_debug_member(m)),
         }
 
-    linux_binary = extract_binary(dest / f"deepseek-build-{version}-{LINUX_X86_64}.tar.gz", dest / "extract-linux-x86_64")
+    linux_binary = extract_binary(dest / f"open-build-{version}-{LINUX_X86_64}.tar.gz", dest / "extract-linux-x86_64")
     proc = run_cmd([str(linux_binary), "--version"], timeout=120)
     linux_version_output = proc.stdout.strip()
 
     darwin_file_output = {}
     for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
-        binary = extract_binary(dest / f"deepseek-build-{version}-{target}.tar.gz", dest / f"extract-{target}")
+        binary = extract_binary(dest / f"open-build-{version}-{target}.tar.gz", dest / f"extract-{target}")
         file_proc = run_cmd(["file", str(binary)], timeout=60)
         darwin_file_output[target] = file_proc.stdout.strip()
 
@@ -1551,7 +1551,7 @@ def registry_via_docker_manifest(tag, baseline):
 
 
 def registry_via_gh_packages(tag, baseline):
-    """`gh api /users/<owner>/packages/container/deepseek-build/versions`.
+    """`gh api /users/<owner>/packages/container/open-build/versions`.
 
     A credentialed read: when it answers, the package is readable with the
     caller's token. A 403 is an authorization gap, not a registry result.
@@ -1559,7 +1559,7 @@ def registry_via_gh_packages(tag, baseline):
     payload = _payload_skeleton(tag, baseline)
     payload["transport"] = "gh-api-packages"
     proc = run_cmd(
-        ["gh", "api", f"/users/{OWNER}/packages/container/deepseek-build/versions"], check=False
+        ["gh", "api", f"/users/{OWNER}/packages/container/open-build/versions"], check=False
     )
     payload["transports_tried"].append({"transport": "gh-api-packages", "exit": proc.returncode})
     if proc.returncode != 0:
