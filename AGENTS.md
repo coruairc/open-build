@@ -158,7 +158,7 @@ The slice worktrees on the original machine live under `/home/cein_orourke/wt/ds
   - `scripts/test-install.sh` — local fake-release HTTP harness: success, latest-resolution,
     checksum mismatch (installs nothing), unsupported OS, tarball 404, uninstall (removes the
     `dsb` symlink, preserves a foreign one), rerun-update, unwritable dir, pre-existing `dsb`
-    file or foreign `dsb` symlink. **58/58 assertions pass.**
+    file or foreign `dsb` symlink, plus the new `ob` shortcut cases. **72/72 assertions pass.**
   - `deny.toml` + `docs/LICENSE-AUDIT.md` + `docs/license-deny-report.txt` — cargo-deny
     `licenses/bans/sources` all `ok`. Copyleft: only vendored libgit2 (GPL-2.0-only WITH
     libgit2-linking-exception; full text in THIRD-PARTY-NOTICES, shipped in tarballs). Weak
@@ -271,7 +271,7 @@ cargo test -p xai-grok-agent --lib prompt::template::tests::test_encrypted_templ
 # Step 5b release pipeline / installer
 actionlint .github/workflows/*.yml
 shellcheck --shell=sh install.sh scripts/test-install.sh
-sh scripts/test-install.sh        # 58/58 assertions
+sh scripts/test-install.sh        # 72/72 assertions
 cargo-deny check licenses bans sources
 ```
 
