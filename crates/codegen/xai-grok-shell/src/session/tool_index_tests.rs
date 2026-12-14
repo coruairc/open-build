@@ -1297,7 +1297,9 @@ fn fmt_case_insensitive_qualified_kebab_pascal() {
 #[test]
 fn fmt_case_insensitive_qualified_snake_snake() {
     let index = Bm25ToolSearchIndex::new(make_snapshot(mcp_format_tools()));
-    let snap = index.search_snapshot("OPEN_BUILD_COM_SLACK__SLACK_SEND_MESSAGE", 5);
+    // The fixture toolset keeps the lowercase `grok_com_slack` identifier (D2);
+    // mixed case still proves case-insensitive formatting without a product-name token.
+    let snap = index.search_snapshot("Grok_Com_Slack__Slack_Send_Message", 5);
     assert_eq!(snap.results.len(), 1);
     assert_eq!(
         snap.results.first().map(|r| r.tool_name.as_str()),
