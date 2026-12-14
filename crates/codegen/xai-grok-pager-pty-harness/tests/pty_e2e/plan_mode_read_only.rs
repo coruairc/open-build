@@ -110,7 +110,7 @@ async fn run_one_mode(mode: &str) -> (String, String) {
         &content,
         &["--trust", "--no-leader"],
         // Pin the auto-permission-mode gate so `/auto` is offered regardless of the runner's shell.
-        &[EnvOp::set("GROK_AUTO_PERMISSION_MODE", "1")],
+        &[EnvOp::set("OPEN_BUILD_AUTO_PERMISSION_MODE", "1")],
         Some(&cwd),
     )
     .expect("spawn pager");

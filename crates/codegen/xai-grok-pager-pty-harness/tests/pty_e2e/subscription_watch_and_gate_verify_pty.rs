@@ -165,7 +165,7 @@ fn spawn_subscription_pager(
 ) -> PtyHarness {
     seed_fake_oauth_local_issuer(content, oauth_user);
     let mut overrides = Vec::from(oauth_credential_ops());
-    overrides.push(EnvOp::set("GROK_LOCAL_AUTH", "1"));
+    overrides.push(EnvOp::set("OPEN_BUILD_LOCAL_AUTH", "1"));
     overrides.extend_from_slice(extra_env);
 
     let binary = pager_binary().expect("resolve pager binary");
@@ -216,7 +216,10 @@ async fn subscription_watch_polls_free_tier_then_goes_dormant_after_upgrade() {
     let mut harness = spawn_subscription_session(
         &content,
         "pty-subwatch",
-        &[EnvOp::set("GROK_SUBSCRIPTION_WATCH_INTERVAL_SECS", "1")],
+        &[EnvOp::set(
+            "OPEN_BUILD_SUBSCRIPTION_WATCH_INTERVAL_SECS",
+            "1",
+        )],
     );
 
     // While free, the watch fires repeatedly at the (test-shrunk) cadence.
@@ -348,7 +351,10 @@ async fn stale_gate_push_never_flashes_paywall_for_subscribed_user() {
     let mut harness = spawn_subscription_session(
         &content,
         "pty-subgate-paid",
-        &[EnvOp::set("GROK_SUBSCRIPTION_WATCH_INTERVAL_SECS", "0")],
+        &[EnvOp::set(
+            "OPEN_BUILD_SUBSCRIPTION_WATCH_INTERVAL_SECS",
+            "0",
+        )],
     );
 
     // Let startup fetches fully settle so the scripted one-shot below can only be consumed by the /new refresh

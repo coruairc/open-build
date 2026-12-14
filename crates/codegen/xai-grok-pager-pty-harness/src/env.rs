@@ -28,7 +28,7 @@ fn local_pager_binary_path() -> Result<PathBuf> {
 }
 
 /// The binary target name (rebranded from the pre-rebrand `xai-grok-pager`).
-const BIN_NAME: &str = "deepseek-build";
+const BIN_NAME: &str = "open-build";
 
 fn ensure_local_pager_binary(binary: &std::path::Path) -> Result<()> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());

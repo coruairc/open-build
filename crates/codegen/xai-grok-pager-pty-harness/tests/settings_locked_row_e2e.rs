@@ -8,7 +8,7 @@
 //! - Team member with an unknown capability (`canAdministerTeam: null`): the row stays editable (`Opt out` with the chevron).
 //!   An absent key reads the same `None` (unit-tested), so only `null` runs here.
 //!
-//! All three accounts suppress the welcome privacy banner even with `GROK_PRIVACY_NOTICE_ROLLOUT=1`.
+//! All three accounts suppress the welcome privacy banner even with `OPEN_BUILD_PRIVACY_NOTICE_ROLLOUT=1`.
 //! That is asserted on the authenticated welcome screen before opening settings.
 //! Team name and role are seeded on every account so the lock cannot be keying on them.
 //! Row/input details are unit-tested in `xai-grok-pager` (`views/settings_modal/tests.rs`, `locked_coding_*`).
@@ -40,7 +40,7 @@ const TEAM_REASON: &str = "Managed by your team admin.";
 /// Head of the row's description in `settings/defs.rs`.
 /// It is kept short so it can't span one of the modal's word wraps.
 /// `contains_text` joins rows with `\n`, so a match on wrapped copy would silently never fire.
-const DESCRIPTION_PREFIX: &str = "Opt-in to provide deepseek-build";
+const DESCRIPTION_PREFIX: &str = "Opt-in to provide open-build";
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore] // opt-in: spawns the real pager binary in a PTY (CI runs with --ignored)
@@ -68,8 +68,8 @@ async fn team_member_with_unknown_capability_sees_no_banner_and_editable_row() {
 /// The seeded team principal would otherwise start a managed-config fetch the mock does not serve.
 fn locked_row_env_ops() -> Vec<EnvOp<'static>> {
     let mut ops = vec![
-        EnvOp::set("GROK_PRIVACY_NOTICE_ROLLOUT", "1"),
-        EnvOp::set("DEEPSEEK_BUILD_ZDR_ACCESS_ENABLED", "1"),
+        EnvOp::set("OPEN_BUILD_PRIVACY_NOTICE_ROLLOUT", "1"),
+        EnvOp::set("OPEN_BUILD_ZDR_ACCESS_ENABLED", "1"),
         EnvOp::set("GROK_MANAGED_CONFIG", "0"),
     ];
     ops.extend(oauth_credential_ops());

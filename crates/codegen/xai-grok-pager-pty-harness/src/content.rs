@@ -125,7 +125,7 @@ impl ContentController {
 
         let mut sandbox = TestSandbox::builder().mock_url(server.url()).build();
         // Keep unrelated autocomplete work out of PTY timing assertions.
-        sandbox.set_env("DEEPSEEK_BUILD_PROMPT_SUGGESTIONS", "false");
+        sandbox.set_env("OPEN_BUILD_PROMPT_SUGGESTIONS", "false");
 
         Ok(Self { server, sandbox })
     }
@@ -353,8 +353,8 @@ mod tests {
         let (path, body) = foreground_request(endpoint);
         reqwest::Client::new()
             .post(format!("{url}{path}"))
-            .header("x-deepseek-build-turn-idx", "1")
-            .header("x-deepseek-build-req-id", format!("direct-{endpoint:?}"))
+            .header("x-open-build-turn-idx", "1")
+            .header("x-open-build-req-id", format!("direct-{endpoint:?}"))
             .json(&body)
             .send()
             .await

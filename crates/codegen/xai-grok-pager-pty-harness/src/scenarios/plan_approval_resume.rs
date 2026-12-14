@@ -1,7 +1,7 @@
 //! Plan-approval chrome restored by the shell after quit and resume.
 //!
 //! When `exit_plan_mode` is parked and the user quits, the shell persists `awaiting_plan_approval = true` in `plan_mode.json`.
-//! On `--continue` the shell re-issues the `deepseek-build/exit_plan_mode` reverse-request, a real live ACP waiter.
+//! On `--continue` the shell re-issues the `open-build/exit_plan_mode` reverse-request, a real live ACP waiter.
 //! The pager then re-shows approval chrome through its normal path with no pager-side disk logic.
 //! Approving then leaves plan mode and starts the implement turn.
 //!
@@ -154,11 +154,11 @@ pub async fn assert_plan_approval_restored_after_resume() -> Result<()> {
     Ok(())
 }
 
-/// Dump the resumed pager's asciinema cast into `$GROK_PTY_CAST_DIR/resume-fidelity.cast` when set.
+/// Dump the resumed pager's asciinema cast into `$OPEN_BUILD_PTY_CAST_DIR/resume-fidelity.cast` when set.
 /// Same opt-in and non-fatal contract as `write_cast_if_requested` in the pty_e2e tests, implemented
 /// here because this scenario lives in `src/`, not in that test module.
 fn write_cast_if_requested(harness: &PtyHarness, file_name: &str) {
-    let Ok(dir) = std::env::var("GROK_PTY_CAST_DIR") else {
+    let Ok(dir) = std::env::var("OPEN_BUILD_PTY_CAST_DIR") else {
         return;
     };
     if dir.is_empty() {

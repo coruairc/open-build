@@ -11,14 +11,14 @@ use tokio::sync::watch;
 pub enum TranscriptEntry {
     /// A `session/update` notification.
     SessionUpdate(acp::SessionNotification),
-    /// An extension notification such as `deepseek-build/session_notification`.
+    /// An extension notification such as `open-build/session_notification`.
     ExtNotification { method: String, params: Value },
     /// A `session/request_permission` round trip.
     PermissionRequest {
         request: acp::RequestPermissionRequest,
         outcome: acp::RequestPermissionOutcome,
     },
-    /// An extension request round trip such as `deepseek-build/ask_user_question`.
+    /// An extension request round trip such as `open-build/ask_user_question`.
     ExtRequest {
         method: String,
         params: Value,

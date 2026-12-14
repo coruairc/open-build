@@ -3,7 +3,7 @@
 use super::common::*;
 
 /// The suggestion the mock streams for every request.
-/// The mock's fixed mode answers the prompt turn and the turn-end `deepseek-build/suggestPrompt` call alike, so the ghost text mirrors this string.
+/// The mock's fixed mode answers the prompt turn and the turn-end `open-build/suggestPrompt` call alike, so the ghost text mirrors this string.
 /// It is multi-word so the shell-side sanitizer (`sanitize_suggestion`) accepts it.
 const SUGGESTION: &str = "review the staged changes";
 
@@ -24,7 +24,7 @@ async fn prompt_suggestion_ghost_tab_accepts() {
 
     // The sandbox baseline disables the feature for the suite; re-enable it here.
     let overrides = [(
-        "DEEPSEEK_BUILD_PROMPT_SUGGESTIONS".to_owned(),
+        "OPEN_BUILD_PROMPT_SUGGESTIONS".to_owned(),
         "true".to_owned(),
     )];
     let env_refs: Vec<(&str, &str)> = overrides

@@ -1,5 +1,5 @@
 //! A requested quit exits within the exit timeout even when teardown hangs.
-//! `GROK_TEST_HOLD_TEARDOWN_SECS` supplies the hang; a real `SessionEnd` hook cannot hold teardown past `SESSION_FLUSH_GRACE`.
+//! `OPEN_BUILD_TEST_HOLD_TEARDOWN_SECS` supplies the hang; a real `SessionEnd` hook cannot hold teardown past `SESSION_FLUSH_GRACE`.
 //!
 //! ```bash
 //! cargo test -p xai-grok-pager-pty-harness --test exit_timeout -- --ignored
@@ -68,8 +68,8 @@ async fn spawn_pager_with_teardown_hold() -> Result<(PtyHarness, tempfile::TempD
         &content,
         &[],
         &[
-            ("DEEPSEEK_BUILD_EXIT_TIMEOUT_SECS", TIMEOUT_SECS),
-            ("GROK_TEST_HOLD_TEARDOWN_SECS", HOLD_SECS),
+            ("OPEN_BUILD_EXIT_TIMEOUT_SECS", TIMEOUT_SECS),
+            ("OPEN_BUILD_TEST_HOLD_TEARDOWN_SECS", HOLD_SECS),
         ],
         Some(project.path()),
     )?;

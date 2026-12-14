@@ -92,7 +92,7 @@ impl SendMessageScenario {
             DEFAULT_COLS,
             &content,
             &["--yolo", "--trust"],
-            &[EnvOp::set("DEEPSEEK_BUILD_ACTIVE_AGENT_MESSAGES", "1")],
+            &[EnvOp::set("OPEN_BUILD_ACTIVE_AGENT_MESSAGES", "1")],
             Some(content.home()),
         )
         .expect("spawn pager");

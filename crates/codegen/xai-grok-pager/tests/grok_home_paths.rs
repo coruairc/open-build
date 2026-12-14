@@ -1,14 +1,14 @@
-//! `DEEPSEEK_BUILD_HOME` override tests in an isolated binary so `grok_home()`'s process-wide `OnceLock` initializes from the overridden env var.
+//! `OPEN_BUILD_HOME` override tests in an isolated binary so `grok_home()`'s process-wide `OnceLock` initializes from the overridden env var.
 
 use std::path::PathBuf;
 
 #[test]
-#[serial_test::serial(DEEPSEEK_BUILD_HOME)]
+#[serial_test::serial(OPEN_BUILD_HOME)]
 fn grok_home_override_path_helpers() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let grok_home = tmp.path().to_path_buf();
     unsafe {
-        std::env::set_var("DEEPSEEK_BUILD_HOME", &grok_home);
+        std::env::set_var("OPEN_BUILD_HOME", &grok_home);
     }
 
     assert_eq!(
@@ -17,23 +17,23 @@ fn grok_home_override_path_helpers() {
     );
     assert_eq!(
         xai_grok_pager::util::display_grok_home_prefix(),
-        "$DEEPSEEK_BUILD_HOME"
+        "$OPEN_BUILD_HOME"
     );
     assert_eq!(
         xai_grok_pager::util::display_user_grok_path("config.toml"),
-        "$DEEPSEEK_BUILD_HOME/config.toml"
+        "$OPEN_BUILD_HOME/config.toml"
     );
 
     let memory_path = grok_home.join("memory/MEMORY.md");
     assert_eq!(
         xai_grok_pager::util::abbreviate_path(&memory_path.display().to_string()),
-        "$DEEPSEEK_BUILD_HOME/memory/MEMORY.md"
+        "$OPEN_BUILD_HOME/memory/MEMORY.md"
     );
 
-    // The copy toast abbreviates paths the same way, so a custom $DEEPSEEK_BUILD_HOME outside $HOME still shows the short form
+    // The copy toast abbreviates paths the same way, so a custom $OPEN_BUILD_HOME outside $HOME still shows the short form
     assert_eq!(
         xai_grok_pager::clipboard::display_copy_path(&grok_home.join("last-copy.txt")),
-        "$DEEPSEEK_BUILD_HOME/last-copy.txt"
+        "$OPEN_BUILD_HOME/last-copy.txt"
     );
 
     assert!(xai_grok_pager::util::is_under_user_grok_home(&memory_path));
@@ -44,12 +44,12 @@ fn grok_home_override_path_helpers() {
 
 /// Isolated because `grok_home()`'s `OnceLock` is already initialized by the time the shared lib-test binary reaches a case like this.
 #[test]
-#[serial_test::serial(DEEPSEEK_BUILD_HOME)]
+#[serial_test::serial(OPEN_BUILD_HOME)]
 fn disk_usage_run_creates_no_grok_home() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let ghost = tmp.path().join("ghost-home");
     unsafe {
-        std::env::set_var("DEEPSEEK_BUILD_HOME", &ghost);
+        std::env::set_var("OPEN_BUILD_HOME", &ghost);
     }
 
     for json in [false, true] {

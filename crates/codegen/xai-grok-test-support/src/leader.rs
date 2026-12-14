@@ -22,15 +22,15 @@ use crate::scaled;
 /// `initialize` waits for the leader election and the relay handshake as well as the agent's own startup.
 const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-const LEADER_RECONNECTED_METHOD: &str = "deepseek-build/leader_reconnected";
+const LEADER_RECONNECTED_METHOD: &str = "open-build/leader_reconnected";
 
 /// Env var naming the binary that elects/hosts the leader in a two-binary (version-skew) test.
 /// Falls back to [`grok_binary`]'s resolution.
-pub const LEADER_BINARY_ENV: &str = "GROK_BINARY_LEADER";
+pub const LEADER_BINARY_ENV: &str = "OPEN_BUILD_BINARY_LEADER";
 
 /// Env var naming the binary for the second (usually newer) client in a two-binary test.
 /// Falls back to [`grok_binary`]'s resolution.
-pub const CLIENT_BINARY_ENV: &str = "GROK_BINARY_CLIENT";
+pub const CLIENT_BINARY_ENV: &str = "OPEN_BUILD_BINARY_CLIENT";
 
 fn role_binary(env_key: &str) -> PathBuf {
     if let Ok(path) = std::env::var(env_key) {
@@ -184,12 +184,12 @@ impl LeaderFixture {
         .stdout(std::process::Stdio::null());
         sandbox.apply_to_std_command(&mut cmd);
         cmd.envs(xai_tty_utils::pager_env())
-            .env("DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL", base_url)
-            .env("DEEPSEEK_BUILD_XAI_API_BASE_URL", base_url)
-            .env("DEEPSEEK_BUILD_MODELS_BASE_URL", base_url)
-            .env("DEEPSEEK_BUILD_FEEDBACK_BASE_URL", base_url)
+            .env("OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL", base_url)
+            .env("OPEN_BUILD_XAI_API_BASE_URL", base_url)
+            .env("OPEN_BUILD_MODELS_BASE_URL", base_url)
+            .env("OPEN_BUILD_FEEDBACK_BASE_URL", base_url)
             .env("DEEPSEEK_API_KEY", "test-key-for-ci")
-            .env("GROK_LEADER_SOCKET", &socket)
+            .env("OPEN_BUILD_LEADER_SOCKET", &socket)
             .env("RUST_LOG", "xai_grok_shell=debug,xai_grok_login=debug");
         let log_path = sandbox.grok_home().join("leader.log");
         match std::fs::File::create(&log_path) {
@@ -566,12 +566,12 @@ impl LeaderStdioClient {
                 .label("grok leader stdio client")
                 .stdin(TestStdin::Piped)
                 .stdout(TestOutput::Piped)
-                .env("DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL", base_url)
-                .env("DEEPSEEK_BUILD_XAI_API_BASE_URL", base_url)
-                .env("DEEPSEEK_BUILD_MODELS_BASE_URL", base_url)
-                .env("DEEPSEEK_BUILD_FEEDBACK_BASE_URL", base_url)
+                .env("OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL", base_url)
+                .env("OPEN_BUILD_XAI_API_BASE_URL", base_url)
+                .env("OPEN_BUILD_MODELS_BASE_URL", base_url)
+                .env("OPEN_BUILD_FEEDBACK_BASE_URL", base_url)
                 .env("DEEPSEEK_API_KEY", "test-key-for-ci")
-                .env("GROK_LEADER_SOCKET", leader_socket)
+                .env("OPEN_BUILD_LEADER_SOCKET", leader_socket)
                 .env("RUST_LOG", "xai_grok_shell=debug,xai_grok_login=debug"),
         )
         .map_err(|error| {
@@ -718,20 +718,20 @@ impl LeaderStdioClient {
             .session_update_count()
     }
 
-    /// Count of `deepseek-build/models/update` notifications received (catalog self-heal).
+    /// Count of `open-build/models/update` notifications received (catalog self-heal).
     pub fn models_update_count(&self) -> usize {
         self.connection
             .handler()
             .transcript()
-            .ext_notification_count("deepseek-build/models/update")
+            .ext_notification_count("open-build/models/update")
     }
 
-    /// Count of `deepseek-build/settings/update` notifications received (settings self-heal).
+    /// Count of `open-build/settings/update` notifications received (settings self-heal).
     pub fn settings_update_count(&self) -> usize {
         self.connection
             .handler()
             .transcript()
-            .ext_notification_count("deepseek-build/settings/update")
+            .ext_notification_count("open-build/settings/update")
     }
 }
 
@@ -767,7 +767,7 @@ pub async fn wait_for_live_leader(home: &Path, timeout: Duration) -> Option<u32>
     None
 }
 
-/// Wait for evidence that the bridge finished its reconnect replay: a `deepseek-build/leader_reconnected` notification
+/// Wait for evidence that the bridge finished its reconnect replay: a `open-build/leader_reconnected` notification
 /// or a `session/update` beyond `baseline`, within the scaled `timeout`.
 pub async fn wait_for_replay_notifications(
     client: &LeaderStdioClient,

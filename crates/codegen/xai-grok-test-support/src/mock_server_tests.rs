@@ -1472,7 +1472,7 @@ async fn status_failure_reports_its_context_window_over_the_wire() {
         .expect("POST refused chat turn");
     let context_window = refused
         .headers()
-        .get("x-deepseek-build-context-window")
+        .get("x-open-build-context-window")
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
     post_chat_turn(&server, "s").await;

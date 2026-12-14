@@ -5,10 +5,7 @@ use super::*;
 
 #[test]
 fn ext_notification_serializes_to_its_params_alone() {
-    let notification = ext_notification(
-        "deepseek-build/session/update",
-        &json!({ "sessionId": "s1" }),
-    );
+    let notification = ext_notification("open-build/session/update", &json!({ "sessionId": "s1" }));
 
     assert_eq!(
         json!({ "sessionId": "s1" }),

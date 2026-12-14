@@ -14,7 +14,7 @@ use xai_grok_pager_pty_harness::{
     InferenceEndpoint, InferenceExpectation, InferenceRequestMatcher, inference_request_count,
 };
 
-const USER_FEEDBACK_EVENT: &str = "deepseek-build-user_feedback";
+const USER_FEEDBACK_EVENT: &str = "open-build-user_feedback";
 
 const EMPTY_SUBMIT_SENTINEL: &str = "Add feedback text";
 const THANKS_SENTINEL: &str = "Thanks for the feedback";
@@ -84,7 +84,7 @@ async fn feedback_modal_send_prefill_edit_and_palette_pty() {
         &content,
         &["--yolo", "--trust"],
         // The sandbox baseline disables feedback; the send path needs the shell gate open.
-        &[EnvOp::set("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "true")],
+        &[EnvOp::set("OPEN_BUILD_FEEDBACK_ENABLED", "true")],
         Some(content.home()),
     )
     .expect("spawn pager with content");

@@ -31,7 +31,7 @@ async fn empty_enter_force_sends_top_queued() {
         DEFAULT_COLS,
         &content,
         &[],
-        &[("DEEPSEEK_BUILD_DOCK", "1")],
+        &[("OPEN_BUILD_DOCK", "1")],
         Some(content.home()),
     )
     .expect("spawn pager");

@@ -9,7 +9,7 @@
 //! The next Ctrl+C then resolves THE USER'S prompt as Cancelled, and it never reaches the model.
 //! User messages are only persisted when their turn starts, so the prompt is silently gone after a `--continue` resume.
 //!
-//! Set `GROK_PTY_CAST_DIR` to also dump asciinema casts of both pager runs (written before the final asserts so a failing run still produces them).
+//! Set `OPEN_BUILD_PTY_CAST_DIR` to also dump asciinema casts of both pager runs (written before the final asserts so a failing run still produces them).
 //!
 //! [`run_wake_cancel_scenario`] shares the scenario body with the [stop]-click mirror test in `auto_wake_cancel_via_stop_click_…`.
 #[allow(unused_imports)]

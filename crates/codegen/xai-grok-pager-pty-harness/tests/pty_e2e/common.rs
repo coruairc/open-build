@@ -87,7 +87,7 @@ pub(crate) fn wipe_substantial_draft(harness: &mut PtyHarness) {
 }
 
 /// Contextual-hints opt-in. The feature ships default-OFF.
-pub(crate) const CONTEXTUAL_HINTS_ENV: &[(&str, &str)] = &[("GROK_CONTEXTUAL_HINTS", "1")];
+pub(crate) const CONTEXTUAL_HINTS_ENV: &[(&str, &str)] = &[("OPEN_BUILD_CONTEXTUAL_HINTS", "1")];
 
 /// Collect short OSC 8 payloads for assertion failure messages.
 pub(crate) fn osc8_snippets(raw: &str) -> String {
@@ -145,7 +145,7 @@ pub(crate) fn tall_response(sentinel: &str, rows: usize) -> String {
 // `seed_fake_oauth` / `oauth_credential_ops` live in `xai_grok_pager_pty_harness::flows` (re-exported above)
 
 /// The harness's default `XAI_API_KEY` (ApiKey/BYOK mode, no auth.json entry) would never fetch
-/// `/v1/settings`. Spawns WITHOUT `GROK_ANNOUNCEMENTS_OVERRIDE` (the env override beats pushed
+/// `/v1/settings`. Spawns WITHOUT `OPEN_BUILD_ANNOUNCEMENTS_OVERRIDE` (the env override beats pushed
 /// lists in the pager and would mask updates).
 pub(crate) fn spawn_polling_session(content: &ContentController, oauth_user: &str) -> PtyHarness {
     spawn_polling_session_with_env(content, oauth_user, &[])
@@ -159,7 +159,10 @@ pub(crate) fn spawn_polling_session_with_env(
 ) -> PtyHarness {
     seed_fake_oauth(content, oauth_user);
     let mut overrides = Vec::from(oauth_credential_ops());
-    overrides.push(EnvOp::set("GROK_ANNOUNCEMENTS_REFRESH_INTERVAL_SECS", "1"));
+    overrides.push(EnvOp::set(
+        "OPEN_BUILD_ANNOUNCEMENTS_REFRESH_INTERVAL_SECS",
+        "1",
+    ));
     overrides.extend(extra_env.iter().map(|(key, value)| EnvOp::set(key, value)));
 
     let binary = pager_binary().expect("resolve pager binary");
@@ -215,12 +218,12 @@ pub(crate) fn git_repo_with_mcp_json() -> tempfile::TempDir {
 }
 
 /// Explicit overrides for a folder-trust run.
-/// A self-built grok auto-trusts, so `GROK_TEST_VERSION` simulates a release; the gate is pinned both ways.
+/// A self-built grok auto-trusts, so `OPEN_BUILD_TEST_VERSION` simulates a release; the gate is pinned both ways.
 pub(crate) fn trust_env(feature_on: bool) -> [(&'static str, &'static str); 2] {
     [
-        ("GROK_TEST_VERSION", "0.0.0-sim"),
+        ("OPEN_BUILD_TEST_VERSION", "0.0.0-sim"),
         (
-            "DEEPSEEK_BUILD_FOLDER_TRUST",
+            "OPEN_BUILD_FOLDER_TRUST",
             if feature_on { "1" } else { "0" },
         ),
     ]
@@ -274,7 +277,7 @@ pub(crate) fn turn_sentinel(n: u8) -> String {
 /// Seeded server name; it only renders once the MCP list fetch resolves.
 pub(crate) const MCP_TEST_SERVER: &str = "ptytestmcp";
 
-/// Budget for session creation plus the `deepseek-build/mcp/list` round-trip.
+/// Budget for session creation plus the `open-build/mcp/list` round-trip.
 pub(crate) const MCP_MENU_LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Configured servers list with a status badge even when never connected.
@@ -285,7 +288,7 @@ pub(crate) fn seed_mcp_server_config(content: &ContentController) {
     let command = "cmd.exe";
 
     let grok_home = content.home().join(".grok");
-    std::fs::create_dir_all(&grok_home).expect("create fake DEEPSEEK_BUILD_HOME");
+    std::fs::create_dir_all(&grok_home).expect("create fake OPEN_BUILD_HOME");
     let config = format!(
         "[mcp_servers.{MCP_TEST_SERVER}]\ncommand = \"{command}\"\nargs = []\nstartup_timeout_sec = 2\n"
     );
@@ -416,7 +419,7 @@ pub(crate) const CTRL_O: &[u8] = b"\x0f";
 
 // NOTE: There is no SessionStart hook exactly-once e2e test
 // Deduplication in load_hooks_from_sources is covered by unit tests in xai-grok-hooks::discovery::tests
-// A PTY e2e test would need careful environment variable setup to avoid static caching issues with DEEPSEEK_BUILD_HOME
+// A PTY e2e test would need careful environment variable setup to avoid static caching issues with OPEN_BUILD_HOME
 
 // ── Mouse reporting toggle (opt-in scrollback Ctrl+R) ───────────────────
 
@@ -429,7 +432,7 @@ pub(crate) const MOUSE_OFF_HINT_PROMPT: &str =
     "/toggle-mouse-reporting to enable mouse reporting and restore TUI features";
 
 /// Seed `~/.grok/config.toml` with a `[ui]` section body (e.g. `"vim_mode = true"`).
-/// Same `{DEEPSEEK_BUILD_HOME|HOME}/.grok/config.toml` location `seed_mouse_reporting_toggle_config` uses; call before spawning the pager.
+/// Same `{OPEN_BUILD_HOME|HOME}/.grok/config.toml` location `seed_mouse_reporting_toggle_config` uses; call before spawning the pager.
 pub(crate) fn seed_ui_config(content: &ContentController, ui_body: &str) {
     let grok_home = content.home().join(".grok");
     std::fs::create_dir_all(&grok_home).expect("create .grok");
@@ -440,7 +443,7 @@ pub(crate) fn seed_ui_config(content: &ContentController, ui_body: &str) {
 pub(crate) fn seed_mouse_reporting_toggle_config(content: &ContentController, enabled: bool) {
     let grok_home = content.home().join(".grok");
     std::fs::create_dir_all(&grok_home).expect("create .grok");
-    // Minimal opt-in only; matches load_config's `{DEEPSEEK_BUILD_HOME|HOME}/.grok/config.toml`
+    // Minimal opt-in only; matches load_config's `{OPEN_BUILD_HOME|HOME}/.grok/config.toml`
     let config = if enabled {
         "[ui]\nmouse_reporting_toggle = true\n"
     } else {
@@ -470,7 +473,7 @@ pub(crate) fn spawn_mouse_toggle_pager(content: &ContentController) -> PtyHarnes
         DEFAULT_COLS,
         content,
         &[],
-        &[EnvOp::set("DEEPSEEK_BUILD_MOUSE_REPORTING_TOGGLE", "true")],
+        &[EnvOp::set("OPEN_BUILD_MOUSE_REPORTING_TOGGLE", "true")],
     )
     .expect("spawn pager")
 }
@@ -487,7 +490,7 @@ pub(crate) fn inject_keys_paced(harness: &mut PtyHarness, keys: &[u8]) {
 
 /// Widens the pager's idle-Esc double-press window (bounded by `esc_double_press_ttl` in `app_view.rs`).
 /// On a loaded shard, the render round-trip between the two presses must not expire the pending first press.
-pub(crate) const ESC_DOUBLE_PRESS_ENV: &str = "GROK_ESC_DOUBLE_PRESS_MS";
+pub(crate) const ESC_DOUBLE_PRESS_ENV: &str = "OPEN_BUILD_ESC_DOUBLE_PRESS_MS";
 
 /// Spawn the pager with [`ESC_DOUBLE_PRESS_ENV`] set to the 60s cap
 /// (`xai_grok_pager::app::app_view::ESC_DOUBLE_PRESS_TEST_MS`; the pager clamps larger values to it).
@@ -1015,7 +1018,7 @@ pub(crate) fn enable_feedback_posting(
 ) -> Vec<EnvOp<'static>> {
     seed_fake_oauth(content, user);
     let mut ops = Vec::from(oauth_credential_ops());
-    ops.push(EnvOp::set("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "true"));
+    ops.push(EnvOp::set("OPEN_BUILD_FEEDBACK_ENABLED", "true"));
     ops
 }
 
@@ -1182,7 +1185,7 @@ pub(crate) fn spawn_minimal_in_dir(
     spawn_minimal_env_ops(content, rows, cols, extra_args, &[], Some(cwd))
 }
 
-/// The one minimal spawn: [`MINIMAL_ARGS`] plus `extra_args`, sandbox env overrides (e.g. `DEEPSEEK_BUILD_FEEDBACK_ENABLED`
+/// The one minimal spawn: [`MINIMAL_ARGS`] plus `extra_args`, sandbox env overrides (e.g. `OPEN_BUILD_FEEDBACK_ENABLED`
 /// for the shell gates the sandbox baseline closes), and an optional project dir.
 pub(crate) fn spawn_minimal_env_ops(
     content: &ContentController,
@@ -1319,7 +1322,7 @@ pub(crate) const WRAP_TIMEOUT: Duration = Duration::from_secs(120);
 #[cfg(unix)]
 const WRAP_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Run `grok wrap <wrap_args...>` to completion inside a PTY with an isolated `DEEPSEEK_BUILD_HOME`.
+/// Run `grok wrap <wrap_args...>` to completion inside a PTY with an isolated `OPEN_BUILD_HOME`.
 /// Returns the exit code (`None` only while still running at [`WRAP_TIMEOUT`]) and everything the wrap PTY emitted.
 /// `extra_env` is where tests pin `SHELL`; wrap needs no mock content (it dispatches in `main` before auth/network/sandbox).
 #[cfg(unix)]
@@ -1341,7 +1344,7 @@ pub(crate) fn run_wrap_driving(
 
     let mut args = vec!["wrap"];
     args.extend_from_slice(wrap_args);
-    let mut env: Vec<(&str, &str)> = vec![("DEEPSEEK_BUILD_HOME", &home_str), ("NO_COLOR", "1")];
+    let mut env: Vec<(&str, &str)> = vec![("OPEN_BUILD_HOME", &home_str), ("NO_COLOR", "1")];
     env.extend_from_slice(extra_env);
 
     let mut harness =
@@ -1557,11 +1560,11 @@ pub(crate) fn extract_task_id(body: &str) -> Option<String> {
     (!id.is_empty()).then(|| id.to_string())
 }
 
-/// Dump an asciinema cast of `harness` into `$GROK_PTY_CAST_DIR/<file_name>` when the env var is set.
+/// Dump an asciinema cast of `harness` into `$OPEN_BUILD_PTY_CAST_DIR/<file_name>` when the env var is set.
 /// Failures are logged, never fatal: the cast is a diagnostic artifact, not part of what the test asserts.
 #[cfg(unix)]
 pub(crate) fn write_cast_if_requested(harness: &PtyHarness, file_name: &str) {
-    let Ok(dir) = std::env::var("GROK_PTY_CAST_DIR") else {
+    let Ok(dir) = std::env::var("OPEN_BUILD_PTY_CAST_DIR") else {
         return;
     };
     if dir.is_empty() {
@@ -1574,10 +1577,10 @@ pub(crate) fn write_cast_if_requested(harness: &PtyHarness, file_name: &str) {
     }
 }
 
-/// Dump the current screen (plain text and HTML) into `$GROK_PTY_CAST_DIR/<file_stem>.{txt,html}` when the env var is set.
+/// Dump the current screen (plain text and HTML) into `$OPEN_BUILD_PTY_CAST_DIR/<file_stem>.{txt,html}` when the env var is set.
 /// Failures are logged, never fatal; same opt-in as [`write_cast_if_requested`].
 pub(crate) fn write_screen_dump_if_requested(harness: &PtyHarness, file_stem: &str) {
-    let Ok(dir) = std::env::var("GROK_PTY_CAST_DIR") else {
+    let Ok(dir) = std::env::var("OPEN_BUILD_PTY_CAST_DIR") else {
         return;
     };
     if dir.is_empty() {

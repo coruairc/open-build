@@ -73,7 +73,7 @@ pub async fn assert_empty_enter_force_sends_top_queued() -> Result<()> {
         DEFAULT_COLS,
         &content,
         &[],
-        &[("DEEPSEEK_BUILD_DOCK", "1")],
+        &[("OPEN_BUILD_DOCK", "1")],
         Some(content.home()),
     )
     .context("spawn pager")?;

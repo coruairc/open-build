@@ -31,8 +31,8 @@ async fn parked_marker_does_not_jolt_during_live_stream_after_wheel_up() {
         CHUNK_DELAY,
         &[
             ("TERM_PROGRAM", "zed"),
-            ("DEEPSEEK_BUILD_SCROLL_MODE", "wheel"),
-            ("DEEPSEEK_BUILD_SCROLL_LINES", "1"),
+            ("OPEN_BUILD_SCROLL_MODE", "wheel"),
+            ("OPEN_BUILD_SCROLL_LINES", "1"),
         ],
     )
     .await;

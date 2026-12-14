@@ -123,7 +123,7 @@ async fn headless_permission_denial_names_both_flags() {
 
     let mut sandbox = TestSandbox::builder().mock_url(server.url()).build();
     if let Some(ca) = server.ca_pem_path() {
-        sandbox.set_env("GROK_EXTRA_CA_BUNDLE", ca);
+        sandbox.set_env("OPEN_BUILD_EXTRA_CA_BUNDLE", ca);
     }
     write_ask_settings(&sandbox);
 
@@ -268,7 +268,7 @@ async fn headless_resume_restores_model_effort_and_plan_state() {
 
     let mut sandbox = TestSandbox::builder().mock_url(server.url()).build();
     if let Some(ca) = server.ca_pem_path() {
-        sandbox.set_env("GROK_EXTRA_CA_BUNDLE", ca);
+        sandbox.set_env("OPEN_BUILD_EXTRA_CA_BUNDLE", ca);
     }
     // The catalog is local (`is_models_fetch_enabled()` is false), and a custom models endpoint skips the
     // built-in entries, so `-m deepseek-v4-pro` only resolves once a `[model.*]` table declares it.
@@ -506,7 +506,7 @@ async fn headless_permission_mode_plan_arms_plan_mode() {
 
     let mut sandbox = TestSandbox::builder().mock_url(server.url()).build();
     if let Some(ca) = server.ca_pem_path() {
-        sandbox.set_env("GROK_EXTRA_CA_BUNDLE", ca);
+        sandbox.set_env("OPEN_BUILD_EXTRA_CA_BUNDLE", ca);
     }
 
     let mut cmd = tokio::process::Command::new(grok_binary());

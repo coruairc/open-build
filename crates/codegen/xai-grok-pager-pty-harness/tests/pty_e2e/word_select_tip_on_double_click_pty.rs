@@ -201,7 +201,7 @@ async fn word_select_tip_skipped_when_mode_is_word_select() {
 async fn word_select_tip_skipped_when_contextual_hint_disabled() {
     let content = ContentController::start().await.expect("start content");
     // Flash mode with the tip explicitly disabled
-    // GROK_CONTEXTUAL_HINTS stays unset here; that master switch would force all tips on and defeat the config opt-out
+    // OPEN_BUILD_CONTEXTUAL_HINTS stays unset here; that master switch would force all tips on and defeat the config opt-out
     let grok_home = content.home().join(".grok");
     std::fs::create_dir_all(&grok_home).expect("create .grok");
     std::fs::write(
@@ -217,8 +217,9 @@ async fn word_select_tip_skipped_when_contextual_hint_disabled() {
     ));
 
     let binary = pager_binary().expect("resolve pager binary");
-    // Pin GROK_CONTEXTUAL_HINTS to empty (parsed as unset) so a value inherited from the runner's shell can't force tips on
-    let overrides: Vec<(String, String)> = vec![("GROK_CONTEXTUAL_HINTS".into(), String::new())];
+    // Pin OPEN_BUILD_CONTEXTUAL_HINTS to empty (parsed as unset) so a value inherited from the runner's shell can't force tips on
+    let overrides: Vec<(String, String)> =
+        vec![("OPEN_BUILD_CONTEXTUAL_HINTS".into(), String::new())];
     let env_refs: Vec<(&str, &str)> = overrides
         .iter()
         .map(|(key, value)| (key.as_str(), value.as_str()))

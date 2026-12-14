@@ -21,7 +21,7 @@ async fn campaign_nudges_default_until_dismissed_by_model_pick() {
 
     // Seed config.toml with the user's own default model.
     let grok_home = content.home().join(".grok");
-    std::fs::create_dir_all(&grok_home).expect("create DEEPSEEK_BUILD_HOME");
+    std::fs::create_dir_all(&grok_home).expect("create OPEN_BUILD_HOME");
     std::fs::write(
         grok_home.join("config.toml"),
         format!("[models]\ndefault = \"{CONFIG_MODEL}\"\n"),
@@ -30,7 +30,7 @@ async fn campaign_nudges_default_until_dismissed_by_model_pick() {
 
     // The env var stands in for a remotely served campaign; it nudges new sessions to CAMPAIGN_MODEL
     let campaign_env = (
-        "DEEPSEEK_BUILD_CAMPAIGNS_OVERRIDE".to_string(),
+        "OPEN_BUILD_CAMPAIGNS_OVERRIDE".to_string(),
         format!(r#"[{{"id":"{CAMPAIGN_ID}","models":{{"default":"{CAMPAIGN_MODEL}"}}}}]"#),
     );
     let binary = pager_binary().expect("resolve pager binary");

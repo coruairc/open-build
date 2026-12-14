@@ -16,15 +16,15 @@ use xai_grok_test_support::TestSandbox;
 
 use crate::pty::EnvOp;
 
-const CLIPBOARD_SINK_ENV_VARS: &[&str] = &["GROK_OSC52_SINK", "LC_GROK_OSC52_SINK"];
+const CLIPBOARD_SINK_ENV_VARS: &[&str] = &["OPEN_BUILD_OSC52_SINK", "LC_OPEN_BUILD_OSC52_SINK"];
 
 /// Host / wrap appearance hints that would make `theme=auto` non-deterministic
 /// in PTY tests (layout depends on the resolved palette).
 const APPEARANCE_ENV_VARS: &[&str] = &[
-    "DEEPSEEK_BUILD_APPEARANCE",
-    "LC_DEEPSEEK_BUILD_APPEARANCE",
-    "DEEPSEEK_BUILD_THEME",
-    "LC_DEEPSEEK_BUILD_THEME",
+    "OPEN_BUILD_APPEARANCE",
+    "LC_OPEN_BUILD_APPEARANCE",
+    "OPEN_BUILD_THEME",
+    "LC_OPEN_BUILD_THEME",
     "COLORFGBG",
 ];
 
@@ -287,7 +287,7 @@ mod tests {
         }
         // Sandboxed launches remove unrelated inherited variables before
         // re-applying the baseline and explicit overrides.
-        cmd.env("GROK_SCROLL_LOG", "/tmp/scroll.jsonl");
+        cmd.env("OPEN_BUILD_SCROLL_LOG", "/tmp/scroll.jsonl");
         let sandbox = TestSandbox::new();
         cmd.env_clear();
         sandbox.apply_to_command_builder(&mut cmd);
@@ -329,12 +329,13 @@ mod tests {
             Some("xterm-256color")
         );
         assert_eq!(
-            cmd.get_env("GROK_SCROLL_LOG").and_then(|v| v.to_str()),
+            cmd.get_env("OPEN_BUILD_SCROLL_LOG")
+                .and_then(|v| v.to_str()),
             None,
             "hermetic baseline must remove unrelated inherited vars"
         );
         assert_eq!(
-            cmd.get_env("DEEPSEEK_BUILD_HOME").and_then(|v| v.to_str()),
+            cmd.get_env("OPEN_BUILD_HOME").and_then(|v| v.to_str()),
             sandbox.grok_home().to_str()
         );
     }
@@ -353,10 +354,10 @@ mod tests {
             sandbox.home().to_str()
         );
         assert_eq!(
-            cmd.get_env("DEEPSEEK_BUILD_HOME").and_then(|v| v.to_str()),
+            cmd.get_env("OPEN_BUILD_HOME").and_then(|v| v.to_str()),
             sandbox.grok_home().to_str()
         );
-        assert_eq!(cmd.get_env("GROK_LEADER_SOCKET"), None);
+        assert_eq!(cmd.get_env("OPEN_BUILD_LEADER_SOCKET"), None);
     }
 
     /// Sandbox baseline wins, hygiene strips markers seeded into the same map, caller ops apply last.
@@ -425,7 +426,7 @@ mod tests {
 
         assert_eq!(cmd.get_env("DEEPSEEK_API_KEY"), None);
         assert_eq!(
-            cmd.get_env("DEEPSEEK_BUILD_XAI_API_BASE_URL")
+            cmd.get_env("OPEN_BUILD_XAI_API_BASE_URL")
                 .and_then(|v| v.to_str()),
             Some("http://127.0.0.1:43123/v1")
         );
@@ -461,7 +462,7 @@ mod tests {
                 EnvOp::set("TERM_PROGRAM", "vscode"),
                 EnvOp::set("NVIM", "/tmp/fake-nvim.sock"),
                 EnvOp::set("TERM", "xterm-kitty"),
-                EnvOp::set("GROK_OSC52_SINK", "1"),
+                EnvOp::set("OPEN_BUILD_OSC52_SINK", "1"),
             ],
         );
 
@@ -483,7 +484,8 @@ mod tests {
             Some("xterm-kitty")
         );
         assert_eq!(
-            cmd.get_env("GROK_OSC52_SINK").and_then(|v| v.to_str()),
+            cmd.get_env("OPEN_BUILD_OSC52_SINK")
+                .and_then(|v| v.to_str()),
             Some("1"),
             "explicit sink scenarios must be able to re-inject the marker"
         );

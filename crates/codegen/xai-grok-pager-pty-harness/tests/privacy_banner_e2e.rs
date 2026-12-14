@@ -7,7 +7,7 @@
 //! can administer the team.
 //!
 //! Drives the real pager binary through a PTY against the shared mock inference server (isolated `$HOME`).
-//! A seeded opted-out OAuth entry is the active auth (`XAI_API_KEY` removed) and the rollout is forced on via `GROK_PRIVACY_NOTICE_ROLLOUT=1`.
+//! A seeded opted-out OAuth entry is the active auth (`XAI_API_KEY` removed) and the rollout is forced on via `OPEN_BUILD_PRIVACY_NOTICE_ROLLOUT=1`.
 //!
 //! ```bash
 //! cargo test -p xai-grok-pager-pty-harness --test privacy_banner_e2e \
@@ -43,11 +43,11 @@ async fn privacy_banner_persists_into_agent_view_and_opt_in_shares() {
     run_opt_in().await.expect("privacy banner opt-in e2e");
 }
 
-/// The `GROK_PRIVACY_NOTICE_ROLLOUT` env override beats remote settings.
+/// The `OPEN_BUILD_PRIVACY_NOTICE_ROLLOUT` env override beats remote settings.
 /// The `[Opt in]` team principal would otherwise start a managed-config fetch the mock does not serve.
 fn banner_env_ops() -> Vec<EnvOp<'static>> {
     let mut ops = vec![
-        EnvOp::set("GROK_PRIVACY_NOTICE_ROLLOUT", "1"),
+        EnvOp::set("OPEN_BUILD_PRIVACY_NOTICE_ROLLOUT", "1"),
         EnvOp::set("GROK_MANAGED_CONFIG", "0"),
     ];
     ops.extend(oauth_credential_ops());

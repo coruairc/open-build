@@ -6,13 +6,13 @@ use super::scroll::*;
 
 use std::time::Duration;
 
-// Scroll-debug HUD e2e (`GROK_SCROLL_DEBUG`). The HUD is a release-compiled overlay gated at
+// Scroll-debug HUD e2e (`OPEN_BUILD_SCROLL_DEBUG`). The HUD is a release-compiled overlay gated at
 // runtime, so the stock harness binary must show it with the env var set and nothing without it.
 
 /// 120 one-row markers overflow the 50-row PTY, so the early markers sit above the visible screen.
 const MARKER_COUNT: usize = 120;
 
-/// **Env-on e2e.** `GROK_SCROLL_DEBUG=1` must paint the HUD (panel title and config echo) and track a finalized trackpad flood.
+/// **Env-on e2e.** `OPEN_BUILD_SCROLL_DEBUG=1` must paint the HUD (panel title and config echo) and track a finalized trackpad flood.
 /// The HUD must not eat the scroll input itself.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore]
@@ -20,8 +20,8 @@ async fn scroll_debug_hud_env_shows_hud_and_tracks_flood() {
     let (mut harness, _content, top_before) = spawn_bottom_pinned_marker_scrollback_with_env(
         MARKER_COUNT,
         &[
-            ("GROK_SCROLL_DEBUG", "1"),
-            ("DEEPSEEK_BUILD_SCROLL_MODE", "trackpad"),
+            ("OPEN_BUILD_SCROLL_DEBUG", "1"),
+            ("OPEN_BUILD_SCROLL_MODE", "trackpad"),
         ],
     )
     .await;
@@ -29,7 +29,7 @@ async fn scroll_debug_hud_env_shows_hud_and_tracks_flood() {
     // The primed screen already painted frames, so the HUD is on before any scrolling and echoes the env-forced mode
     assert!(
         harness.contains_text("scroll debug"),
-        "HUD title missing with GROK_SCROLL_DEBUG=1\nscreen:\n{}",
+        "HUD title missing with OPEN_BUILD_SCROLL_DEBUG=1\nscreen:\n{}",
         harness.screen_contents()
     );
     assert!(
@@ -99,7 +99,7 @@ async fn scroll_debug_hud_absent_without_env() {
 
     assert!(
         !harness.contains_text("scroll debug"),
-        "HUD must stay dark without GROK_SCROLL_DEBUG\nscreen:\n{}",
+        "HUD must stay dark without OPEN_BUILD_SCROLL_DEBUG\nscreen:\n{}",
         harness.screen_contents()
     );
 
@@ -118,7 +118,7 @@ async fn debug_scroll_command_toggles_hud_live() {
 
     assert!(
         !harness.contains_text("scroll debug"),
-        "HUD must start dark without GROK_SCROLL_DEBUG\nscreen:\n{}",
+        "HUD must start dark without OPEN_BUILD_SCROLL_DEBUG\nscreen:\n{}",
         harness.screen_contents()
     );
 

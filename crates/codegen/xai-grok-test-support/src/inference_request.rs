@@ -5,9 +5,9 @@ use axum::http::HeaderMap;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-const TURN_INDEX_HEADER: &str = "x-deepseek-build-turn-idx";
-const REQUEST_ID_HEADER: &str = "x-deepseek-build-req-id";
-const SESSION_ID_HEADER: &str = "x-deepseek-build-session-id";
+const TURN_INDEX_HEADER: &str = "x-open-build-turn-idx";
+const REQUEST_ID_HEADER: &str = "x-open-build-req-id";
+const SESSION_ID_HEADER: &str = "x-open-build-session-id";
 
 pub(crate) fn turn_index_header() -> &'static str {
     TURN_INDEX_HEADER

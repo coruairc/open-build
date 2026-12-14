@@ -16,10 +16,8 @@ async fn headless_chat_headers_are_brand_clean() {
             .expect("start mock inference server");
     server.set_response("hello from the mock server");
 
-    let cwd = std::env::temp_dir().join(format!(
-        "deepseek-build-header-capture-{}",
-        std::process::id()
-    ));
+    let cwd =
+        std::env::temp_dir().join(format!("open-build-header-capture-{}", std::process::id()));
     std::fs::create_dir_all(&cwd).expect("create scratch cwd");
 
     let out = run_headless(

@@ -243,7 +243,7 @@ impl TestSandbox {
     pub fn init_git_workspace(&self) {
         run_git(self, &["init"]);
         run_git(self, &["config", "user.email", "test@test.invalid"]);
-        run_git(self, &["config", "user.name", "deepseek-build Test"]);
+        run_git(self, &["config", "user.name", "open-build Test"]);
         let readme = self.workspace.join("README.md");
         if !readme.exists() {
             std::fs::write(&readme, "test file\n").expect("write sandbox git fixture");
@@ -277,13 +277,13 @@ fn run_git(sandbox: &TestSandbox, args: &[&str]) {
 
 fn apply_mock_url(env: &mut BTreeMap<OsString, OsString>, url: String) {
     for key in [
-        "DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL",
-        "DEEPSEEK_BUILD_XAI_API_BASE_URL",
-        "DEEPSEEK_BUILD_MODELS_BASE_URL",
-        "DEEPSEEK_BUILD_FEEDBACK_BASE_URL",
-        "GROK_MANAGED_CONFIG_URL",
-        "GROK_CODE_WEB_URL",
-        "GROK_CONVERSATIONS_BASE_URL",
+        "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
+        "OPEN_BUILD_XAI_API_BASE_URL",
+        "OPEN_BUILD_MODELS_BASE_URL",
+        "OPEN_BUILD_FEEDBACK_BASE_URL",
+        "OPEN_BUILD_MANAGED_CONFIG_URL",
+        "OPEN_BUILD_CODE_WEB_URL",
+        "OPEN_BUILD_CONVERSATIONS_BASE_URL",
     ] {
         env.insert(key.into(), url.clone().into());
     }
@@ -322,7 +322,7 @@ fn baseline_env_from_parent(
     for (key, value) in [
         ("HOME", home),
         ("USERPROFILE", home),
-        ("DEEPSEEK_BUILD_HOME", grok_home),
+        ("OPEN_BUILD_HOME", grok_home),
         ("TMPDIR", temp),
         ("TMP", temp),
         ("TEMP", temp),
@@ -330,22 +330,22 @@ fn baseline_env_from_parent(
         env.insert(key.into(), value.as_os_str().to_owned());
     }
     for (key, value) in [
-        ("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "false"),
+        ("OPEN_BUILD_FEEDBACK_ENABLED", "false"),
         ("GROK_TRACE_UPLOAD", "false"),
-        ("GROK_INSTRUMENTATION", "disabled"),
+        ("OPEN_BUILD_INSTRUMENTATION", "disabled"),
         ("OTEL_SDK_DISABLED", "true"),
         ("DISABLE_TELEMETRY", "1"),
         ("DISABLE_FEEDBACK_COMMAND", "1"),
-        ("DEEPSEEK_BUILD_DISABLE_AUTOUPDATER", "1"),
-        ("DEEPSEEK_BUILD_PROMPT_SUGGESTIONS", "false"),
-        // Every sandbox has an empty `DEEPSEEK_BUILD_HOME`, so without this the agent id is
+        ("OPEN_BUILD_DISABLE_AUTOUPDATER", "1"),
+        ("OPEN_BUILD_PROMPT_SUGGESTIONS", "false"),
+        // Every sandbox has an empty `OPEN_BUILD_HOME`, so without this the agent id is
         // recomputed per test; on Windows that is a ~30s `powershell Get-WmiObject`
         // run inside `initialize`, which blew the harness deadlines (GB-5593).
-        ("GROK_AGENT_ID", "grok-e2e-sandbox"),
+        ("OPEN_BUILD_AGENT_ID", "grok-e2e-sandbox"),
         // Pin so a developer-exported override cannot flake empty-home launch tests.
-        ("GROK_DEFAULT_PERMISSION_MODE", "ask"),
+        ("OPEN_BUILD_DEFAULT_PERMISSION_MODE", "ask"),
         // The post-turn summary would send unscripted requests to the mock server and break exact wire-traffic assertions
-        ("DEEPSEEK_BUILD_TURN_SUMMARY", "0"),
+        ("OPEN_BUILD_TURN_SUMMARY", "0"),
         ("NO_PROXY", "127.0.0.1,localhost,::1"),
         ("no_proxy", "127.0.0.1,localhost,::1"),
         ("GIT_CONFIG_NOSYSTEM", "1"),
@@ -364,7 +364,7 @@ fn baseline_env_from_parent(
     // Leader-lock acquire slots stay inside the sandbox instead of the developer's `/tmp/grok-file-lock-<uid>`.
     // Literal on purpose: `xai_grok_file_lock::SLOT_DIR_ENV` lives in a crate this one does not depend on.
     env.insert(
-        "GROK_FILE_LOCK_SLOT_DIR".into(),
+        "OPEN_BUILD_FILE_LOCK_SLOT_DIR".into(),
         temp.join("lock-slots").into_os_string(),
     );
     env
@@ -523,7 +523,7 @@ fn diagnostic_value_is_sensitive(key: &OsStr) -> bool {
             key.to_ascii_uppercase().as_str(),
             "HOME"
                 | "USERPROFILE"
-                | "DEEPSEEK_BUILD_HOME"
+                | "OPEN_BUILD_HOME"
                 | "TMPDIR"
                 | "TMP"
                 | "TEMP"
@@ -776,7 +776,7 @@ mod tests {
             .build();
         assert_eq!(env_value(&sandbox, "HOME"), Some(sandbox.home().into()));
         assert_eq!(
-            env_value(&sandbox, "DEEPSEEK_BUILD_HOME"),
+            env_value(&sandbox, "OPEN_BUILD_HOME"),
             Some(sandbox.grok_home().into())
         );
         assert_eq!(
@@ -784,7 +784,7 @@ mod tests {
             Some(sandbox.temp_dir().into())
         );
         assert_eq!(
-            env_value(&sandbox, "GROK_FILE_LOCK_SLOT_DIR"),
+            env_value(&sandbox, "OPEN_BUILD_FILE_LOCK_SLOT_DIR"),
             Some(sandbox.temp_dir().join("lock-slots").into())
         );
         assert_eq!(
@@ -792,13 +792,13 @@ mod tests {
             Some(OsStr::new(TEST_API_KEY))
         );
         assert_eq!(
-            env_value(&sandbox, "DEEPSEEK_BUILD_DISABLE_AUTOUPDATER").as_deref(),
+            env_value(&sandbox, "OPEN_BUILD_DISABLE_AUTOUPDATER").as_deref(),
             Some(OsStr::new("1"))
         );
         assert_eq!(
-            env_value(&sandbox, "GROK_AGENT_ID").as_deref(),
+            env_value(&sandbox, "OPEN_BUILD_AGENT_ID").as_deref(),
             Some(OsStr::new("grok-e2e-sandbox")),
-            "GROK_AGENT_ID must be pinned so a fresh DEEPSEEK_BUILD_HOME never computes a machine id (WMI on Windows)"
+            "OPEN_BUILD_AGENT_ID must be pinned so a fresh OPEN_BUILD_HOME never computes a machine id (WMI on Windows)"
         );
         assert_eq!(
             env_value(&sandbox, "NO_PROXY").as_deref(),
@@ -814,9 +814,9 @@ mod tests {
         ] {
             assert_eq!(env_value(&sandbox, proxy), None, "{proxy} must not leak");
         }
-        assert_eq!(env_value(&sandbox, "GROK_LEADER_SOCKET"), None);
-        assert_eq!(env_value(&sandbox, "GROK_DISABLE_WEB_FETCH"), None);
-        assert_eq!(env_value(&sandbox, "DEEPSEEK_BUILD_WEB_FETCH"), None);
+        assert_eq!(env_value(&sandbox, "OPEN_BUILD_LEADER_SOCKET"), None);
+        assert_eq!(env_value(&sandbox, "OPEN_BUILD_DISABLE_WEB_FETCH"), None);
+        assert_eq!(env_value(&sandbox, "OPEN_BUILD_WEB_FETCH"), None);
     }
 
     #[cfg(unix)]
@@ -847,16 +847,16 @@ mod tests {
         let sandbox = TestSandbox::new();
         let mut cmd = Command::new("unused");
         cmd.env("AMBIENT_SECRET", "must-disappear")
-            .env("DEEPSEEK_BUILD_PROMPT_SUGGESTIONS", "ambient");
+            .env("OPEN_BUILD_PROMPT_SUGGESTIONS", "ambient");
         sandbox.apply_to_std_command(&mut cmd);
-        cmd.env("DEEPSEEK_BUILD_PROMPT_SUGGESTIONS", "command");
+        cmd.env("OPEN_BUILD_PROMPT_SUGGESTIONS", "command");
         let env: BTreeMap<_, _> = cmd
             .get_envs()
             .filter_map(|(key, value)| value.map(|value| (key.to_owned(), value.to_owned())))
             .collect();
         assert!(!env.contains_key(OsStr::new("AMBIENT_SECRET")));
         assert_eq!(
-            env.get(OsStr::new("DEEPSEEK_BUILD_PROMPT_SUGGESTIONS"))
+            env.get(OsStr::new("OPEN_BUILD_PROMPT_SUGGESTIONS"))
                 .map(OsString::as_os_str),
             Some(OsStr::new("command"))
         );
@@ -867,25 +867,22 @@ mod tests {
         let mut sandbox = TestSandbox::new();
         sandbox
             .set_env("TERM_PROGRAM", "vscode")
-            .set_env("DEEPSEEK_BUILD_PROMPT_SUGGESTIONS", "true")
+            .set_env("OPEN_BUILD_PROMPT_SUGGESTIONS", "true")
             .set_env("NO_PROXY", "override.invalid")
-            .remove_env("DEEPSEEK_BUILD_DISABLE_AUTOUPDATER");
+            .remove_env("OPEN_BUILD_DISABLE_AUTOUPDATER");
         assert_eq!(
             env_value(&sandbox, "TERM_PROGRAM").as_deref(),
             Some(OsStr::new("vscode"))
         );
         assert_eq!(
-            env_value(&sandbox, "DEEPSEEK_BUILD_PROMPT_SUGGESTIONS").as_deref(),
+            env_value(&sandbox, "OPEN_BUILD_PROMPT_SUGGESTIONS").as_deref(),
             Some(OsStr::new("true"))
         );
         assert_eq!(
             env_value(&sandbox, "NO_PROXY").as_deref(),
             Some(OsStr::new("override.invalid"))
         );
-        assert_eq!(
-            env_value(&sandbox, "DEEPSEEK_BUILD_DISABLE_AUTOUPDATER"),
-            None
-        );
+        assert_eq!(env_value(&sandbox, "OPEN_BUILD_DISABLE_AUTOUPDATER"), None);
     }
 
     #[test]

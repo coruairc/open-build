@@ -36,7 +36,7 @@ async fn trackpad_flood_does_not_under_travel() {
         MARKER_COUNT,
         &[
             ("TERM_PROGRAM", "iTerm.app"),
-            ("DEEPSEEK_BUILD_SCROLL_SPEED", "100"),
+            ("OPEN_BUILD_SCROLL_SPEED", "100"),
         ],
     )
     .await;

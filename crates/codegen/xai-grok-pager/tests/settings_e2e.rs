@@ -3666,7 +3666,7 @@ fn reset_overlay_dims_all_rows_except_target() {
     }
 }
 
-/// The settings modal renders a 1-line "Ask deepseek-build" tip footer at the bottom of the content area. It shows in Browse,
+/// The settings modal renders a 1-line "Ask open-build" tip footer at the bottom of the content area. It shows in Browse,
 /// FilterFocused, and PickingEnum modes (always-on tip). The footer is suppressed in `EditingValue` because the
 /// editor needs every line for input and validation.
 #[test]
@@ -3702,8 +3702,8 @@ fn docs_footer_renders_for_browse_and_picker() {
             all_text.push('\n');
         }
         assert!(
-            all_text.contains("Ask deepseek-build"),
-            "[{fixture_label}] docs footer (`Ask deepseek-build`) must appear in the rendered modal:\n\
+            all_text.contains("Ask open-build"),
+            "[{fixture_label}] docs footer (`Ask open-build`) must appear in the rendered modal:\n\
              {all_text}"
         );
         assert!(

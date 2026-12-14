@@ -55,10 +55,10 @@ fn select_auth_method(methods: &[acp::AuthMethod]) -> Option<acp::AuthMethodId> 
         .or_else(external_provider)
 }
 
-/// The `client_capabilities.meta` that advertises `deepseek-build/folderTrust.interactive`, so the agent knows
+/// The `client_capabilities.meta` that advertises `open-build/folderTrust.interactive`, so the agent knows
 /// this client can answer an interactive folder-trust prompt.
 fn interactive_trust_capability() -> serde_json::Map<String, serde_json::Value> {
-    serde_json::json!({ "deepseek-build/folderTrust": { "interactive": true } })
+    serde_json::json!({ "open-build/folderTrust": { "interactive": true } })
         .as_object()
         .cloned()
         .expect("object literal is a JSON object")
