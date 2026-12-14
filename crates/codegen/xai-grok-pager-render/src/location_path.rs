@@ -1,17 +1,18 @@
 use std::borrow::Cow;
 
+use xai_dirs::{HOME_ENV_VAR, LEGACY_HOME_ENV_VAR};
+
 /// Display-only middle-component shortener for already-abbreviated location paths.
 ///
-/// After a `~` / `$DEEPSEEK_BUILD_HOME` prefix (or a leading `/` / drive letter / UNC
-/// `\\server\share` / `//host/share` / `\\?\UNC\server\share`), the last two
-/// components stay full and earlier ones become one letter. Leading dots are
-/// kept plus the first non-dot character (`.grok` → `.g`, `..cache` → `..c`).
-/// Literal `.` / `..` stay as-is. Drive-relative `C:foo\bar` does not gain a
-/// root separator; rooted `\foo\bar` keeps one. Paths with 0–2 components
-/// after the prefix are unchanged.
+/// After a `$`-prefixed home-override label ([`HOME_ENV_VAR`] or the legacy
+/// [`LEGACY_HOME_ENV_VAR`]), or a `~` label, or a leading `/` / drive letter / UNC
+/// `\\server\share` / `//host/share` / `\\?\UNC\server\share`, the last two components
+/// stay full and earlier ones become one letter. Leading dots are kept plus the first
+/// non-dot character (`.grok` → `.g`, `..cache` → `..c`). Literal `.` / `..` stay as-is.
+/// Drive-relative `C:foo\bar` does not gain a root separator; rooted `\foo\bar` keeps one.
+/// Paths with 0–2 components after the prefix are unchanged.
 pub(crate) fn shorten_location_path(path: &str) -> Cow<'_, str> {
     const KEEP_FULL: usize = 2;
-    const DEEPSEEK_BUILD_HOME_PREFIX: &str = "$DEEPSEEK_BUILD_HOME";
     const VERBATIM_UNC_PREFIX: &str = r"\\?\UNC\";
 
     let sep = if path.contains('\\') && !path.contains('/') {
@@ -37,14 +38,10 @@ pub(crate) fn shorten_location_path(path: &str) -> Cow<'_, str> {
     // `C:foo` is the current directory on that drive; `C:\foo` is rooted on it.
     let drive_relative = windows_drive && !after_drive.starts_with(['/', '\\']);
 
-    let (prefix, remainder, restore_root) = if path == DEEPSEEK_BUILD_HOME_PREFIX
-        || path
-            .strip_prefix(DEEPSEEK_BUILD_HOME_PREFIX)
-            .is_some_and(|rest| rest.starts_with(['/', '\\']))
-    {
+    let (prefix, remainder, restore_root) = if let Some(prefix_len) = home_env_prefix_len(path) {
         (
-            Cow::Borrowed(DEEPSEEK_BUILD_HOME_PREFIX),
-            path.get(DEEPSEEK_BUILD_HOME_PREFIX.len()..)
+            Cow::Owned(path.get(..prefix_len).unwrap_or("").to_string()),
+            path.get(prefix_len..)
                 .unwrap_or("")
                 .trim_start_matches(['/', '\\']),
             false,
@@ -124,6 +121,24 @@ pub(crate) fn shorten_location_path(path: &str) -> Cow<'_, str> {
         }
     }
     Cow::Owned(out)
+}
+
+/// Byte length of a leading current or legacy home-override label, when it is the whole path
+/// or is followed by a separator. A longer name sharing the prefix is a lookalike, not a
+/// prefix.
+fn home_env_prefix_len(path: &str) -> Option<usize> {
+    for name in [HOME_ENV_VAR, LEGACY_HOME_ENV_VAR] {
+        let Some(rest) = path
+            .strip_prefix('$')
+            .and_then(|rest| rest.strip_prefix(name))
+        else {
+            continue;
+        };
+        if rest.is_empty() || rest.starts_with(['/', '\\']) {
+            return Some(1 + name.len());
+        }
+    }
+    None
 }
 
 fn shorten_location_component(component: &str) -> &str {

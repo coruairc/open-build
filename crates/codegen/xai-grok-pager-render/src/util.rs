@@ -3,6 +3,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use xai_dirs::{
+    CONFIG_DIR_NAME, GrokHomeSource, HOME_ENV_VAR, LEGACY_CONFIG_DIR_NAME, LEGACY_HOME_ENV_VAR,
+    resolve_grok_home_with_source,
+};
 
 pub use xai_grok_config::grok_home;
 pub use xai_grok_tools::util::format_bytes;
@@ -15,27 +19,59 @@ pub fn ignore_broken_pipe(result: std::io::Result<()>) -> std::io::Result<()> {
     }
 }
 
-/// Path to `$DEEPSEEK_BUILD_HOME/pager.toml`.
+/// Path to `$OPEN_BUILD_HOME/pager.toml`.
 pub fn pager_toml_path() -> PathBuf {
     grok_home().join("pager.toml")
 }
 
-/// `~/.deepseek-build` or `$DEEPSEEK_BUILD_HOME`, decided by the resolved home rather than by
-/// whether `DEEPSEEK_BUILD_HOME` is set in the environment.
+/// `~/.open-build` (or the previous config directory used in place) or `$OPEN_BUILD_HOME`,
+/// decided by where the resolved home came from rather than by whether the override is set
+/// in the environment.
 pub fn display_grok_home_prefix() -> String {
     display_grok_home_prefix_for(&grok_home())
 }
 
 pub fn display_grok_home_prefix_for(home: &Path) -> String {
+    if let Some((resolved, source)) = resolve_grok_home_with_source()
+        && (home == resolved || canonically_equal(home, &resolved))
+    {
+        return home_prefix_label(source);
+    }
+    // A caller-supplied path that is not the resolved home (a test fixture, or an
+    // override that changed after `grok_home` was cached): label it syntactically.
     let default = xai_grok_config::default_grok_home();
-    if home == default || home == dunce::canonicalize(&default).unwrap_or(default) {
-        "~/.deepseek-build".to_string()
-    } else {
-        "$DEEPSEEK_BUILD_HOME".to_string()
+    let default_canonical = dunce::canonicalize(&default).unwrap_or_else(|_| default.clone());
+    if home == default || home == default_canonical {
+        return format!("~/{CONFIG_DIR_NAME}");
+    }
+    let legacy_default = default.with_file_name(LEGACY_CONFIG_DIR_NAME);
+    let legacy_canonical =
+        dunce::canonicalize(&legacy_default).unwrap_or_else(|_| legacy_default.clone());
+    if home == legacy_default || home == legacy_canonical {
+        return format!("~/{LEGACY_CONFIG_DIR_NAME}");
+    }
+    format!("${HOME_ENV_VAR}")
+}
+
+/// The display label for a home resolved from `source`.
+fn home_prefix_label(source: GrokHomeSource) -> String {
+    match source {
+        GrokHomeSource::HomeDefault => format!("~/{CONFIG_DIR_NAME}"),
+        GrokHomeSource::LegacyHomeDefault => format!("~/{LEGACY_CONFIG_DIR_NAME}"),
+        GrokHomeSource::EnvOverride => format!("${HOME_ENV_VAR}"),
+        GrokHomeSource::LegacyEnvOverride => format!("${LEGACY_HOME_ENV_VAR}"),
     }
 }
 
-/// User-facing path under [`grok_home()`], e.g. ``~/.deepseek-build/config.toml``.
+/// Compare two paths by what they point at when both exist; `false` when either does not.
+fn canonically_equal(a: &Path, b: &Path) -> bool {
+    match (dunce::canonicalize(a), dunce::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// User-facing path under [`grok_home()`], e.g. ``~/.open-build/config.toml``.
 pub fn display_user_grok_path(relative: impl AsRef<Path>) -> String {
     display_user_grok_path_for(&grok_home(), relative)
 }
@@ -396,11 +432,64 @@ mod tests {
     }
 
     #[test]
-    fn display_grok_home_prefix_default_install() {
-        if std::env::var("DEEPSEEK_BUILD_HOME").is_ok() {
-            return;
+    fn home_prefix_label_names_each_source() {
+        let cases = [
+            (GrokHomeSource::HomeDefault, "~/.open-build"),
+            (
+                GrokHomeSource::LegacyHomeDefault,
+                "~/.deepseek-build", // egress-allow: legacy-branding display label assertion
+            ),
+            (GrokHomeSource::EnvOverride, "$OPEN_BUILD_HOME"),
+            (
+                GrokHomeSource::LegacyEnvOverride,
+                "$DEEPSEEK_BUILD_HOME", // egress-allow: legacy-branding display label assertion
+            ),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(home_prefix_label(source), expected, "{source:?}");
         }
-        assert_eq!(display_grok_home_prefix(), "~/.deepseek-build");
+    }
+
+    #[test]
+    fn display_grok_home_prefix_for_default_path_uses_home_label() {
+        // The default path keeps the home label regardless of which override
+        // the process environment happens to carry.
+        assert_eq!(
+            display_grok_home_prefix_for(&xai_grok_config::default_grok_home()),
+            "~/.open-build"
+        );
+    }
+
+    #[test]
+    fn display_grok_home_prefix_for_legacy_default_path_uses_legacy_label() {
+        let legacy = xai_grok_config::default_grok_home().with_file_name(LEGACY_CONFIG_DIR_NAME);
+        assert_eq!(
+            display_grok_home_prefix_for(&legacy),
+            format!("~/{LEGACY_CONFIG_DIR_NAME}")
+        );
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn display_grok_home_prefix_labels_the_env_override() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let _home =
+                xai_grok_env::EnvVarGuard::set("OPEN_BUILD_HOME", dir.path().to_str().unwrap());
+            assert_eq!(display_grok_home_prefix_for(dir.path()), "$OPEN_BUILD_HOME");
+        }
+        {
+            // A legacy override is still labeled by the variable that supplied it.
+            let _home = xai_grok_env::EnvVarGuard::set(
+                "DEEPSEEK_BUILD_HOME", // egress-allow: legacy-branding display label fixture
+                dir.path().to_str().unwrap(),
+            )
+            .and_remove("OPEN_BUILD_HOME");
+            assert_eq!(
+                display_grok_home_prefix_for(dir.path()),
+                "$DEEPSEEK_BUILD_HOME" // egress-allow: legacy-branding display label assertion
+            );
+        }
     }
 
     #[test]
@@ -408,8 +497,8 @@ mod tests {
         let path = display_user_grok_path(xai_grok_config::USER_CONFIG_FILENAME);
         assert!(path.ends_with("/config.toml") || path.ends_with("\\config.toml"));
         assert!(
-            path.contains(".deepseek-build") || path.contains("$DEEPSEEK_BUILD_HOME"),
-            "got {path}"
+            path.starts_with("~/") || path.starts_with('$'),
+            "the prefix must be a display label, got {path}"
         );
     }
 
@@ -418,31 +507,25 @@ mod tests {
         let custom = std::env::temp_dir().join("grok-home-display-regression");
         assert_eq!(
             display_user_grok_path_for(&custom, xai_grok_config::USER_CONFIG_FILENAME),
-            "$DEEPSEEK_BUILD_HOME/config.toml"
+            "$OPEN_BUILD_HOME/config.toml"
         );
         assert_eq!(
             display_user_grok_path_for(&custom, xai_grok_config::SANDBOX_CONFIG_FILENAME),
             format!(
-                "$DEEPSEEK_BUILD_HOME/{}",
+                "$OPEN_BUILD_HOME/{}",
                 xai_grok_config::SANDBOX_CONFIG_FILENAME
             )
         );
     }
 
     #[test]
-    fn abbreviate_path_uses_home_when_under_default_grok() {
-        let Some(home) = xai_dirs::home_dir() else {
-            return;
-        };
-        let home = home.to_string_lossy();
-        if home.is_empty() {
-            return;
-        }
-        let full = format!("{home}/.deepseek-build/memory/MEMORY.md");
+    fn abbreviate_path_uses_home_when_under_resolved_grok_home() {
+        let full = grok_home().join("memory").join("MEMORY.md");
+        let full = full.to_string_lossy();
         let abbreviated = abbreviate_path(&full);
-        assert!(
-            abbreviated.contains("memory/MEMORY.md"),
-            "got {abbreviated}"
+        assert_eq!(
+            abbreviated.as_ref(),
+            format!("{}/memory/MEMORY.md", display_grok_home_prefix())
         );
     }
 
@@ -454,7 +537,7 @@ mod tests {
         if home.as_os_str().is_empty() {
             return;
         }
-        // Stay outside grok_home so this hits the $HOME branch, not ~/.deepseek-build.
+        // Stay outside grok_home so this hits the $HOME branch, not the config-home label.
         let full = home.join("not-grok-home").join("file.txt");
         let full_str = full.to_string_lossy();
         let abbreviated = abbreviate_path(&full_str);

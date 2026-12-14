@@ -7,8 +7,12 @@ fn shorten_location_path_kerem_grok_home() {
         "~/.g/w/code-xai/dashboard-design"
     );
     assert_eq!(
-        shorten_location_path("$DEEPSEEK_BUILD_HOME/worktrees/code-xai/dashboard-design").as_ref(),
-        "$DEEPSEEK_BUILD_HOME/w/code-xai/dashboard-design"
+        shorten_location_path("$DEEPSEEK_BUILD_HOME/worktrees/code-xai/dashboard-design").as_ref(), // egress-allow: legacy-branding legacy home-env label
+        "$DEEPSEEK_BUILD_HOME/w/code-xai/dashboard-design" // egress-allow: legacy-branding legacy home-env label
+    );
+    assert_eq!(
+        shorten_location_path("$OPEN_BUILD_HOME/worktrees/code-xai/dashboard-design").as_ref(),
+        "$OPEN_BUILD_HOME/w/code-xai/dashboard-design"
     );
 }
 
@@ -36,12 +40,20 @@ fn shorten_location_path_short_paths_leave_alone() {
         "~/.grok/worktrees"
     );
     assert_eq!(
-        shorten_location_path("$DEEPSEEK_BUILD_HOME").as_ref(),
-        "$DEEPSEEK_BUILD_HOME"
+        shorten_location_path("$DEEPSEEK_BUILD_HOME").as_ref(), // egress-allow: legacy-branding legacy home-env label
+        "$DEEPSEEK_BUILD_HOME" // egress-allow: legacy-branding legacy home-env label
     );
     assert_eq!(
-        shorten_location_path("$DEEPSEEK_BUILD_HOME/worktrees").as_ref(),
-        "$DEEPSEEK_BUILD_HOME/worktrees"
+        shorten_location_path("$DEEPSEEK_BUILD_HOME/worktrees").as_ref(), // egress-allow: legacy-branding legacy home-env label
+        "$DEEPSEEK_BUILD_HOME/worktrees" // egress-allow: legacy-branding legacy home-env label
+    );
+    assert_eq!(
+        shorten_location_path("$OPEN_BUILD_HOME").as_ref(),
+        "$OPEN_BUILD_HOME"
+    );
+    assert_eq!(
+        shorten_location_path("$OPEN_BUILD_HOME/worktrees").as_ref(),
+        "$OPEN_BUILD_HOME/worktrees"
     );
     assert_eq!(shorten_location_path("/work/xai").as_ref(), "/work/xai");
     assert_eq!(shorten_location_path("relative").as_ref(), "relative");
@@ -154,8 +166,10 @@ fn shorten_location_path_unix_backslash_stays_in_component() {
 
 #[test]
 fn shorten_location_path_does_not_eat_grok_home_lookalike() {
+    let legacy_lookalike = format!("${}_BACKUP/a/b/c", xai_dirs::LEGACY_HOME_ENV_VAR);
+    assert_eq!(shorten_location_path(&legacy_lookalike).as_ref(), "$/a/b/c");
     assert_eq!(
-        shorten_location_path("$DEEPSEEK_BUILD_HOME_BACKUP/a/b/c").as_ref(),
+        shorten_location_path("$OPEN_BUILD_HOME_BACKUP/a/b/c").as_ref(),
         "$/a/b/c"
     );
 }

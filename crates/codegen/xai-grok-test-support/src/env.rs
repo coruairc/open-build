@@ -68,35 +68,62 @@ impl Drop for EnvGuard {
     }
 }
 
+/// Environment names a test child must not inherit. Kept as a const so a unit
+/// test can pin credential and rename coverage without mutating the process
+/// environment.
+pub(crate) const SCRUBBED_ENV_VARS: &[&str] = &[
+    // Current product-prefixed names. Scrub both prefixes: a reader may
+    // still consult either during the rename.
+    "OPEN_BUILD_AUTH",
+    "OPEN_BUILD_DEPLOYMENT_KEY",
+    "OPEN_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE",
+    "OPEN_BUILD_API_KEY",
+    "OPEN_BUILD_CONFIG",
+    "OPEN_BUILD_CONFIG_PATH",
+    "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
+    "OPEN_BUILD_MODELS_BASE_URL",
+    "OPEN_BUILD_MODELS_LIST_URL",
+    // Legacy branded names, read as fallbacks.
+    "DEEPSEEK_BUILD_AUTH", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_DEPLOYMENT_KEY", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_CONFIG", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_CONFIG_PATH", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_MODELS_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_MODELS_LIST_URL", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_API_KEY", // egress-allow: legacy-branding test-isolation scrub
+    // Pre-rename xAI names.
+    "GROK_AUTH_PATH",
+    "GROK_CODE_XAI_API_KEY",
+    "GROK_EXTRA_AUTH_KEY",
+    "GROK_MANAGED_CONFIG",
+    "GROK_API_KEY",
+    "XAI_API_KEY",
+    // Provider credential.
+    "DEEPSEEK_API_KEY",
+    "OTEL_EXPORTER_OTLP_HEADERS",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+];
+
 /// # Safety
 /// No other thread may access the environment concurrently; call before any other thread exists.
 pub unsafe fn isolate_grok_env(home: &Path) {
     // SAFETY: forwarded to the caller.
     unsafe {
-        std::env::set_var("DEEPSEEK_BUILD_HOME", home);
-        std::env::set_var("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "false");
+        std::env::set_var("OPEN_BUILD_HOME", home);
+        // The legacy home alias stays set while the rename is in flight so a
+        // child that still reads the old name sees the same isolated home.
+        std::env::set_var("DEEPSEEK_BUILD_HOME", home); // egress-allow: legacy-branding test-isolation home alias
+        std::env::set_var("OPEN_BUILD_FEEDBACK_ENABLED", "false");
+        std::env::set_var("DEEPSEEK_BUILD_FEEDBACK_ENABLED", "false"); // egress-allow: legacy-branding test-isolation scrub
         std::env::set_var("GROK_TRACE_UPLOAD", "false");
-        for var in [
-            "DEEPSEEK_BUILD_AUTH",
-            "GROK_AUTH_PATH",
-            "DEEPSEEK_BUILD_DEPLOYMENT_KEY",
-            "GROK_MANAGED_CONFIG",
-            "DEEPSEEK_BUILD_CONFIG",
-            "DEEPSEEK_BUILD_CONFIG_PATH",
-            "DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL",
-            "DEEPSEEK_BUILD_MODELS_BASE_URL",
-            "DEEPSEEK_BUILD_MODELS_LIST_URL",
-            "XAI_API_KEY",
-            "DEEPSEEK_API_KEY",
-            "DEEPSEEK_BUILD_API_KEY",
-            "GROK_API_KEY",
-            "HTTP_PROXY",
-            "HTTPS_PROXY",
-            "ALL_PROXY",
-            "http_proxy",
-            "https_proxy",
-            "all_proxy",
-        ] {
+        for var in SCRUBBED_ENV_VARS {
             std::env::remove_var(var);
         }
     }
@@ -330,10 +357,61 @@ pub fn git_workdir() -> TestSandbox {
 
 #[cfg(test)]
 mod tests {
+    use super::SCRUBBED_ENV_VARS;
     use super::{
         build_shipped_pager, feature_stamp, reuse_shipped_binary, shipped_pager_target_dir,
         target_dir,
     };
+
+    /// The scrub list must cover every first-party credential surface and both
+    /// rename prefixes; a dropped entry would leak a credential into a child.
+    #[test]
+    fn scrub_list_covers_credentials_and_both_prefixes() {
+        for name in [
+            // FIRST_PARTY_CREDENTIAL_ENV_VARS, mirrored here so a dropped
+            // scrub row fails this test without adding a crate dependency.
+            "OPEN_BUILD_AUTH",
+            "OPEN_BUILD_DEPLOYMENT_KEY",
+            "OPEN_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE",
+            "OPEN_BUILD_API_KEY",
+            "DEEPSEEK_BUILD_AUTH", // egress-allow: legacy-branding credential-redaction-list
+            "DEEPSEEK_BUILD_DEPLOYMENT_KEY", // egress-allow: legacy-branding credential-redaction-list
+            "DEEPSEEK_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE", // egress-allow: legacy-branding credential-redaction-list
+            "DEEPSEEK_BUILD_API_KEY", // egress-allow: legacy-branding credential-redaction-list
+            "GROK_AUTH_PATH",
+            "GROK_CODE_XAI_API_KEY",
+            "GROK_EXTRA_AUTH_KEY",
+            "XAI_API_KEY",
+            "DEEPSEEK_API_KEY",
+            "OTEL_EXPORTER_OTLP_HEADERS",
+            // Rename-scoped config and model overrides for both prefixes.
+            "OPEN_BUILD_CONFIG",
+            "OPEN_BUILD_CONFIG_PATH",
+            "OPEN_BUILD_MODELS_BASE_URL",
+            "OPEN_BUILD_MODELS_LIST_URL",
+            "DEEPSEEK_BUILD_CONFIG", // egress-allow: legacy-branding test-isolation scrub
+            "DEEPSEEK_BUILD_CONFIG_PATH", // egress-allow: legacy-branding test-isolation scrub
+            "DEEPSEEK_BUILD_MODELS_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
+            "DEEPSEEK_BUILD_MODELS_LIST_URL", // egress-allow: legacy-branding test-isolation scrub
+            // Proxy variables.
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "all_proxy",
+        ] {
+            assert!(
+                SCRUBBED_ENV_VARS.contains(&name),
+                "{name} must be scrubbed from the child environment"
+            );
+        }
+
+        let mut seen = std::collections::HashSet::new();
+        for name in SCRUBBED_ENV_VARS {
+            assert!(seen.insert(*name), "duplicate scrub entry: {name}");
+        }
+    }
 
     #[test]
     fn shipped_pager_binary_is_not_the_grok_binary_path() {

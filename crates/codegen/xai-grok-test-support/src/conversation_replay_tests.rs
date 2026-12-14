@@ -5,7 +5,9 @@ use super::{ConversationReplay, ServedReply};
 use crate::conversation::{ConversationId, ConversationKey, ConversationTracker};
 use crate::conversation_script::{Conversation, MockToolCall, ScriptViolation};
 use crate::failure::StatusFailure;
-use crate::inference_request::{InferenceEndpoint, InferenceRequest};
+use crate::inference_request::{
+    InferenceEndpoint, InferenceRequest, session_id_header, turn_index_header,
+};
 use crate::model_reply::ModelReply;
 use crate::scripted::ScriptedBody;
 use crate::sse::UsageReport;
@@ -31,9 +33,9 @@ pub(super) fn respond_with_headers(
     for earlier in 1..conversation.number() {
         conversations.assign(ConversationKey::SessionId(format!("session-{earlier}")));
     }
-    headers.insert("x-deepseek-build-turn-idx", HeaderValue::from_static("1"));
+    headers.insert(turn_index_header(), HeaderValue::from_static("1"));
     headers.insert(
-        "x-deepseek-build-session-id",
+        session_id_header(),
         HeaderValue::from_str(&format!("session-{}", conversation.number())).unwrap(),
     );
     let request = InferenceRequest::new(

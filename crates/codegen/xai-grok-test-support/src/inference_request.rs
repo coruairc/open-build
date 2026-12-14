@@ -8,6 +8,18 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 const TURN_INDEX_HEADER: &str = "x-deepseek-build-turn-idx";
 const REQUEST_ID_HEADER: &str = "x-deepseek-build-req-id";
 const SESSION_ID_HEADER: &str = "x-deepseek-build-session-id";
+
+pub(crate) fn turn_index_header() -> &'static str {
+    TURN_INDEX_HEADER
+}
+
+pub(crate) fn request_id_header() -> &'static str {
+    REQUEST_ID_HEADER
+}
+
+pub(crate) fn session_id_header() -> &'static str {
+    SESSION_ID_HEADER
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InferenceEndpoint {
     ChatCompletions,
@@ -89,9 +101,9 @@ impl<'a> InferenceRequest<'a> {
         headers: &'a HeaderMap,
         body: &'a Value,
     ) -> Self {
-        let turn_index = nonempty_header(headers, TURN_INDEX_HEADER);
-        let request_id = nonempty_header(headers, REQUEST_ID_HEADER);
-        let session_id = nonempty_header(headers, SESSION_ID_HEADER);
+        let turn_index = nonempty_header(headers, turn_index_header());
+        let request_id = nonempty_header(headers, request_id_header());
+        let session_id = nonempty_header(headers, session_id_header());
         let kind = InferenceRequestKind::classify(turn_index, request_id, body);
         let body_hash = BodyHash::of(body);
         let repost_identity = request_id.map(|request_id| RepostIdentity {
@@ -138,7 +150,7 @@ impl<'a> InferenceRequest<'a> {
         self.headers
     }
     pub(crate) fn request_id(&self) -> Option<&str> {
-        nonempty_header(self.headers, REQUEST_ID_HEADER)
+        nonempty_header(self.headers, request_id_header())
     }
 }
 fn nonempty_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {

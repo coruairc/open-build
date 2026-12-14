@@ -1,6 +1,7 @@
 use super::{
     HistoryToolCall, InferenceEndpoint, InferenceRequest, InferenceRequestKind,
-    first_system_message, history_tool_calls, last_user_message, tool_results,
+    first_system_message, history_tool_calls, last_user_message, request_id_header, tool_results,
+    turn_index_header,
 };
 use crate::conversation::ConversationTracker;
 use axum::http::HeaderMap;
@@ -18,21 +19,18 @@ fn explicit_request_headers_override_the_tool_count_heuristic() {
     });
     let cases: [(&[(&str, &str)], InferenceRequestKind); 3] = [
         (
-            &[("x-deepseek-build-req-id", "title-request")],
+            &[(request_id_header(), "title-request")],
             InferenceRequestKind::Auxiliary,
         ),
         (
             &[
-                ("x-deepseek-build-req-id", "title-request"),
-                ("x-deepseek-build-turn-idx", "1"),
+                (request_id_header(), "title-request"),
+                (turn_index_header(), "1"),
             ],
             InferenceRequestKind::Foreground,
         ),
         (
-            &[
-                ("x-deepseek-build-req-id", ""),
-                ("x-deepseek-build-turn-idx", ""),
-            ],
+            &[(request_id_header(), ""), (turn_index_header(), "")],
             InferenceRequestKind::Foreground,
         ),
     ];

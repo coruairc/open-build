@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::{InferenceRoute, OPEN_HOLD_GAP};
 use crate::inference_override::InferenceOverrides;
-use crate::inference_request::InferenceEndpoint;
+use crate::inference_request::{InferenceEndpoint, request_id_header};
 use crate::request_log::RequestLog;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -88,7 +88,8 @@ async fn prefix_hold_parks_the_matching_request_and_leaves_another_alone() {
 
     let mut other_headers = HeaderMap::new();
     other_headers.insert(
-        axum::http::HeaderName::from_static("x-deepseek-build-req-id"),
+        axum::http::HeaderName::from_bytes(request_id_header().as_bytes())
+            .expect("request id header"),
         axum::http::HeaderValue::from_static("xai-title-refresh-1"),
     );
     let other = json!({ "messages": [{ "role": "user", "content": "title" }] });
@@ -107,7 +108,8 @@ async fn prefix_hold_parks_the_matching_request_and_leaves_another_alone() {
 
     let mut side_headers = HeaderMap::new();
     side_headers.insert(
-        axum::http::HeaderName::from_static("x-deepseek-build-req-id"),
+        axum::http::HeaderName::from_bytes(request_id_header().as_bytes())
+            .expect("request id header"),
         axum::http::HeaderValue::from_static("xai-btw-1"),
     );
     let side = json!({ "messages": [{ "role": "user", "content": "side" }] });

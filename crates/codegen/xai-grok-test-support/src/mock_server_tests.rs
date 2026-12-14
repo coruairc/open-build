@@ -5,6 +5,7 @@ use std::time::Duration;
 use super::*;
 use crate::conversation_script::{MockToolCall, mock_call_id};
 use crate::failure::{ObservedFailure, StatusFailure};
+use crate::inference_request::{request_id_header, turn_index_header};
 use crate::tools::Tool;
 
 const MERMAID_TEXT: &str = "Here is a flow:\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\nDone.\n";
@@ -99,8 +100,8 @@ async fn read_foreground_body(
 ) -> (reqwest::StatusCode, String) {
     let response = reqwest::Client::new()
         .post(endpoint_url(server, endpoint))
-        .header("x-deepseek-build-req-id", request_id)
-        .header("x-deepseek-build-turn-idx", "1")
+        .header(request_id_header(), request_id)
+        .header(turn_index_header(), "1")
         .json(&body)
         .send()
         .await
@@ -141,7 +142,7 @@ async fn send_chat_turn(
 ) -> reqwest::Result<reqwest::Response> {
     reqwest::Client::new()
         .post(endpoint_url(server, InferenceEndpoint::ChatCompletions))
-        .header("x-deepseek-build-turn-idx", "1")
+        .header(turn_index_header(), "1")
         .json(&chat_body(system))
         .send()
         .await
@@ -434,8 +435,8 @@ async fn overlapping_duplicate_replays_but_sequential_identical_request_claims_n
         async move {
             let response = reqwest::Client::new()
                 .post(url)
-                .header("x-deepseek-build-req-id", "turn-id")
-                .header("x-deepseek-build-turn-idx", "1")
+                .header(request_id_header(), "turn-id")
+                .header(turn_index_header(), "1")
                 .json(&body)
                 .send()
                 .await
@@ -574,8 +575,8 @@ async fn cancelling_replay_waits_for_primary_before_satisfaction() {
         async move {
             reqwest::Client::new()
                 .post(url)
-                .header("x-deepseek-build-req-id", "cancel-replay")
-                .header("x-deepseek-build-turn-idx", "1")
+                .header(request_id_header(), "cancel-replay")
+                .header(turn_index_header(), "1")
                 .json(&body)
                 .send()
                 .await
