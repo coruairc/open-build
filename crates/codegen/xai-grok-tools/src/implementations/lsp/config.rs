@@ -1,11 +1,11 @@
-//! LSP server configuration from `.deepseek/lsp.json` (legacy `.grok/lsp.json`).
+//! LSP server configuration from `.ob/lsp.json` (legacy `.grok/lsp.json`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-/// Project-scoped `lsp.json`: `.deepseek/lsp.json` when present, else the legacy
+/// Project-scoped `lsp.json`: `.ob/lsp.json` when present, else the legacy
 /// `.grok/lsp.json`. With neither, the current project dir is returned so logs and
 /// error text point at where the file belongs.
 fn project_lsp_path(cwd: &Path) -> PathBuf {
@@ -136,7 +136,7 @@ pub fn filter_project_lsp_when_untrusted(
 }
 
 /// Load LSP server configs from `~/.grok/lsp.json` and the project `lsp.json`
-/// (`.deepseek/lsp.json`, else legacy `.grok/lsp.json`).
+/// (`.ob/lsp.json`, else legacy `.grok/lsp.json`).
 /// Project config overrides user config for the same server name.
 pub fn load_servers(cwd: &Path) -> BTreeMap<String, LspServerConfig> {
     let user_path = crate::util::grok_home::grok_home().join("lsp.json");
@@ -356,14 +356,14 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let cwd = tmp.path();
         let legacy = cwd.join(".grok").join("lsp.json");
-        let current = cwd.join(".deepseek").join("lsp.json");
+        let current = cwd.join(".ob").join("lsp.json");
 
         // Legacy-only still resolves to the legacy file.
         std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
         std::fs::write(&legacy, "{}").unwrap();
         assert_eq!(legacy, super::project_lsp_path(cwd));
 
-        // With both present, `.deepseek` wins.
+        // With both present, `.ob` wins.
         std::fs::create_dir_all(current.parent().unwrap()).unwrap();
         std::fs::write(&current, "{}").unwrap();
         assert_eq!(current, super::project_lsp_path(cwd));

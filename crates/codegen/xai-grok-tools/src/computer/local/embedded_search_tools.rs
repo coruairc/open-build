@@ -2,8 +2,8 @@
 //!
 //! Per-tool enable state (default on) is resolved by the host via the shared
 //! config helper `xai-grok-shell::util::config::resolve_search_tools_enabled`
-//! (requirements > env `GROK_TOOLS_FIND_BFS` / `GROK_TOOLS_GREP_UGREP` (+
-//! `GROK_FIND_BFS` / `GROK_GREP_UGREP` aliases, `DISABLE_EMBEDDED_SEARCH_TOOLS`
+//! (requirements > env `OPEN_BUILD_TOOLS_FIND_BFS` / `OPEN_BUILD_TOOLS_GREP_UGREP` (+
+//! `OPEN_BUILD_FIND_BFS` / `OPEN_BUILD_GREP_UGREP` aliases, `DISABLE_EMBEDDED_SEARCH_TOOLS`
 //! master) > `[toolset.bash]` config.toml > managed > default), baked into the
 //! `LocalTerminalBackend` as a [`SearchShadowConfig`] and passed to
 //! [`search_injection`] per command. The enable state lives on the backend (not
@@ -49,9 +49,9 @@ const UGREP_DEFAULT_ARGS: &[&str] = &[
 const BFS_BYTES: &[u8] = include_bytes!(concat!(
     env!("OUT_DIR"),
     "/bundle-bfs/bfs-",
-    env!("GROK_TOOLS_BFS_VER"),
+    env!("OPEN_BUILD_TOOLS_BFS_VER"),
     "-",
-    env!("GROK_TOOLS_BFS_TARGET"),
+    env!("OPEN_BUILD_TOOLS_BFS_TARGET"),
     ".bin.zst"
 ));
 
@@ -59,9 +59,9 @@ const BFS_BYTES: &[u8] = include_bytes!(concat!(
 const UGREP_BYTES: &[u8] = include_bytes!(concat!(
     env!("OUT_DIR"),
     "/bundle-ugrep/ugrep-",
-    env!("GROK_TOOLS_UGREP_VER"),
+    env!("OPEN_BUILD_TOOLS_UGREP_VER"),
     "-",
-    env!("GROK_TOOLS_UGREP_TARGET"),
+    env!("OPEN_BUILD_TOOLS_UGREP_TARGET"),
     ".bin.zst"
 ));
 
@@ -110,8 +110,8 @@ struct ResolvedTools {
 fn resolved_tools() -> &'static ResolvedTools {
     static TOOLS: OnceLock<ResolvedTools> = OnceLock::new();
     TOOLS.get_or_init(|| ResolvedTools {
-        bfs: resolve_tool("bfs", "GROK_TOOLS_BFS_PATH", bundled_bfs()),
-        ugrep: resolve_tool("ugrep", "GROK_TOOLS_UGREP_PATH", bundled_ugrep()),
+        bfs: resolve_tool("bfs", "OPEN_BUILD_TOOLS_BFS_PATH", bundled_bfs()),
+        ugrep: resolve_tool("ugrep", "OPEN_BUILD_TOOLS_UGREP_PATH", bundled_ugrep()),
     })
 }
 
@@ -121,12 +121,12 @@ fn bundled_bfs() -> Result<Option<PathBuf>, String> {
         crate::util::vendor::resolve(
             concat!(
                 "bfs-",
-                env!("GROK_TOOLS_BFS_VER"),
+                env!("OPEN_BUILD_TOOLS_BFS_VER"),
                 "-",
-                env!("GROK_TOOLS_BFS_TARGET")
+                env!("OPEN_BUILD_TOOLS_BFS_TARGET")
             ),
             BFS_BYTES,
-            env!("GROK_TOOLS_BFS_SHA256"),
+            env!("OPEN_BUILD_TOOLS_BFS_SHA256"),
         )
         .map_err(|e| e.to_string())
     }
@@ -142,12 +142,12 @@ fn bundled_ugrep() -> Result<Option<PathBuf>, String> {
         crate::util::vendor::resolve(
             concat!(
                 "ugrep-",
-                env!("GROK_TOOLS_UGREP_VER"),
+                env!("OPEN_BUILD_TOOLS_UGREP_VER"),
                 "-",
-                env!("GROK_TOOLS_UGREP_TARGET")
+                env!("OPEN_BUILD_TOOLS_UGREP_TARGET")
             ),
             UGREP_BYTES,
-            env!("GROK_TOOLS_UGREP_SHA256"),
+            env!("OPEN_BUILD_TOOLS_UGREP_SHA256"),
         )
         .map_err(|e| e.to_string())
     }
@@ -474,7 +474,7 @@ mod tests {
     }
 
     /// Only compiled when the binaries are actually bundled (release pipeline, or
-    /// `GROK_TOOLS_BUNDLE_{BFS,UGREP}_PATH` at build time). Verifies the embedded
+    /// `OPEN_BUILD_TOOLS_BUNDLE_{BFS,UGREP}_PATH` at build time). Verifies the embedded
     /// bytes self-extract under `~/.grok/vendor` and the extracted `bfs` runs.
     #[cfg(all(bundle_bfs, bundle_ugrep))]
     #[test]
@@ -691,7 +691,7 @@ mod tests {
     }
 
     /// #1 regression: a host hint that exists but is **not executable** (e.g. a mode-0644
-    /// `GROK_TOOLS_*_PATH` / vendor copy) must fall through to the OS binary rather than hard-fail
+    /// `OPEN_BUILD_TOOLS_*_PATH` / vendor copy) must fall through to the OS binary rather than hard-fail
     /// `exec` with EACCES. The `[ -x ]` guard (not `[ -f ]`) is what makes this work.
     #[test]
     fn shadow_falls_back_when_hint_not_executable() {

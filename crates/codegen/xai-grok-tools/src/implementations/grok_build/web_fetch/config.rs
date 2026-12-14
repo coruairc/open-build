@@ -37,7 +37,7 @@ pub struct WebFetchParams {
     pub proxy_endpoint: Option<String>,
     /// When true, allow fetches to **explicit** loopback hosts only (`localhost`, `127.0.0.0/8`,
     /// `::1`). Private/metadata stay blocked. Default: `false` (fail closed). Set via
-    /// `[toolset.web_fetch] allow_local = true` or `DEEPSEEK_BUILD_WEB_FETCH_ALLOW_LOCAL=1`.
+    /// `[toolset.web_fetch] allow_local = true` or `OPEN_BUILD_WEB_FETCH_ALLOW_LOCAL=1`.
     #[serde(default)]
     pub allow_local: Option<bool>,
 }

@@ -133,7 +133,7 @@ impl<'a> SkillEntry<'a> {
         }
     }
 
-    // ── Budgeted XML rendering (deepseek-build harness) ─────────────
+    // ── Budgeted XML rendering (open-build harness) ─────────────
 
     /// Render as an `<agent_skill>` XML row with description and when_to_use
     /// truncated to their budgets. When `when_to_use` is present it follows the
@@ -260,7 +260,7 @@ impl<'a> SkillListing<'a> {
         ))
     }
 
-    // ── Budgeted XML rendering (deepseek-build harness) ─────────────
+    // ── Budgeted XML rendering (open-build harness) ─────────────
 
     /// Full descriptions (each capped at `MAX_LISTING_COMBINED_BYTES`). Proportionally shortened
     /// descriptions. Names-only with overflow indicator.
@@ -467,7 +467,7 @@ fn strip_leading_trigger_prefix(wtu: &str) -> &str {
 
 /// XML-escape a string for use in attribute values. Replaces the five XML
 /// metacharacters (`<`, `>`, `&`, `"`, `'`) with their named entities.
-/// Used by the budgeted (deepseek-build) XML rendering path.
+/// Used by the budgeted (open-build) XML rendering path.
 fn xml_attr_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -477,7 +477,7 @@ fn xml_attr_escape(s: &str) -> String {
 }
 
 /// XML-escape body text. Same as attribute escape minus the quote handling.
-/// Used by the budgeted (deepseek-build) XML rendering path.
+/// Used by the budgeted (open-build) XML rendering path.
 fn xml_text_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -524,7 +524,7 @@ pub enum XmlRenderMode {
     /// Verbatim rendering: every skill with its full description; no
     /// budget cap, minimal escaping.
     Verbatim,
-    /// deepseek-build harness: budget-capped three-tier rendering with full
+    /// open-build harness: budget-capped three-tier rendering with full
     /// XML entity escaping.
     Budgeted {
         /// Character budget for the listing; `None` uses the default.
@@ -1018,7 +1018,7 @@ mod tests {
         );
     }
 
-    // ── budgeted mode: deepseek-build harness (budgeted XML) ───────────
+    // ── budgeted mode: open-build harness (budgeted XML) ───────────
 
     /// 200 skills must fit within the default budget.
     #[test]

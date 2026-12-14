@@ -36,7 +36,7 @@ ${%- for skill in skills %}
   </skill>
 ${%- endfor %}
 ${%- else %}
-(No skills available. Skills can be added in ~/.deepseek-build/skills/ or .grok/skills/)
+(No skills available. Skills can be added in ~/.open-build/skills/ or .grok/skills/)
 ${%- endif %}
 </available_skills>"#;
 

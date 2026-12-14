@@ -1020,7 +1020,7 @@ Step 2: Check for bugs.
     #[test]
     fn test_grok_plugin_aliases_substitution() {
         let mut content =
-            "Root ${DEEPSEEK_BUILD_PLUGIN_ROOT}, data ${DEEPSEEK_BUILD_PLUGIN_DATA}".to_string();
+            "Root ${OPEN_BUILD_PLUGIN_ROOT}, data ${OPEN_BUILD_PLUGIN_DATA}".to_string();
         apply_substitutions(
             &mut content,
             None,
