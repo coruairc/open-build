@@ -6,12 +6,12 @@
     {
       "number": "7",
       "name": "Backend Restoration (Messages + Responses)",
-      "status": "in_progress"
+      "status": "completed"
     },
     {
       "number": "8",
       "name": "Rename Foundation + Internal GROK_* Codemod",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "9",
@@ -45,9 +45,9 @@
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 1 of 8 · ready to verify"
+    "command": "/gsd-execute-phase 8",
+    "label": "Execute Phase 8 (Rename Foundation)",
+    "reason": "Phase 7 verified complete; 5 plans ready"
   },
   "updated_at": "2026-12-11T23:28:15.147Z"
 }

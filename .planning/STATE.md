@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v0.2.0
 milestone_name: Open Build
-current_phase: 7
-current_phase_name: Backend Restoration (Messages + Responses)
-status: verifying
-stopped_at: context exhaustion at 75% (2026-12-12)
-last_updated: "2026-12-11T23:28:39.870Z"
-last_activity: 2026-12-11
-last_activity_desc: Phase 7 execution started
+current_phase: 8
+current_phase_name: Rename Foundation + Internal GROK_* Codemod
+status: ready to plan
+stopped_at: Phase 7 verified complete (2026-12-14)
+last_updated: "2026-12-14T00:00:00.000Z"
+last_activity: 2026-12-14
+last_activity_desc: Phase 7 verified (5/5 success criteria, 8/8 requirements)
 state_head: e3cbb7c5af2a8b5caf1130e90a9f3a4cedf4365f
 progress:
   total_phases: 8
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 15
   completed_plans: 5
 ---
@@ -24,14 +24,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** One key in, a trustworthy daily coding agent out: the right model on every turn, zero traffic to any host you did not configure, and a release you can install with confidence.
-**Current focus:** Phase 7 — Backend Restoration (Messages + Responses)
+**Current focus:** Phase 8 — Rename Foundation + Internal GROK_* Codemod
 
 ## Current Position
 
-Phase: 7 (Backend Restoration (Messages + Responses)) — EXECUTING
-Plan: 5 of 5
-Status: Phase complete — ready for verification
-Last activity: 2026-12-11 — Phase 7 execution started
+Phase: 8 (Rename Foundation + Internal GROK_* Codemod) — NOT STARTED
+Plan: 0 of 5
+Status: Ready to plan/execute
+Last activity: 2026-12-14 — Phase 7 verified complete
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -119,10 +119,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T23:28:39.834Z
-Stopped at: context exhaustion at 75% (2026-12-12)
+Last session: 2026-12-14T00:00:00.000Z
+Stopped at: Phase 7 verified complete; advancing to Phase 8
 Resume file: None
 
 ## Operator Next Steps
 
-- `/gsd-plan-phase 7` — Backend Restoration (Messages + Responses).
+- `/gsd-execute-phase 8` — Rename Foundation + Internal GROK_* Codemod (08-01..08-05 planned).

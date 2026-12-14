@@ -45,7 +45,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 </details>
 
-- [ ] **Phase 7: Backend Restoration (Messages + Responses)** - Restore native Anthropic Messages and OpenAI Responses behind the adapter seam with zero behavior change for existing DeepSeek users.
+- [x] **Phase 7: Backend Restoration (Messages + Responses)** - Restore native Anthropic Messages and OpenAI Responses behind the adapter seam with zero behavior change for existing DeepSeek users. (verified 2026-12-14: 5/5 success criteria, 8/8 requirements; full gate deferred to Phase 14)
 - [ ] **Phase 8: Rename Foundation + Internal GROK_* Codemod** - Rename the product to `open-build` with readable old state and retire the internal `GROK_*` environment names.
 - [ ] **Phase 9: Provider Registry + Per-Provider Credentials + Key-to-Host Binding** - Users define providers and per-provider keys; a key can only ever reach its own origin.
 - [ ] **Phase 10: Provider-Neutral Model Layer + Reasoning Replay** - One neutral conversation model with per-provider opaque reasoning payloads and a per-model capability table.
@@ -181,7 +181,7 @@ Phases execute in numeric order: 7 → 8 → 9 → 10 → 11 → 12 → 13 → 1
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 7. Backend Restoration (Messages + Responses) | 5/5 | In Progress | - |
+| 7. Backend Restoration (Messages + Responses) | 5/5 | Complete | 2026-12-14 |
 | 8. Rename Foundation + Internal GROK_* Codemod | 0/TBD | Not started | - |
 | 9. Provider Registry + Per-Provider Credentials + Key-to-Host Binding | 0/TBD | Not started | - |
 | 10. Provider-Neutral Model Layer + Reasoning Replay | 0/TBD | Not started | - |
