@@ -1,6 +1,6 @@
 # Parallel Work: Worktrees
 
-Want deepseek-build working on a feature while you (or another deepseek-build session) work on
+Want open-build working on a feature while you (or another open-build session) work on
 something else in the same repo? **Git worktrees** give each session its own
 isolated checkout — no stepping on each other's changes, no stashing.
 
@@ -13,14 +13,14 @@ isolated checkout — no stepping on each other's changes, no stashing.
 - **From the shell:**
 
   ```bash
-  deepseek-build --worktree=my-feature "refactor the auth module"
+  open-build --worktree=my-feature "refactor the auth module"
   ```
 
   (Use `=` — otherwise the prompt is taken as the worktree name.)
 
 ## Why this is great
 
-- Run two or three deepseek-build sessions on the same repo simultaneously.
+- Run two or three open-build sessions on the same repo simultaneously.
 - Experiments stay isolated — if a change doesn't work out, your main
   checkout is untouched.
 - When the work is done, apply the changes back like any git branch.

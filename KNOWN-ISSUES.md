@@ -327,8 +327,9 @@ the distribution, container and Windows notes were refreshed 2026-12-11.
 - **Live scripts on any machine but the author's: never.** `scripts/smoke-test.sh`
   (8/8) and `scripts/egress-check.sh` (`EGRESS_VIOLATIONS=0`) passed there on
   2026-10-07 and have not been reproduced elsewhere.
-- **`scripts/test-install.sh`: green locally** (58/58 assertions) against a
-  loopback fake release; it never touches the real release pipeline.
+- **`scripts/test-install.sh`: green locally** (72/72 assertions, including the
+  `ob` shortcut and deprecated `dsb` alias) against a loopback fake release; it
+  never touches the real release pipeline.
 
 ## Release CI capacity (2026-11-26)
 
@@ -431,10 +432,12 @@ the fix. Issues are enabled again; this one is tracked as
   the `LC_` forms) are ignored, with tests pinning that. No automatic
   migration from `~/.grok`: set `DEEPSEEK_BUILD_HOME` to reuse it. Every
   `GROK_*` name named in the docs, `--help`, or product error text was renamed
-  to `DEEPSEEK_BUILD_*` (2026-10-12); the remaining ~435 internal-only names
-  (1,529 occurrences across 284 files) are listed in
-  [`docs/INTERNAL-GROK-ENV-NAMES.md`](docs/INTERNAL-GROK-ENV-NAMES.md) for the
-  open-build branch.
+  to `DEEPSEEK_BUILD_*` (2026-10-12). Those names were in turn retired in the
+  v0.2.0 rename: `OPEN_BUILD_*` is primary with a one-release
+  `DEEPSEEK_BUILD_*` read fallback, and the internal `GROK_*` names were removed
+  by the codemod. See the retirement note in
+  [`docs/INTERNAL-GROK-ENV-NAMES.md`](docs/INTERNAL-GROK-ENV-NAMES.md); the
+  2026-10-12 name snapshot remains in git history.
 - **User-guide swept (2026-10-12).** The shipped guide no longer uses
   `grok <command>` examples, and the pages/sections describing removed flows
   (OAuth/OIDC/login, external auth providers, remote settings, managed config,

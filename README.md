@@ -1,52 +1,69 @@
-# deepseek-build
+# open-build
 
 An independent, DeepSeek-first terminal coding agent — a full-screen TUI plus
 headless mode for code edits, shell commands, and multi-step tasks.
 
-Independent project, not affiliated with DeepSeek. Apache-2.0, forked from [xai-org/grok-build](https://github.com/xai-org/grok-build).
+Independent project, not affiliated with DeepSeek, xAI/grok-build (the upstream
+Apache-2.0 fork source), the Open Build Service (OBS), or OpenBuild.
+Apache-2.0, forked from [xai-org/grok-build](https://github.com/xai-org/grok-build).
 
 ## Install
 
-`v0.1.0-proof1` is the pinned pre-release. GitHub's `latest` path resolves stable
-releases only, so it 404s: pin `VERSION`.
+`open-build` binaries begin with the next release. `v0.1.0-proof1` is the last
+published pre-release under the previous repository name: its assets and its
+installer carry the previous product name, and the old repository URL now
+redirects to `coruairc/open-build`. For that historical release the pinned
+arguments were `VERSION=v0.1.0-proof1` and
+`https://github.com/coruairc/open-build/releases/download/v0.1.0-proof1/install.sh`;
+it is a pre-release, so GitHub's `latest` path 404s and the `VERSION` tag must
+be pinned. Substitute the next release's tag for `<tag>` below once its
+`open-build` assets are attached.
 
 **Linux**
 
 ```sh
-curl -fsSL https://github.com/coruairc/deepseek-build/releases/download/v0.1.0-proof1/install.sh \
-  | VERSION=v0.1.0-proof1 sh
+curl -fsSL https://github.com/coruairc/open-build/releases/download/<tag>/install.sh \
+  | VERSION=<tag> sh
 ```
 
-Verifies the tarball's SHA-256 before extracting, installs to `${INSTALL_DIR:-$HOME/.local/bin}` (no sudo), and creates a `dsb` shortcut.
+Verifies the tarball's SHA-256 before extracting, installs to `${INSTALL_DIR:-$HOME/.local/bin}` (no sudo), and creates an `ob` shortcut; `dsb` remains as a deprecated alias for one release.
 
-**macOS** (binaries are ad-hoc signed and not notarized)
+**macOS** (the last published pre-release binaries were ad-hoc signed and not
+notarized; `open-build` releases follow the same policy)
 
 ```sh
-brew tap coruairc/deepseek-build
-brew trust coruairc/deepseek-build
-brew install deepseek-build
+brew tap coruairc/open-build
+brew trust coruairc/open-build
+brew install open-build
 ```
 
-**Windows** — the `.zip` is published on the [`v0.1.0-proof2`](https://github.com/coruairc/deepseek-build/releases/tag/v0.1.0-proof2) pre-release; the sandbox accepts only `off` on Windows, and the Windows host checks (ConPTY, the installer executed, the acceptance record) are still open.
+**Windows** — the `.zip` was published on the previous-name
+[`v0.1.0-proof2`](https://github.com/coruairc/open-build/releases/tag/v0.1.0-proof2)
+pre-release; the first `open-build` Windows zip ships with the next release. The
+sandbox accepts only `off` on Windows, and the Windows host checks (ConPTY, the
+installer executed, the acceptance record) are still open.
 
 Details: [docs/install.md](docs/install.md).
 
 ## Uninstall
 
-- **Linux:** `curl -fsSL https://github.com/coruairc/deepseek-build/releases/download/v0.1.0-proof1/install.sh | sh -s -- --uninstall` (add the same `INSTALL_DIR` if you used one).
-- **macOS:** `brew uninstall deepseek-build`, then optionally `brew untap coruairc/deepseek-build`.
+- **Linux:** `curl -fsSL https://github.com/coruairc/open-build/releases/download/<tag>/install.sh | sh -s -- --uninstall` (add the same `INSTALL_DIR` if you used one). For the historical `v0.1.0-proof1` release, pin that tag instead; its installer removes the previous-name binary.
+- **macOS:** `brew uninstall open-build`, then optionally `brew untap coruairc/open-build`.
 - **Windows:** run `install.ps1 -Uninstall` (the installer has not been executed on Windows yet).
 
-This does not delete `~/.deepseek-build` (config and saved key). Remove it with `rm -rf ~/.deepseek-build`. Details: [docs/install.md](docs/install.md).
+This does not delete `~/.open-build` (config and saved key). Remove it with `rm -rf ~/.open-build`. Details: [docs/install.md](docs/install.md).
 
 ## Quick start
 
 ```sh
-export DEEPSEEK_API_KEY=<your-key>   # or DEEPSEEK_BUILD_API_KEY
-cd your-repo && dsb
+export OPEN_BUILD_API_KEY=<your-key>
+cd your-repo && ob
 ```
 
-No key? The TUI prompts once (masked) and saves it to `~/.deepseek-build/credentials.json`
+This migration note: the legacy `DEEPSEEK_BUILD_API_KEY`, the DeepSeek vendor
+`DEEPSEEK_API_KEY`, and a saved key are still accepted in that order after
+`OPEN_BUILD_API_KEY`; `dsb` is the deprecated one-release shortcut. No key? The
+TUI prompts once (masked) and saves it to `~/.open-build/credentials.json`
 (0600); the environment wins. `/model` switches models; `/effort low` is the measured cost lever.
 
 ## What it does
@@ -64,16 +81,17 @@ No key? The TUI prompts once (masked) and saves it to `~/.deepseek-build/credent
 
 ## Container
 
-A public multi-arch image (linux/amd64, linux/arm64) is published, but it is
-**headless only** — one `-p` prompt per invocation. It ships no sandbox (no
-`bubblewrap`), so do not pass `--sandbox`; the container boundary is the
-isolation. Mount the repo at `/work` and state at `/home/app/.deepseek-build`:
+A public multi-arch image (linux/amd64, linux/arm64) is published under the
+previous product name; `open-build` images begin with the next release. The
+image is **headless only** — one `-p` prompt per invocation. It ships no sandbox
+(no `bubblewrap`), so do not pass `--sandbox`; the container boundary is the
+isolation. Mount the repo at `/work` and state at `/home/app/.open-build`:
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -e DEEPSEEK_API_KEY \
-  -e DEEPSEEK_BUILD_HOME=/home/app/.deepseek-build \
-  -v "$PWD":/work -w /work -v "$HOME/.deepseek-build":/home/app/.deepseek-build \
-  ghcr.io/coruairc/deepseek-build@sha256:8f5c484ed067143aab93aa90b1441101fd643a37924f1868eeaaa103d1f199be \
+docker run --rm --user "$(id -u):$(id -g)" -e OPEN_BUILD_API_KEY \
+  -e OPEN_BUILD_HOME=/home/app/.open-build \
+  -v "$PWD":/work -w /work -v "$HOME/.open-build":/home/app/.open-build \
+  ghcr.io/coruairc/open-build@sha256:8f5c484ed067143aab93aa90b1441101fd643a37924f1868eeaaa103d1f199be \
   -p "..." --output-format json --permission-mode auto
 ```
 

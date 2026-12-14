@@ -1,12 +1,12 @@
 # MCP Servers
 
-MCP (Model Context Protocol) servers extend deepseek-build with external tool integrations. They let deepseek-build interact with any service that implements the MCP standard.
+MCP (Model Context Protocol) servers extend open-build with external tool integrations. They let open-build interact with any service that implements the MCP standard.
 
 ---
 
 ## What Are MCP Servers?
 
-An MCP server is a process that exposes tools to deepseek-build over a standardized protocol. When you configure an MCP server, its tools become available to the model alongside deepseek-build's built-in tools. The model can discover and call these tools during a session.
+An MCP server is a process that exposes tools to open-build over a standardized protocol. When you configure an MCP server, its tools become available to the model alongside open-build's built-in tools. The model can discover and call these tools during a session.
 
 For example, a GitHub MCP server might expose tools like `create_issue`, `list_pull_requests`, and `search_code`. A database server might expose `query`, `list_tables`, and `describe_schema`.
 
@@ -16,13 +16,13 @@ See the [MCP specification](https://modelcontextprotocol.io) for protocol detail
 
 ## Configuration
 
-MCP servers are configured in `~/.deepseek-build/config.toml` under `[mcp_servers.<name>]` sections.
+MCP servers are configured in `~/.open-build/config.toml` under `[mcp_servers.<name>]` sections.
 
 MCP servers can also be shipped inside a plugin that users install; see [Plugins](09-plugins.md) for how to bundle and share them.
 
 ### stdio Transport (Local Process)
 
-deepseek-build spawns a local process and communicates over stdin/stdout:
+open-build spawns a local process and communicates over stdin/stdout:
 
 ```toml
 [mcp_servers.my-server]
@@ -38,7 +38,7 @@ tool_timeouts = { slow_op = 120 }     # Per-tool timeout overrides, seconds
 > **Global startup-timeout override:** instead of setting `startup_timeout_sec`
 > per server, you can change the default for all servers via the `MCP_TIMEOUT`
 > environment variable (milliseconds, compatible with Claude Code) or
-> `DEEPSEEK_BUILD_MCP_STARTUP_TIMEOUT_SECS` (seconds). A per-server `startup_timeout_sec`
+> `OPEN_BUILD_MCP_STARTUP_TIMEOUT_SECS` (seconds). A per-server `startup_timeout_sec`
 > still takes precedence over both. Cold-start `npx`/`uvx` servers that download
 > packages on first launch often need this; the default is 30s.
 >
@@ -46,9 +46,9 @@ tool_timeouts = { slow_op = 120 }     # Per-tool timeout overrides, seconds
 > inline (full payload spilled under the session `mcp/` folder). Default is
 > **20_000 bytes**. Override via:
 >
-> - env `DEEPSEEK_BUILD_MAX_MCP_OUTPUT_BYTES` or `MAX_MCP_OUTPUT_BYTES` (bytes; deepseek-build-native
+> - env `OPEN_BUILD_MAX_MCP_OUTPUT_BYTES` or `MAX_MCP_OUTPUT_BYTES` (bytes; open-build-native
 >   wins if both set; Claude-style name, but we bound by **bytes** not tokens)
-> - `config.toml` — user-level (`~/.deepseek-build/config.toml`) **or repo-level**
+> - `config.toml` — user-level (`~/.open-build/config.toml`) **or repo-level**
 >   (`.grok/config.toml` anywhere on the cwd → git-root chain; the deepest
 >   file wins, and the repo value applies only once the folder is trusted):
 >
@@ -72,14 +72,14 @@ headers = { "Authorization" = "Bearer token" }
 ```
 
 MCP data-plane requests (JSON-RPC and SSE) and the anonymous-access probe carry a
-default `User-Agent: deepseek-build/<version>` header, where `<version>` is the deepseek-build binary
+default `User-Agent: open-build/<version>` header, where `<version>` is the open-build binary
 version. OAuth discovery, client registration, and token requests are issued by the
 rmcp OAuth client and keep its own behavior (no default `User-Agent`). A valid
 `User-Agent` entry in the server's `headers` overrides the default; an invalid
 configured `User-Agent` value is dropped by header parsing (with a warning), so such a
 server still receives the default. Exception: Figma MCP servers (server name `figma`,
 legacy managed name `grok_com_figma`, or a `figma.com` host — all case-insensitive)
-send the bare token `deepseek-build` with no version unless the config supplies its own
+send the bare token `open-build` with no version unless the config supplies its own
 `User-Agent`.
 
 ### Streamable HTTP with Session ID
@@ -98,47 +98,47 @@ Manage MCP servers from the command line without editing config files:
 
 ```bash
 # List configured MCP servers
-deepseek-build mcp list
-deepseek-build mcp list --json          # Machine-readable output
+open-build mcp list
+open-build mcp list --json          # Machine-readable output
 
 # Add a stdio server. Everything after -- is the server command, so flags
-# like -y reach the server instead of being parsed by deepseek-build.
-deepseek-build mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem /path/to/dir
+# like -y reach the server instead of being parsed by open-build.
+open-build mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem /path/to/dir
 
 # Add a stdio server with environment variables (-e is repeatable)
-deepseek-build mcp add postgres -e DATABASE_URL=postgres://localhost/mydb -- npx -y @modelcontextprotocol/server-postgres
+open-build mcp add postgres -e DATABASE_URL=postgres://localhost/mydb -- npx -y @modelcontextprotocol/server-postgres
 
 # Add a remote HTTP server
-deepseek-build mcp add --transport http sentry https://mcp.sentry.dev/mcp
+open-build mcp add --transport http sentry https://mcp.sentry.dev/mcp
 
 # Add a remote server with an authentication header (--header is repeatable)
-deepseek-build mcp add --transport http api https://mcp.example.com/mcp --header "Authorization: Bearer YOUR_TOKEN"
+open-build mcp add --transport http api https://mcp.example.com/mcp --header "Authorization: Bearer YOUR_TOKEN"
 
 # Add a remote SSE server
-deepseek-build mcp add --transport sse linear https://mcp.linear.app/sse
+open-build mcp add --transport sse linear https://mcp.linear.app/sse
 
 # Remove a server
-deepseek-build mcp remove github
+open-build mcp remove github
 
 # Enable or disable a local/TOML (or compat-sourced) server
-deepseek-build mcp enable github
-deepseek-build mcp disable github
+open-build mcp enable github
+open-build mcp disable github
 
 # Diagnose a server's configuration and connectivity
-deepseek-build mcp doctor               # Check every configured server
-deepseek-build mcp doctor github        # Check one server
-deepseek-build mcp doctor --json        # Machine-readable output
+open-build mcp doctor               # Check every configured server
+open-build mcp doctor github        # Check one server
+open-build mcp doctor --json        # Machine-readable output
 ```
 
 The transport defaults to `stdio`; pass `--transport http` or `--transport sse` for remote servers.
 
-By default `deepseek-build mcp add` writes to `~/.deepseek-build/config.toml` (`--scope user`). Use `--scope project` to write to `.grok/config.toml` in the current directory instead, which can be committed and shared with your team (see [Project-Scoped MCP Servers](#project-scoped-mcp-servers)). Header and environment variable values are stored verbatim, so reference secrets as `${VAR}` instead of pasting them into a committed project config (see [Example Configurations](#example-configurations)). `deepseek-build mcp list` shows servers from both scopes, marking project-scoped ones with `(project)` and disabled ones with `(disabled)`.
+By default `open-build mcp add` writes to `~/.open-build/config.toml` (`--scope user`). Use `--scope project` to write to `.grok/config.toml` in the current directory instead, which can be committed and shared with your team (see [Project-Scoped MCP Servers](#project-scoped-mcp-servers)). Header and environment variable values are stored verbatim, so reference secrets as `${VAR}` instead of pasting them into a committed project config (see [Example Configurations](#example-configurations)). `open-build mcp list` shows servers from both scopes, marking project-scoped ones with `(project)` and disabled ones with `(disabled)`.
 
-`deepseek-build mcp remove` searches both scopes and exits 0 after removing the server. It exits 1 when the name is not found, or when the name is defined in both user and project scope — pass `--scope` to say which one to remove.
+`open-build mcp remove` searches both scopes and exits 0 after removing the server. It exits 1 when the name is not found, or when the name is defined in both user and project scope — pass `--scope` to say which one to remove.
 
-`deepseek-build mcp enable` / `disable` persist the personal on/off state to user `~/.deepseek-build/config.toml` (`disabled_mcp_servers`, and `[mcp_servers.<name>].enabled` when that entry exists). Scope:
+`open-build mcp enable` / `disable` persist the personal on/off state to user `~/.open-build/config.toml` (`disabled_mcp_servers`, and `[mcp_servers.<name>].enabled` when that entry exists). Scope:
 
-- **Known names:** user/project deepseek-build TOML, names already on the disabled list, compat sources (`.mcp.json`, Claude, Cursor), and **plugin** MCP servers (same discovery as doctor/`/mcps`).
+- **Known names:** user/project open-build TOML, names already on the disabled list, compat sources (`.mcp.json`, Claude, Cursor), and **plugin** MCP servers (same discovery as doctor/`/mcps`).
 - **Enable only:** if the cwd-nearest project definition has sticky `enabled = false`, that single key is cleared (comments preserved); disable never rewrites project configs.
 - **Not full `/mcps` parity:** gateway connectors (`managed_gateway:…`, stored under `disabled_mcp_tools.__managed_gateway_connectors`) stay Space-only in the TUI. Idempotent; unknown names exit 1.
 
@@ -165,19 +165,19 @@ url = "https://mcp.linear.app/mcp"
 enabled = true
 ```
 
-When a server exposes a native HTTP/SSE endpoint, prefer the `url` form over wrapping it in a stdio proxy such as `npx mcp-remote <url>`. deepseek-build handles HTTP/SSE and OAuth directly, so the native form avoids an extra subprocess per session. It also registers deepseek-build's own OAuth client with the provider.
+When a server exposes a native HTTP/SSE endpoint, prefer the `url` form over wrapping it in a stdio proxy such as `npx mcp-remote <url>`. open-build handles HTTP/SSE and OAuth directly, so the native form avoids an extra subprocess per session. It also registers open-build's own OAuth client with the provider.
 
-deepseek-build walks from the current directory up to the git repo root, loading `.grok/config.toml` at each level:
+open-build walks from the current directory up to the git repo root, loading `.grok/config.toml` at each level:
 
 | Location | Scope | Priority |
 |----------|-------|----------|
-| `~/.deepseek-build/config.toml` | All projects | Lowest |
+| `~/.open-build/config.toml` | All projects | Lowest |
 | `<repo-root>/.grok/config.toml` | This repository | Medium |
 | `<cwd>/.grok/config.toml` | Current directory | Highest |
 
 If a project defines a server with the same name as a global one, the project version replaces it entirely (fields are not merged).
 
-Project-scoped files contribute `[mcp_servers]`, `[plugins]`, and `[permission]` entries. deepseek-build reads most other config sections only from `~/.deepseek-build/config.toml`.
+Project-scoped files contribute `[mcp_servers]`, `[plugins]`, and `[permission]` entries. open-build reads most other config sections only from `~/.open-build/config.toml`.
 
 ---
 
@@ -189,9 +189,9 @@ MCP tools are namespaced with the server name to avoid collisions. The catalog k
 - Server `github` with tool `create_issue` becomes `github__create_issue`
 - A tool segment may start with a digit: server `auth` with tool `2fa_enable` becomes `auth__2fa_enable`
 
-### What deepseek-build admits
+### What open-build admits
 
-deepseek-build admits a listed tool into the session catalog when all of these hold (`xai-grok-mcp` `qualify_mcp_tool_name`):
+open-build admits a listed tool into the session catalog when all of these hold (`xai-grok-mcp` `qualify_mcp_tool_name`):
 
 | Part | Rule |
 | --- | --- |
@@ -202,9 +202,9 @@ deepseek-build admits a listed tool into the session catalog when all of these h
 
 A rejected tool is skipped. The log line is `Skipping MCP tool` with the reason. The rest of that server's tools still load.
 
-The **64-character** cap is a provider **function-name** budget. It applies to the meta-tools `search_tool` and `use_tool` themselves. It does **not** apply to catalog keys. A `server__tool` name longer than 64 characters stays in the catalog. The model still calls it through `use_tool` with that full name. deepseek-build used to drop those tools at 64 characters. It no longer does.
+The **64-character** cap is a provider **function-name** budget. It applies to the meta-tools `search_tool` and `use_tool` themselves. It does **not** apply to catalog keys. A `server__tool` name longer than 64 characters stays in the catalog. The model still calls it through `use_tool` with that full name. open-build used to drop those tools at 64 characters. It no longer does.
 
-The server name in `[mcp_servers.<name>]` / `deepseek-build mcp add` is the catalog prefix. A name that starts with a digit is a valid TOML key. Catalog admission still rejects it (`InvalidServerName`). Rename the server so it starts with a letter or underscore.
+The server name in `[mcp_servers.<name>]` / `open-build mcp add` is the catalog prefix. A name that starts with a digit is a valid TOML key. Catalog admission still rejects it (`InvalidServerName`). Rename the server so it starts with a letter or underscore.
 
 A server name that ends with `_` makes `server__tool` contain `___`. Admission skips that key (`InvalidOrAmbiguousQualifiedName`).
 
@@ -214,7 +214,7 @@ A server name that ends with `_` makes `server__tool` contain `___`. Admission s
 
 ## Toggle Servers at Runtime
 
-You can enable or disable MCP servers without restarting deepseek-build (TUI `/mcps` or CLI — see [CLI Management](#cli-management)).
+You can enable or disable MCP servers without restarting open-build (TUI `/mcps` or CLI — see [CLI Management](#cli-management)).
 
 ### The /mcps Modal
 
@@ -278,24 +278,24 @@ ACP client filesystems do not yet support bounded acquisition and reject file mo
 
 ## Compatibility
 
-deepseek-build loads MCP server configurations from multiple sources for compatibility:
+open-build loads MCP server configurations from multiple sources for compatibility:
 
 | Source | Format | Location | Configurable |
 |--------|--------|----------|-------------|
-| `config.toml` | Native deepseek-build config | `~/.deepseek-build/config.toml`, `.grok/config.toml` | Always on |
+| `config.toml` | Native open-build config | `~/.open-build/config.toml`, `.grok/config.toml` | Always on |
 | `.claude.json` | Claude Code format | `~/.claude.json` | `[compat.claude] mcps` |
 | `.cursor/mcp.json` | Cursor format | `~/.cursor/mcp.json`, `<project>/.cursor/mcp.json` | `[compat.cursor] mcps` |
 | `.mcp.json` | MCP standard format | Project root (cwd to git root) | Loaded unless you have imported or dismissed the Claude import prompt (the import marker is set) |
 
 All sources are merged in priority order: config.toml > Claude > Cursor > `.mcp.json`. Servers from higher-priority sources take precedence when names conflict.
 
-The Claude and Cursor MCP sources are scanned by default. To disable scanning for a specific vendor, set `[compat.<vendor>] mcps = false` in `~/.deepseek-build/config.toml` or the corresponding environment variable (`DEEPSEEK_BUILD_CURSOR_MCPS_ENABLED`, `DEEPSEEK_BUILD_CLAUDE_MCPS_ENABLED`). See [Configuration](05-configuration.md#harness-compatibility) for details. Use `deepseek-build inspect` to see which MCP servers were loaded and their vendor origin (`[cursor]`, `[claude]`).
+The Claude and Cursor MCP sources are scanned by default. To disable scanning for a specific vendor, set `[compat.<vendor>] mcps = false` in `~/.open-build/config.toml` or the corresponding environment variable (`OPEN_BUILD_CURSOR_MCPS_ENABLED`, `OPEN_BUILD_CLAUDE_MCPS_ENABLED`). See [Configuration](05-configuration.md#harness-compatibility) for details. Use `open-build inspect` to see which MCP servers were loaded and their vendor origin (`[cursor]`, `[claude]`).
 
 ---
 
 ## MCP OAuth
 
-For MCP servers that require OAuth authentication, deepseek-build handles the credential flow automatically. When an MCP server requests OAuth credentials, deepseek-build opens a browser-based authorization flow and stores the resulting tokens for future use.
+For MCP servers that require OAuth authentication, open-build handles the credential flow automatically. When an MCP server requests OAuth credentials, open-build opens a browser-based authorization flow and stores the resulting tokens for future use.
 
 ---
 
@@ -305,7 +305,7 @@ Use the `url` form for hosted MCP servers and the `command` / `args` form for lo
 
 ### Native HTTP (hosted services)
 
-You must authenticate OAuth-based MCP servers before you can use them. deepseek-build stores the resulting tokens under `~/.deepseek-build/mcp_credentials.json` as local plaintext with owner-only file permissions (`0600` on Unix). Prefer full-disk encryption on the host. After you edit `config.toml`, press `r` in the `/mcps` modal to refresh the server list.
+You must authenticate OAuth-based MCP servers before you can use them. open-build stores the resulting tokens under `~/.open-build/mcp_credentials.json` as local plaintext with owner-only file permissions (`0600` on Unix). Prefer full-disk encryption on the host. After you edit `config.toml`, press `r` in the `/mcps` modal to refresh the server list.
 
 ```toml
 [mcp_servers.linear]
@@ -332,7 +332,7 @@ enabled = true
 Authorization = "Bearer <token>"
 ```
 
-To avoid putting secrets in the config file, reference an environment variable with `${VAR}` (or `${VAR:-default}`). deepseek-build expands string fields in `[mcp_servers.*]` — `url`, `command`, `args`, and the values in `env` and `headers` — at load time:
+To avoid putting secrets in the config file, reference an environment variable with `${VAR}` (or `${VAR:-default}`). open-build expands string fields in `[mcp_servers.*]` — `url`, `command`, `args`, and the values in `env` and `headers` — at load time:
 
 ```toml
 [mcp_servers.internal-tools]
@@ -341,7 +341,7 @@ enabled = true
 headers = { "Authorization" = "Bearer ${INTERNAL_MCP_TOKEN}" }
 ```
 
-When another process keeps a short-lived token in a file (a credential helper, a sidecar, or a cron job), point `bearer_token_file` at it. deepseek-build reads the file on every request to the server and sends `Authorization: Bearer <contents>`, with surrounding whitespace trimmed, so a rotated token takes effect on the next request without restarting deepseek-build or reconnecting the server:
+When another process keeps a short-lived token in a file (a credential helper, a sidecar, or a cron job), point `bearer_token_file` at it. open-build reads the file on every request to the server and sends `Authorization: Bearer <contents>`, with surrounding whitespace trimmed, so a rotated token takes effect on the next request without restarting open-build or reconnecting the server:
 
 ```toml
 [mcp_servers.internal-tools]
@@ -377,7 +377,7 @@ tool_timeout_sec = 120
 tool_timeouts = { slow_analysis = 300, quick_lookup = 10 }
 ```
 
-On Windows, npm installs launchers like `npx`, `npm`, `pnpm`, and `yarn` as `.cmd` batch shims (there is no `npx.exe`). deepseek-build resolves a bare `command` such as `npx` to its real launcher path on `PATH` (honoring `PATHEXT`) before spawning, so these work without manually wrapping them in `cmd /c`. A `command` given as an absolute path or one containing a path separator is used as-is.
+On Windows, npm installs launchers like `npx`, `npm`, `pnpm`, and `yarn` as `.cmd` batch shims (there is no `npx.exe`). open-build resolves a bare `command` such as `npx` to its real launcher path on `PATH` (honoring `PATHEXT`) before spawning, so these work without manually wrapping them in `cmd /c`. A `command` given as an absolute path or one containing a path separator is used as-is.
 
 ---
 
@@ -410,7 +410,7 @@ Subagents inherit the parent session’s connected MCP servers by default, inclu
 
 If a child lists `search_tool` / `use_tool` but returns an empty catalog, check that:
 
-1. The parent session actually connected the server (see Extensions / `deepseek-build inspect`)
+1. The parent session actually connected the server (see Extensions / `open-build inspect`)
 2. The agent’s `mcpInheritance` is not `none` or a filter that excludes the server
 3. Plugin agents cannot declare their own `mcpServers` in frontmatter — they only see parent-connected servers
 
@@ -430,37 +430,37 @@ npx -y @modelcontextprotocol/server-filesystem /path
 startup_timeout_sec = 30
 ```
 
-For stdio servers, deepseek-build captures the process's standard error to `~/.deepseek-build/logs/mcp/<server>.stderr.log`, truncated on each launch. Check this file when a server starts but fails to handshake:
+For stdio servers, open-build captures the process's standard error to `~/.open-build/logs/mcp/<server>.stderr.log`, truncated on each launch. Check this file when a server starts but fails to handshake:
 
 ```bash
-tail -f ~/.deepseek-build/logs/mcp/filesystem.stderr.log
+tail -f ~/.open-build/logs/mcp/filesystem.stderr.log
 ```
 
 ### A listed tool never appears
 
 The server starts and `tools/list` returns the tool, but `/mcps` and `search_tool` omit it.
 
-1. Check `Skipping MCP tool` in `DEEPSEEK_BUILD_LOG_FILE` / `--debug`. The reason names the rule that failed (invalid server name, invalid tool name, ambiguous `__`, or catalog key longer than 256 characters).
+1. Check `Skipping MCP tool` in `OPEN_BUILD_LOG_FILE` / `--debug`. The reason names the rule that failed (invalid server name, invalid tool name, ambiguous `__`, or catalog key longer than 256 characters).
 2. Confirm the server config key starts with a letter or underscore. A digit-leading key never enters the catalog. A key that ends with `_` is skipped as an ambiguous `___` name.
 3. Confirm the tool name uses only `[A-Za-z0-9_-]`. Dots and colons in the raw MCP name are skipped.
 4. Do not shorten a `server__tool` key to 64 characters. Catalog keys may be up to 256. The 64-character cap is only for `search_tool` / `use_tool` as function names. See [Tool Naming](#tool-naming).
 
-This is separate from a tool that is missing on the **first** prompt because the handshake is still running. Send a second prompt after the server is up, or run `deepseek-build mcp doctor`.
+This is separate from a tool that is missing on the **first** prompt because the handshake is still running. Send a second prompt after the server is up, or run `open-build mcp doctor`.
 
 ### Viewing Server Status
 
-Use `deepseek-build inspect` to see all loaded MCP servers and their sources:
+Use `open-build inspect` to see all loaded MCP servers and their sources:
 
 ```bash
-deepseek-build inspect          # Human-readable
-deepseek-build inspect --json   # Machine-readable
+open-build inspect          # Human-readable
+open-build inspect --json   # Machine-readable
 ```
 
 ### Debug Logging
 
 ```bash
-RUST_LOG=debug DEEPSEEK_BUILD_LOG_FILE=/tmp/deepseek-build.log deepseek-build
-tail -f /tmp/deepseek-build.log
+RUST_LOG=debug OPEN_BUILD_LOG_FILE=/tmp/open-build.log open-build
+tail -f /tmp/open-build.log
 ```
 
 Look for log entries containing `mcp` to trace server startup, tool discovery, and tool call execution.

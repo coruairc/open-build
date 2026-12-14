@@ -1,6 +1,6 @@
 # Configuration
 
-deepseek-build reads settings from config files, environment variables, and CLI flags. This page covers the common options. The field list for `config.toml` is [26-config-reference.md](26-config-reference.md) (extracted to `~/.deepseek-build/docs/user-guide/` on launch).
+open-build reads settings from config files, environment variables, and CLI flags. This page covers the common options. The field list for `config.toml` is [26-config-reference.md](26-config-reference.md) (extracted to `~/.open-build/docs/user-guide/` on launch).
 
 ---
 
@@ -9,33 +9,33 @@ deepseek-build reads settings from config files, environment variables, and CLI 
 Settings resolve highest-priority first:
 
 1. **CLI flags** (e.g. `--yolo`, `--model`, `--sandbox`)
-2. **Environment variables** (e.g. `DEEPSEEK_API_KEY`, `DEEPSEEK_BUILD_MEMORY`)
-3. **`DEEPSEEK_BUILD_CONFIG` / `DEEPSEEK_BUILD_CONFIG_PATH` overlay** (above `config.toml`)
-4. **config.toml** (`~/.deepseek-build/config.toml`)
+2. **Environment variables** (e.g. `OPEN_BUILD_API_KEY`, `OPEN_BUILD_MEMORY`)
+3. **`OPEN_BUILD_CONFIG` / `OPEN_BUILD_CONFIG_PATH` overlay** (above `config.toml`)
+4. **config.toml** (`~/.open-build/config.toml`)
 5. **Built-in defaults**
 
-Within the config-file tier, the layers merge lowest-to-highest: `config.toml` → `DEEPSEEK_BUILD_CONFIG` overlay.
+Within the config-file tier, the layers merge lowest-to-highest: `config.toml` → `OPEN_BUILD_CONFIG` overlay.
 
-`DEEPSEEK_BUILD_CONFIG` / `DEEPSEEK_BUILD_CONFIG_PATH` (tier 3) are config **overlays**: a merged config layer, not direct-setting environment variables like `DEEPSEEK_API_KEY` (tier 2). They set config keys (subject to the allowlist below), so read them as part of the config-file tier rather than the env-var tier.
+`OPEN_BUILD_CONFIG` / `OPEN_BUILD_CONFIG_PATH` (tier 3) are config **overlays**: a merged config layer, not direct-setting environment variables like `OPEN_BUILD_API_KEY` (tier 2). They set config keys (subject to the allowlist below), so read them as part of the config-file tier rather than the env-var tier.
 
-### Injecting config with `DEEPSEEK_BUILD_CONFIG`
+### Injecting config with `OPEN_BUILD_CONFIG`
 
-A harness or ACP client that launches `deepseek-build agent stdio` can inject settings without writing a `config.toml` or relocating `$DEEPSEEK_BUILD_HOME`:
+A harness or ACP client that launches `open-build agent stdio` can inject settings without writing a `config.toml` or relocating `$OPEN_BUILD_HOME`:
 
-- **`DEEPSEEK_BUILD_CONFIG`**: an inline JSON object overlay.
-- **`DEEPSEEK_BUILD_CONFIG_PATH`**: an *additional* file overlay (not a replacement for `config.toml`), a JSON or TOML file read by its extension (`.json` → JSON, else TOML). `DEEPSEEK_BUILD_CONFIG` wins if both are set. An empty `DEEPSEEK_BUILD_CONFIG` is treated as unset, and a malformed one logs a warning and falls through to `DEEPSEEK_BUILD_CONFIG_PATH`.
+- **`OPEN_BUILD_CONFIG`**: an inline JSON object overlay.
+- **`OPEN_BUILD_CONFIG_PATH`**: an *additional* file overlay (not a replacement for `config.toml`), a JSON or TOML file read by its extension (`.json` → JSON, else TOML). `OPEN_BUILD_CONFIG` wins if both are set. An empty `OPEN_BUILD_CONFIG` is treated as unset, and a malformed one logs a warning and falls through to `OPEN_BUILD_CONFIG_PATH`.
 
-The overlay is **deep-merged** on top of your `config.toml` (it overrides only the keys it sets). A malformed blob is ignored with a warning. This mirrors `CODEX_CONFIG` from the `codex-acp` adapter (a JSON object merged into the session config); deepseek-build is ACP-native, so the overlay lives in the agent itself. It only affects settings read from the merged config, and it is **not** a permission-escalation path. The overlay is confined, fail-closed, to an **allowlist** of soft settings (`models`, `features`, a narrowed `toolset`, and a `shell_environment_policy` limited to its filter fields, which select among env names the launcher already controls and cannot inject an env value into tool subprocesses); every other table is dropped at the choke point, so the overlay cannot spawn commands, set auth policy, redirect network traffic, elevate trust, or add a discovery source. Even on the allowlisted settings, a specific set of security gates read the raw disk layers rather than the overlay. The `ConfigLayers::env_overlay` rustdoc is the canonical list of what the overlay can and cannot reach and which gates read it overlay-free; see also the [configuration reference](26-config-reference.md). Use `DEEPSEEK_BUILD_DEFAULT_SELECTED_PERMISSION` for headless permission control. For example, to set the default reasoning effort:
+The overlay is **deep-merged** on top of your `config.toml` (it overrides only the keys it sets). A malformed blob is ignored with a warning. This mirrors `CODEX_CONFIG` from the `codex-acp` adapter (a JSON object merged into the session config); open-build is ACP-native, so the overlay lives in the agent itself. It only affects settings read from the merged config, and it is **not** a permission-escalation path. The overlay is confined, fail-closed, to an **allowlist** of soft settings (`models`, `features`, a narrowed `toolset`, and a `shell_environment_policy` limited to its filter fields, which select among env names the launcher already controls and cannot inject an env value into tool subprocesses); every other table is dropped at the choke point, so the overlay cannot spawn commands, set auth policy, redirect network traffic, elevate trust, or add a discovery source. Even on the allowlisted settings, a specific set of security gates read the raw disk layers rather than the overlay. The `ConfigLayers::env_overlay` rustdoc is the canonical list of what the overlay can and cannot reach and which gates read it overlay-free; see also the [configuration reference](26-config-reference.md). Use `OPEN_BUILD_DEFAULT_SELECTED_PERMISSION` for headless permission control. For example, to set the default reasoning effort:
 
 ```bash
-DEEPSEEK_BUILD_CONFIG='{"models": {"default_reasoning_effort": "high"}}' deepseek-build agent stdio
+OPEN_BUILD_CONFIG='{"models": {"default_reasoning_effort": "high"}}' open-build agent stdio
 ```
 
 ---
 
 ## config.toml (main configuration)
 
-Location: `~/.deepseek-build/config.toml`. If the file is missing, deepseek-build uses its built-in defaults, so you only need to set the values you want to override.
+Location: `~/.open-build/config.toml`. If the file is missing, open-build uses its built-in defaults, so you only need to set the values you want to override.
 
 ### General settings
 
@@ -44,7 +44,7 @@ Location: `~/.deepseek-build/config.toml`. If the file is missing, deepseek-buil
 auto_update = true                     # check for updates on launch
 
 [agent]
-# name = "grok-build"                  # default agent on interactive `deepseek-build` (no --plan / --agent-profile)
+# name = "grok-build"                  # default agent on interactive `open-build` (no --plan / --agent-profile)
 # definition = "/path/to/agent.md"     # path wins over name if both are set
 
 [models]
@@ -105,7 +105,7 @@ respect_gitignore = false              # default: false; set true to make every 
 # Per tool name. First 2×-or-more burst: discard that step and retry once.
 # Any other over-cap (including a second 2× burst) keeps the first K.
 # Defaults: image 8, video 4.
-# Env vars DEEPSEEK_BUILD_MAX_PARALLEL_IMAGE_GEN_CALLS / DEEPSEEK_BUILD_MAX_PARALLEL_VIDEO_GEN_CALLS
+# Env vars OPEN_BUILD_MAX_PARALLEL_IMAGE_GEN_CALLS / OPEN_BUILD_MAX_PARALLEL_VIDEO_GEN_CALLS
 # override these values (see environment-variables doc).
 # [tools.media_gen]
 # max_parallel_image_gen_calls = 8
@@ -125,7 +125,7 @@ are in `docs/TUNING.md`.
 
 ### Default agent
 
-Interactive `deepseek-build` uses `[agent]` in `config.toml` when you do not pass `--plan`, `--ask-user`, or `--agent-profile`:
+Interactive `open-build` uses `[agent]` in `config.toml` when you do not pass `--plan`, `--ask-user`, or `--agent-profile`:
 
 ```toml
 [agent]
@@ -133,7 +133,7 @@ name = "my-custom-agent"
 # definition = "/path/to/agent.md"   # path wins over name
 ```
 
-`definition` is a markdown file with YAML frontmatter. `name` is a built-in or discovered agent (`~/.deepseek-build/agents/`, `.deepseek/agents/`). If the named agent is missing, deepseek-build uses `DEEPSEEK_BUILD_AGENT`, then the built-in default. `--agent-profile`, `--plan`, and `--ask-user` still override that session. Field list: [26-config-reference.md](26-config-reference.md).
+`definition` is a markdown file with YAML frontmatter. `name` is a built-in or discovered agent (`~/.open-build/agents/`, `.ob/agents/`). If the named agent is missing, open-build uses `OPEN_BUILD_AGENT`, then the built-in default. `--agent-profile`, `--plan`, and `--ask-user` still override that session. Field list: [26-config-reference.md](26-config-reference.md).
 
 #### Input mode
 
@@ -151,7 +151,7 @@ To switch the prompt to vim-style editing:
 simple_mode = false
 ```
 
-You can also flip it from the settings pane (`/settings` → **Disable vim input mode**); deepseek-build writes your choice to `[ui] simple_mode`. `simple_mode` and `vim_mode` are independent — one governs the prompt editor, the other governs scrollback navigation. See [Keyboard Shortcuts](03-keyboard-shortcuts.md) for the full binding reference.
+You can also flip it from the settings pane (`/settings` → **Disable vim input mode**); open-build writes your choice to `[ui] simple_mode`. `simple_mode` and `vim_mode` are independent — one governs the prompt editor, the other governs scrollback navigation. See [Keyboard Shortcuts](03-keyboard-shortcuts.md) for the full binding reference.
 
 #### Default selected permission
 
@@ -173,7 +173,7 @@ After you answer the first prompt the cursor turns **sticky**: each later prompt
 
 Values match case-insensitively; an unset or unrecognized value falls back to `always_allow_all_sessions`. The `allow_command_always` row is always scoped to the specific action being approved (command / tool / domain / edit-session), never a global allow-everything — that's what `always_allow_all_sessions` is for. Note the per-command "Always allow" rows appear while `[ui] remember_tool_approvals` is enabled (the default; set it to `false` to hide them). See [22-permissions-and-safety.md](22-permissions-and-safety.md).
 
-You can also override this with `DEEPSEEK_BUILD_DEFAULT_SELECTED_PERMISSION`, which is handy for headless or agent test runs that shouldn't mutate `config.toml`. Precedence: env var → `config.toml` → `always_allow_all_sessions`.
+You can also override this with `OPEN_BUILD_DEFAULT_SELECTED_PERMISSION`, which is handy for headless or agent test runs that shouldn't mutate `config.toml`. Precedence: env var → `config.toml` → `always_allow_all_sessions`.
 
 #### Vim mode
 
@@ -184,11 +184,11 @@ You can also override this with `DEEPSEEK_BUILD_DEFAULT_SELECTED_PERMISSION`, wh
 | `false` (default) | Bare-letter and `Shift+letter` keys (`j`/`k`, `h`/`l`, `g`/`G`, `y`/`Y`, `o`/`O`, `r`, `x`, `e`/`E`, `H`/`L`, plus `i`) are suppressed in the scrollback: pressing one focuses the prompt and types the character. Arrows, `Tab`, `Space`, `PageUp`/`PageDown`, and every `Ctrl+letter` shortcut still navigate. `Esc` is **not** a scrollback key — it never cancels a running turn (`Ctrl+C` does), and while idle follows the clear / rewind policy (see [Keyboard Shortcuts](03-keyboard-shortcuts.md#escape)). |
 | `true` | All vim-style scrollback bindings are active, exactly as listed in [Keyboard Shortcuts](03-keyboard-shortcuts.md). Esc behavior is the same in both settings. |
 
-Toggle it at runtime with `/vim-mode`, or from `/settings` → **Vim scrollback navigation**. deepseek-build writes the change to `[ui] vim_mode` immediately and applies it to every future pager session, including new agents and subagents in the same process. There's no per-session override — `config.toml` is the source of truth on next launch. `vim_mode` is independent of `simple_mode`.
+Toggle it at runtime with `/vim-mode`, or from `/settings` → **Vim scrollback navigation**. open-build writes the change to `[ui] vim_mode` immediately and applies it to every future pager session, including new agents and subagents in the same process. There's no per-session override — `config.toml` is the source of truth on next launch. `vim_mode` is independent of `simple_mode`.
 
 #### Screen mode
 
-`[ui] screen_mode` is the **default render mode** for plain `deepseek-build` launches. Set it from `/settings` → **Default screen mode** (restart required) or edit `config.toml` by hand — both write the file. CLI flags (`--minimal` / `--fullscreen`) and slash commands (`/minimal` / `/fullscreen`) are session-scoped and do **not** write this key; after a slash switch, the reverse command returns you for that session only.
+`[ui] screen_mode` is the **default render mode** for plain `open-build` launches. Set it from `/settings` → **Default screen mode** (restart required) or edit `config.toml` by hand — both write the file. CLI flags (`--minimal` / `--fullscreen`) and slash commands (`/minimal` / `/fullscreen`) are session-scoped and do **not** write this key; after a slash switch, the reverse command returns you for that session only.
 
 | Value | Behavior |
 |-------|----------|
@@ -222,7 +222,7 @@ invert_scroll = false
 # scroll_lines = 3
 ```
 
-Each setting also has an environment-variable override, applied on first load only (again, handy for headless / test runs): `DEEPSEEK_BUILD_SCROLL_SPEED`, `DEEPSEEK_BUILD_SCROLL_MODE`, `DEEPSEEK_BUILD_INVERT_SCROLL` (`1`/`true`/`0`/`false`), and `DEEPSEEK_BUILD_SCROLL_LINES`. Precedence: env var → `config.toml` → default. Unrecognized values fall back to the default, and out-of-range numbers clamp.
+Each setting also has an environment-variable override, applied on first load only (again, handy for headless / test runs): `OPEN_BUILD_SCROLL_SPEED`, `OPEN_BUILD_SCROLL_MODE`, `OPEN_BUILD_INVERT_SCROLL` (`1`/`true`/`0`/`false`), and `OPEN_BUILD_SCROLL_LINES`. Precedence: env var → `config.toml` → default. Unrecognized values fall back to the default, and out-of-range numbers clamp.
 
 ### Tool configuration
 
@@ -247,11 +247,11 @@ allowed_domains = ["platform.deepseek.com", "arxiv.org"]
 # excluded_domains = ["reddit.com", "pinterest.com"]
 ```
 
-`allow_local` is off by default (SSRF fail-closed). Turn it on (or set `DEEPSEEK_BUILD_WEB_FETCH_ALLOW_LOCAL=1`) and `web_fetch` may reach **explicit** loopback hosts only — private, link-local, and cloud-metadata ranges stay blocked. Resolution: TOML > env > default off.
+`allow_local` is off by default (SSRF fail-closed). Turn it on (or set `OPEN_BUILD_WEB_FETCH_ALLOW_LOCAL=1`) and `web_fetch` may reach **explicit** loopback hosts only — private, link-local, and cloud-metadata ranges stay blocked. Resolution: TOML > env > default off.
 
 `[toolset.web_search]` constrains the `web_search` tool's domains — the allowlist/blocklist the search itself runs under (not a post-filter). `allowed_domains` and `excluded_domains` are **mutually exclusive**; if you set both, the allowlist wins and the blocklist is dropped with a warning. An empty or absent list is unbounded. This applies to both the backend-hosted search (models with server-side search) and the client-side fallback. A configured policy is **authoritative**: it cannot be bypassed by the model — the model's own per-call `allowed_domains` is ignored whenever you have set `allowed_domains` or `excluded_domains` here (so a blocklist is a real block). The model's per-call allowlist only applies when you have configured nothing. Resolution: user `config.toml` → default (unset). Config is read at session start, so edit it before starting a session — changes don't apply mid-session.
 
-`[toolset.ask_user_question]` is honored from your user **`config.toml`**. Precedence: env (`DEEPSEEK_BUILD_ASK_USER_QUESTION_TIMEOUT_ENABLED` / `DEEPSEEK_BUILD_ASK_USER_QUESTION_TIMEOUT_SECS`) → user config → defaults. Set `timeout_enabled = false` in your user config to disable the automatic questionnaire timeout for yourself; `timeout_secs` must be a positive integer. You can also toggle `timeout_enabled` from `/settings` → **Ask-Question timeout** (under Agent & Approval); changes apply to newly started sessions.
+`[toolset.ask_user_question]` is honored from your user **`config.toml`**. Precedence: env (`OPEN_BUILD_ASK_USER_QUESTION_TIMEOUT_ENABLED` / `OPEN_BUILD_ASK_USER_QUESTION_TIMEOUT_SECS`) → user config → defaults. Set `timeout_enabled = false` in your user config to disable the automatic questionnaire timeout for yourself; `timeout_secs` must be a positive integer. You can also toggle `timeout_enabled` from `/settings` → **Ask-Question timeout** (under Agent & Approval); changes apply to newly started sessions.
 
 ### Custom models
 
@@ -273,7 +273,7 @@ query_params = { api-version = "2026-07-22" } # query params appended to every r
 env_http_headers = { "X-Tenant" = "TENANT_TOKEN" }    # request headers from env vars, resolved at client build
 ```
 
-Credential resolution: `api_key` > `env_key` > `DEEPSEEK_API_KEY`. See [Custom Models](11-custom-models.md#request-query-parameters) for `query_params` and `env_http_headers`, and [Sandbox Mode](18-sandbox.md#shell-environment-policy) for `[shell_environment_policy]`, which restricts the environment variables tool subprocesses inherit.
+Credential resolution for this model: `api_key` > `env_key` > the provider credential variable (`DEEPSEEK_API_KEY` in the example). Product-level key precedence is `OPEN_BUILD_API_KEY` > legacy `DEEPSEEK_BUILD_API_KEY` > `DEEPSEEK_API_KEY` > `~/.open-build/credentials.json`. See [Custom Models](11-custom-models.md#request-query-parameters) for `query_params` and `env_http_headers`, and [Sandbox Mode](18-sandbox.md#shell-environment-policy) for `[shell_environment_policy]`, which restricts the environment variables tool subprocesses inherit.
 
 To override a built-in model, use its name as the section key and set only the fields you need:
 
@@ -305,18 +305,18 @@ url = "https://mcp.example.com/api/mcp"  # HTTP/SSE transport
 headers = { "x-mcp-session-id" = "{{session_id}}" }
 ```
 
-Remote (HTTP/SSE) servers receive a default `User-Agent: deepseek-build/<version>` header; a
+Remote (HTTP/SSE) servers receive a default `User-Agent: open-build/<version>` header; a
 valid `User-Agent` entry in `headers` overrides it (Figma servers receive bare
-`deepseek-build`). See [MCP servers](07-mcp-servers.md) for details.
+`open-build`). See [MCP servers](07-mcp-servers.md) for details.
 
-MCP servers can also be set per-project in `.deepseek/config.toml`. Project-scoped config contributes `[mcp_servers]`, `[plugins]`, and `[permission]` rules; every other section loads only from `~/.deepseek-build/config.toml`.
+MCP servers can also be set per-project in `.ob/config.toml`. Project-scoped config contributes `[mcp_servers]`, `[plugins]`, and `[permission]` rules; every other section loads only from `~/.open-build/config.toml`.
 
-Priority for `[mcp_servers]` and `[plugins]`: `.deepseek/config.toml` (current dir) > `<repo-root>/.deepseek/config.toml` > `~/.deepseek-build/config.toml`. `[permission]` rules aren't overridden by priority — they merge across all files with `deny` > `ask` > `allow` (see [22-permissions-and-safety.md](22-permissions-and-safety.md)).
+Priority for `[mcp_servers]` and `[plugins]`: `.ob/config.toml` (current dir) > `<repo-root>/.ob/config.toml` > `~/.open-build/config.toml`. `[permission]` rules aren't overridden by priority — they merge across all files with `deny` > `ask` > `allow` (see [22-permissions-and-safety.md](22-permissions-and-safety.md)).
 
 ### Memory
 
 Persist knowledge across sessions. Enable it with `[memory] enabled = true` or
-`DEEPSEEK_BUILD_MEMORY=1`; an explicit `[memory] enabled = false` turns it off. Notes recorded by earlier versions are
+`OPEN_BUILD_MEMORY=1`; an explicit `[memory] enabled = false` turns it off. Notes recorded by earlier versions are
 carried over automatically. See [13-memory.md](13-memory.md).
 
 ```toml
@@ -347,7 +347,7 @@ dimensions = 1024                     # vector dimensions
 ```toml
 [subagents]
 enabled = true
-sampling_limit = 12                   # concurrent in-flight subagent sampling calls per process; defaults to max_concurrent (32) when unset (DEEPSEEK_BUILD_SUBAGENT_SAMPLING_LIMIT)
+sampling_limit = 12                   # concurrent in-flight subagent sampling calls per process; defaults to max_concurrent (32) when unset (OPEN_BUILD_SUBAGENT_SAMPLING_LIMIT)
 
 [subagents.toggle]
 explore = true                        # enable/disable specific types
@@ -363,14 +363,14 @@ To pin the model a subagent uses, set its entry under `[subagents.models]`.
 
 `/goal` has two drivers, chosen by the background-workflows setting. With workflows enabled, the host-owned workflow engine evaluates rounds and drives completion verification; with them disabled, `/goal` falls back to the legacy model-facing `update_goal` tool. Whether `/goal` is available at all is a separate switch (the goal feature setting).
 
-Background workflows — the `workflow` tool, named `.deepseek/workflows/*.rhai` scripts, `/deep-research`, and `/workflow` launches — are **on by default**. Disable with config or env.
+Background workflows — the `workflow` tool, named `.ob/workflows/*.rhai` scripts, `/deep-research`, and `/workflow` launches — are **on by default**. Disable with config or env.
 
 ```toml
 [workflows]
-enabled = false                       # disable background workflows (or DEEPSEEK_BUILD_WORKFLOWS=0)
+enabled = false                       # disable background workflows (or OPEN_BUILD_WORKFLOWS=0)
 ```
 
-Project workflows are discovered from `<repo-root>/.deepseek/workflows/`; user workflows from `~/.deepseek-build/workflows/`. Discovery and invocation key off the script's `meta.name`, so keep each filename aligned with its `meta.name`. Built-ins win over project names, and project names win over user names, so keep names unique across scopes.
+Project workflows are discovered from `<repo-root>/.ob/workflows/`; user workflows from `~/.open-build/workflows/`. Discovery and invocation key off the script's `meta.name`, so keep each filename aligned with its `meta.name`. Built-ins win over project names, and project names win over user names, so keep names unique across scopes.
 
 Each launch gets a session-unique display handle such as `deep-research-2`. That handle is what you see in the `/workflow runs` dashboard and pass to `/workflow pause`, `resume`, or `stop` — the internal run IDs never surface in commands. A numbered handle isn't a reusable definition name, so the dashboard disables **save** until you pick a new unique `meta.name` and save the edited script yourself. See [Slash Commands](04-slash-commands.md) for examples.
 
@@ -414,7 +414,7 @@ For Claude and Cursor, `rules` and `agents` are independent: turning off named i
 
 Each cell can be set via environment variable or `config.toml`; see the environment-variables reference for the names. Resolution: env var > config.toml > default (on).
 
-`deepseek-build inspect` reports cells that still need session-start resolution as `?` until a value is available; cells with an explicit env or TOML value use that value. Affected discovery entries report `compatibilityStatus: "unresolved"` in JSON and `[compat unresolved]` in human output.
+`open-build inspect` reports cells that still need session-start resolution as `?` until a value is available; cells with an explicit env or TOML value use that value. Affected discovery entries report `compatibilityStatus: "unresolved"` in JSON and `[compat unresolved]` in human output.
 
 ### Plugins
 
@@ -426,9 +426,9 @@ disabled = ["user/a1b2c3d4/noisy-plugin"]
 
 ### Hints
 
-`[hints]` holds small persisted UI preferences: remembered answers and modal layout. deepseek-build writes these for you as you use the TUI, but you can edit or delete them by hand; removing a key restores the default.
+`[hints]` holds small persisted UI preferences: remembered answers and modal layout. open-build writes these for you as you use the TUI, but you can edit or delete them by hand; removing a key restores the default.
 
-`[hints]` is read from your user **`~/.deepseek-build/config.toml`**; the TUI only ever **writes** these there.
+`[hints]` is read from your user **`~/.open-build/config.toml`**; the TUI only ever **writes** these there.
 
 ```toml
 [hints]
@@ -458,7 +458,7 @@ progress_bar = true       # show tab progress bar (OSC 9;4)
 
 [ui.notifications.title]
 enabled = true
-items = ["action-required", "spinner", "activity", "session-name", "deepseek-build"]
+items = ["action-required", "spinner", "activity", "session-name", "open-build"]
 ```
 
 | Option | Type | Default | Description |
@@ -470,7 +470,7 @@ items = ["action-required", "spinner", "activity", "session-name", "deepseek-bui
 | `sleep_prevention` | bool | `true` | Keep the display awake while the agent works (macOS/Linux). |
 | `progress_bar` | bool | `true` | Show a progress indicator in the terminal tab (OSC 9;4). |
 | `title.enabled` | bool | `true` | Set the terminal title to reflect agent state. |
-| `title.items` | array | (see above) | Items shown in the title bar. Options: `action-required`, `spinner`, `activity`, `session-name`, `cwd`, `model`, `turn-timer`, `deepseek-build`. |
+| `title.items` | array | (see above) | Items shown in the title bar. Options: `action-required`, `spinner`, `activity`, `session-name`, `cwd`, `model`, `turn-timer`, `open-build`. |
 
 #### Terminal support matrix
 
@@ -485,26 +485,26 @@ items = ["action-required", "spinner", "activity", "session-name", "deepseek-bui
 | VS Code | BEL | Yes | No |
 | Apple Terminal | BEL | No | No |
 | VTE (GNOME Terminal) | OSC 777 | Yes | No |
-| deepseek-build Desktop | None (native) | N/A | N/A |
+| open-build Desktop | None (native) | N/A | N/A |
 | Unknown | BEL | No | No |
 
-With `method = "auto"`, deepseek-build detects the terminal brand and picks the best protocol. Set `method` explicitly to override that.
+With `method = "auto"`, open-build detects the terminal brand and picks the best protocol. Set `method` explicitly to override that.
 
 #### Notification hooks
 
-Run your own commands when events fire. Hooks receive `$DEEPSEEK_BUILD_EVENT`, `$DEEPSEEK_BUILD_MESSAGE`, and `$DEEPSEEK_BUILD_SESSION_ID` in the environment.
+Run your own commands when events fire. Hooks receive `$OPEN_BUILD_EVENT`, `$OPEN_BUILD_MESSAGE`, and `$OPEN_BUILD_SESSION_ID` in the environment.
 
 ```toml
 # macOS native notification
 [[ui.notifications.hooks]]
-command = "terminal-notifier -title 'deepseek-build' -message '$DEEPSEEK_BUILD_MESSAGE'"
+command = "terminal-notifier -title 'open-build' -message '$OPEN_BUILD_MESSAGE'"
 events = ["turn_complete", "approval_required"]
 only_unfocused = true
 timeout_secs = 10
 
 # Push to ntfy server
 [[ui.notifications.hooks]]
-command = "curl -s -d '$DEEPSEEK_BUILD_MESSAGE' ntfy.sh/my-deepseek-build-alerts"
+command = "curl -s -d '$OPEN_BUILD_MESSAGE' ntfy.sh/my-open-build-alerts"
 events = ["turn_complete"]
 only_unfocused = true
 timeout_secs = 10
@@ -566,21 +566,21 @@ required_minimum_version = "0.2.100" # refuse to start below this
 required_maximum_version = "0.2.200" # refuse to start above this
 ```
 
-- `minimum_version` (`DEEPSEEK_BUILD_MINIMUM_VERSION`) is a soft anti-downgrade floor. The
+- `minimum_version` (`OPEN_BUILD_MINIMUM_VERSION`) is a soft anti-downgrade floor. The
   updater skips a target below it and keeps the current version. It never blocks
   startup.
-- `maximum_version` (`DEEPSEEK_BUILD_MAXIMUM_VERSION`) is a soft ceiling. The updater caps
+- `maximum_version` (`OPEN_BUILD_MAXIMUM_VERSION`) is a soft ceiling. The updater caps
   its target at it and never installs above it.
-- `required_minimum_version` (`DEEPSEEK_BUILD_REQUIRED_MINIMUM_VERSION`) and
-  `required_maximum_version` (`DEEPSEEK_BUILD_REQUIRED_MAXIMUM_VERSION`) are hard bounds. If
+- `required_minimum_version` (`OPEN_BUILD_REQUIRED_MINIMUM_VERSION`) and
+  `required_maximum_version` (`OPEN_BUILD_REQUIRED_MAXIMUM_VERSION`) are hard bounds. If
   the running version is outside the range, the CLI exits at startup and instructs
-  the user to install an approved version. `deepseek-build --version` keeps
+  the user to install an approved version. `open-build --version` keeps
   working so you can check an out-of-range install.
 - Bounds resolve across config layers by tightening only: a floor takes the
   highest value and a ceiling the lowest, so a managed bound can't be loosened,
   and a user or environment bound can't cancel a managed hard bound. An invalid
   value is ignored so a bad policy can't block startup.
-- deepseek-build has no auto-updater and no `update` subcommand (DECISIONS D3), so
+- open-build has no auto-updater and no `update` subcommand (DECISIONS D3), so
   `minimum_version` / `maximum_version` have nothing to steer; to recover from an
   out-of-range install, reinstall an approved version (`VERSION=vX.Y.Z sh install.sh`).
 
@@ -593,12 +593,12 @@ A complete config for enterprise use:
 auto_update = false
 
 [models]
-default = "company-deepseek-build"
+default = "company-open-build"
 
-[model.company-deepseek-build]
+[model.company-open-build]
 model = "deepseek-v4-pro"
 base_url = "https://model-proxy.acme.com/"
-name = "deepseek-build 4.6 (Proxy)"
+name = "open-build 4.6 (Proxy)"
 context_window = 128000
 ```
 
@@ -606,7 +606,7 @@ context_window = 128000
 
 ## pager.toml (appearance configuration)
 
-Location: `~/.deepseek-build/pager.toml`. This controls the TUI's look and feel. Changes apply on restart.
+Location: `~/.open-build/pager.toml`. This controls the TUI's look and feel. Changes apply on restart.
 
 ### Terminal
 
@@ -715,11 +715,12 @@ The key ones. See the README for the complete list.
 
 | Variable | Description |
 |----------|-------------|
-| `DEEPSEEK_API_KEY` | API key from platform.deepseek.com (preferred) |
-| `DEEPSEEK_BUILD_API_KEY` | Fallback name for the same key |
+| `OPEN_BUILD_API_KEY` | API key from platform.deepseek.com (preferred) |
+| `DEEPSEEK_BUILD_API_KEY` | Legacy fallback name for the same key |
+| `DEEPSEEK_API_KEY` | DeepSeek vendor name, read after the two above |
 
-The environment always wins. If neither variable is set, deepseek-build falls
-back to a saved key at `~/.deepseek-build/credentials.json` (`0600`, written
+The first non-blank environment value wins. If no variable is set, open-build
+falls back to a saved key at `~/.open-build/credentials.json` (`0600`, written
 atomically). The interactive TUI asks for it with a masked prompt at startup
 when no key is available; Enter saves and continues, Esc quits. Headless runs
 never prompt. A credentials file that is group/other-readable is refused with a
@@ -730,34 +731,34 @@ key.
 
 | Variable | Description |
 |----------|-------------|
-| `DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL` | Override API proxy base URL |
+| `OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL` | Override API proxy base URL |
 
 ### Features
 
 | Variable | Description |
 |----------|-------------|
-| `DEEPSEEK_BUILD_MEMORY` | Enable (`1`) or disable (`0`) cross-session memory |
-| `DEEPSEEK_BUILD_SUBAGENTS` | Enable (`1`) or disable (`0`) subagents |
-| `DEEPSEEK_BUILD_WORKFLOWS` | Enable (`1`) or disable (`0`) background workflows and select the `/goal` driver (default on: host-owned workflow driver; off: legacy `update_goal`) |
-| `DEEPSEEK_BUILD_WEB_FETCH` | Enable (`1`) or disable (`0`) the web_fetch tool |
-| `DEEPSEEK_BUILD_WEB_FETCH_ALLOW_LOCAL` | Allow `web_fetch` to explicit loopback hosts only (`localhost` / `127.0.0.0/8` / `::1`). Same as `[toolset.web_fetch] allow_local`. Default off; private/metadata stay blocked. |
-| `DEEPSEEK_BUILD_AGENT` | Custom agent definition path or name |
-| `DEEPSEEK_BUILD_SANDBOX` | Sandbox profile (off, workspace, devbox, read-only, strict; or a custom profile name) |
-| `DEEPSEEK_BUILD_EXIT_TIMEOUT_SECS` | Seconds after a quit is requested before the process is force-exited if teardown hangs (default: 20, `0` disables; a hard exit follows 5s later) |
+| `OPEN_BUILD_MEMORY` | Enable (`1`) or disable (`0`) cross-session memory |
+| `OPEN_BUILD_SUBAGENTS` | Enable (`1`) or disable (`0`) subagents |
+| `OPEN_BUILD_WORKFLOWS` | Enable (`1`) or disable (`0`) background workflows and select the `/goal` driver (default on: host-owned workflow driver; off: legacy `update_goal`) |
+| `OPEN_BUILD_WEB_FETCH` | Enable (`1`) or disable (`0`) the web_fetch tool |
+| `OPEN_BUILD_WEB_FETCH_ALLOW_LOCAL` | Allow `web_fetch` to explicit loopback hosts only (`localhost` / `127.0.0.0/8` / `::1`). Same as `[toolset.web_fetch] allow_local`. Default off; private/metadata stay blocked. |
+| `OPEN_BUILD_AGENT` | Custom agent definition path or name |
+| `OPEN_BUILD_SANDBOX` | Sandbox profile (off, workspace, devbox, read-only, strict; or a custom profile name) |
+| `OPEN_BUILD_EXIT_TIMEOUT_SECS` | Seconds after a quit is requested before the process is force-exited if teardown hangs (default: 20, `0` disables; a hard exit follows 5s later) |
 
 ### Logging
 
 | Variable | Description |
 |----------|-------------|
-| `DEEPSEEK_BUILD_LOG_FILE` | Write logs to this file path (used verbatim as the path) |
-| `RUST_LOG` | Log level filter (e.g. `debug`); controls the `DEEPSEEK_BUILD_LOG_FILE` log and headless stderr output |
+| `OPEN_BUILD_LOG_FILE` | Write logs to this file path (used verbatim as the path) |
+| `RUST_LOG` | Log level filter (e.g. `debug`); controls the `OPEN_BUILD_LOG_FILE` log and headless stderr output |
 
 ### Paths
 
 | Variable | Description |
 |----------|-------------|
-| `DEEPSEEK_BUILD_HOME` | Override config directory (default: `~/.deepseek-build`) |
-| `DEEPSEEK_BUILD_RESPECT_GITIGNORE` | Force gitignore filtering on (`1`) or off (`0`); overrides `[tools] respect_gitignore` |
+| `OPEN_BUILD_HOME` | Override config directory (default: `~/.open-build`) |
+| `OPEN_BUILD_RESPECT_GITIGNORE` | Force gitignore filtering on (`1`) or off (`0`); overrides `[tools] respect_gitignore` |
 
 ---
 
@@ -765,27 +766,27 @@ key.
 
 | Path | Description |
 |------|-------------|
-| `~/.deepseek-build/config.toml` | Main configuration file |
-| `~/.deepseek-build/pager.toml` | TUI appearance configuration |
-| `~/.deepseek-build/sessions/` | Persisted sessions (organized by working directory) |
-| `~/.deepseek-build/memory/` | Cross-session memory files and index |
-| `~/.deepseek-build/skills/` | User-scoped skill definitions |
-| `~/.deepseek-build/plugins/` | User-scoped plugins |
-| `~/.deepseek-build/agents/` | User-scoped agent definitions |
-| `~/.deepseek-build/lsp.json` | LSP server configuration (user-scoped) |
-| `~/.deepseek-build/logs/` | Internal log files (e.g. `unified.jsonl`, MCP server logs) |
-| `.deepseek/config.toml` | Project-scoped MCP servers, plugins, and permission rules |
-| `.deepseek/skills/` | Project-scoped skill definitions |
-| `.deepseek/plugins/` | Project-scoped plugins |
-| `.deepseek/agents/` | Project-scoped agent definitions |
-| `.deepseek/hooks/` | Project-scoped hooks |
-| `.deepseek/lsp.json` | LSP server configuration |
+| `~/.open-build/config.toml` | Main configuration file |
+| `~/.open-build/pager.toml` | TUI appearance configuration |
+| `~/.open-build/sessions/` | Persisted sessions (organized by working directory) |
+| `~/.open-build/memory/` | Cross-session memory files and index |
+| `~/.open-build/skills/` | User-scoped skill definitions |
+| `~/.open-build/plugins/` | User-scoped plugins |
+| `~/.open-build/agents/` | User-scoped agent definitions |
+| `~/.open-build/lsp.json` | LSP server configuration (user-scoped) |
+| `~/.open-build/logs/` | Internal log files (e.g. `unified.jsonl`, MCP server logs) |
+| `.ob/config.toml` | Project-scoped MCP servers, plugins, and permission rules |
+| `.ob/skills/` | Project-scoped skill definitions |
+| `.ob/plugins/` | Project-scoped plugins |
+| `.ob/agents/` | Project-scoped agent definitions |
+| `.ob/hooks/` | Project-scoped hooks |
+| `.ob/lsp.json` | LSP server configuration |
 
-### How deepseek-build saves `config.toml`
+### How open-build saves `config.toml`
 
-Writes to **`~/.deepseek-build/config.toml`** (`/settings`, `/vim-mode`, and other user-config saves) follow a leaf symlink. The atomic rename writes the referent (a file in your dotfiles repo). The link stays a link. If the link is dangling, the write creates the referent as a regular file.
+Writes to **`~/.open-build/config.toml`** (`/settings`, `/vim-mode`, and other user-config saves) follow a leaf symlink. The atomic rename writes the referent (a file in your dotfiles repo). The link stays a link. If the link is dangling, the write creates the referent as a regular file.
 
-Writes to a **project** `.deepseek/config.toml` (MCP / plugin / permission edits) **replace** a leaf symlink with a regular file. That keeps a later save from following the link out of the repository.
+Writes to a **project** `.ob/config.toml` (MCP / plugin / permission edits) **replace** a leaf symlink with a regular file. That keeps a later save from following the link out of the repository.
 
 A user `config.toml` that cannot be parsed is not overwritten. Fix the syntax (or restore a backup) and save again.
 
@@ -793,21 +794,21 @@ A user `config.toml` that cannot be parsed is not overwritten. Fix the syntax (o
 
 ## Project-scoped configuration
 
-Some settings can be set per-project by placing files in `.deepseek/` inside your repository:
+Some settings can be set per-project by placing files in `.ob/` inside your repository:
 
 | File | What it configures |
 |------|--------------------|
-| `.deepseek/config.toml` | MCP servers, plugins, permission rules, and the `[mcp] max_output_bytes` tool-result cap (other sections load only from `~/.deepseek-build/config.toml`) |
-| `.deepseek/skills/` | Project-specific skills |
-| `.deepseek/hooks/` | Project-specific lifecycle hooks |
-| `.deepseek/agents/` | Project-specific agent definitions |
-| `.deepseek/lsp.json` | LSP server configuration |
-| `.deepseek/sandbox.toml` | Custom sandbox profiles |
+| `.ob/config.toml` | MCP servers, plugins, permission rules, and the `[mcp] max_output_bytes` tool-result cap (other sections load only from `~/.open-build/config.toml`) |
+| `.ob/skills/` | Project-specific skills |
+| `.ob/hooks/` | Project-specific lifecycle hooks |
+| `.ob/agents/` | Project-specific agent definitions |
+| `.ob/lsp.json` | LSP server configuration |
+| `.ob/sandbox.toml` | Custom sandbox profiles |
 | `AGENTS.md` | Project instructions (system prompt) |
 
 Project-scoped MCP servers override global ones with the same name (full replacement, not a merge).
 
-Project configuration is read from `.deepseek/` **first**; the legacy `.grok/` directory is still read as a compatibility fallback, so an existing checkout keeps working. When the same file exists in both, the `.deepseek/` one wins. Within a project directory the precedence is `.deepseek → .grok → .claude / .cursor` (skill discovery also checks `.agents/` between `.grok` and the vendor dirs).
+Project configuration is read from `.ob/` **first**; the legacy `.grok/` directory is still read as a compatibility fallback, so an existing checkout keeps working. When the same file exists in both, the `.ob/` one wins. Within a project directory the precedence is `.ob → .grok → .claude / .cursor` (skill discovery also checks `.agents/` between `.grok` and the vendor dirs).
 
 ---
 
@@ -817,14 +818,14 @@ Language servers power passive diagnostics and the optional `lsp` tool (see the 
 
 | Source | Location | Scope |
 |--------|----------|-------|
-| User | `~/.deepseek-build/lsp.json` | All projects |
-| Project | `.deepseek/lsp.json` | Current repository |
+| User | `~/.open-build/lsp.json` | All projects |
+| Project | `.ob/lsp.json` | Current repository |
 | Plugin | A trusted plugin's `.lsp.json` file, or an inline `lspServers` block in its `plugin.json` | Wherever the plugin is enabled |
 
 When the same server name comes from more than one source, it resolves highest-priority first:
 
-1. **Project** — `.deepseek/lsp.json`
-2. **User** — `~/.deepseek-build/lsp.json`
+1. **Project** — `.ob/lsp.json`
+2. **User** — `~/.open-build/lsp.json`
 3. **Plugins** — file-based `.lsp.json`, then inline `lspServers`, in plugin load order
 
 Project and user entries replace lower-priority ones of the same name. Plugin entries only add servers whose names aren't already defined by a local file, so a local `lsp.json` always wins over a plugin. Plugin LSP servers load only after the plugin is trusted (see [Plugins](09-plugins.md)).

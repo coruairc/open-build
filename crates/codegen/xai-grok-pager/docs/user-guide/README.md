@@ -1,6 +1,6 @@
-# deepseek-build User Guide
+# open-build User Guide
 
-Learn how to install, configure, and extend deepseek-build, the terminal-based AI coding assistant from DeepSeek.
+Learn how to install, configure, and extend open-build, the terminal-based AI coding assistant from DeepSeek.
 
 ---
 
@@ -19,7 +19,7 @@ Start here. These guides cover what you need on your first day.
 
 ## Tier 2: Core Feature Docs
 
-Customize and extend deepseek-build.
+Customize and extend open-build.
 
 | # | Document | Description |
 |---|----------|-------------|
@@ -36,11 +36,11 @@ Customize and extend deepseek-build.
 
 ## Tier 3: Advanced Usage Docs
 
-Automate, script, and integrate deepseek-build with other systems.
+Automate, script, and integrate open-build with other systems.
 
 | # | Document | Description |
 |---|----------|-------------|
-| 13 | [Headless Mode and Scripting](14-headless-mode.md) | `deepseek-build -p`, output formats, CI/CD integration, and piping |
+| 13 | [Headless Mode and Scripting](14-headless-mode.md) | `open-build -p`, output formats, CI/CD integration, and piping |
 | 14 | [Agent Mode and IDE Integration](15-agent-mode.md) | ACP stdio transport, server mode, and SDK integration |
 | 15 | [Subagents and Personas](16-subagents.md) | Parallel child sessions, agent types, personas, and capability modes |
 | 16 | [Session Management](17-sessions.md) | Save, load, resume, rewind, compact, and the session persistence format |

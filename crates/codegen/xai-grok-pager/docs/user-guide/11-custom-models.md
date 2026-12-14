@@ -1,12 +1,12 @@
 # Custom Models
 
-deepseek-build connects to custom model endpoints for alternative providers, self-hosted models, and overriding built-in settings. This guide explains how to select models, configure endpoints, and integrate third-party providers.
+open-build connects to custom model endpoints for alternative providers, self-hosted models, and overriding built-in settings. This guide explains how to select models, configure endpoints, and integrate third-party providers.
 
 ---
 
 ## Default Models
 
-By default, deepseek-build uses models hosted by DeepSeek, and new sessions start with `deepseek-flash`. Default models require no configuration. Set `DEEPSEEK_API_KEY`, then start a session.
+By default, open-build uses models hosted by DeepSeek, and new sessions start with `deepseek-flash`. Default models require no configuration. Set `OPEN_BUILD_API_KEY` (legacy `DEEPSEEK_BUILD_API_KEY` or vendor `DEEPSEEK_API_KEY` are accepted), then start a session.
 
 `deepseek-flash` is the default because it is cheaper and faster. On the 21-task eval set both models pass 63/63, so that set is at its ceiling and cannot prove Flash is sufficient for harder work; switch to `deepseek-v4-pro` with `/model deepseek-v4-pro` or `-m deepseek-v4-pro` when a task needs more reasoning.
 
@@ -15,7 +15,7 @@ The other measured cost lever is reasoning effort: `--effort low` on `deepseek-v
 List all available models:
 
 ```bash
-deepseek-build models
+open-build models
 ```
 
 ---
@@ -25,7 +25,7 @@ deepseek-build models
 ### CLI Flag
 
 ```bash
-deepseek-build -p "Hello" -m deepseek-v4-pro
+open-build -p "Hello" -m deepseek-v4-pro
 ```
 
 ### Slash Command
@@ -48,7 +48,7 @@ Press `Ctrl+M` from the scrollback pane to open the model picker. It lists all a
 
 ### Config Default
 
-Set a persistent default in `~/.deepseek-build/config.toml`:
+Set a persistent default in `~/.open-build/config.toml`:
 
 ```toml
 [models]
@@ -59,7 +59,7 @@ default = "deepseek-flash"
 
 ## Supported API Backends
 
-deepseek-build supports three API backends. Set `api_backend` in your `[model.*]` config to choose which protocol the model uses:
+open-build supports three API backends. Set `api_backend` in your `[model.*]` config to choose which protocol the model uses:
 
 | Value | API | Default |
 |-------|-----|---------|
@@ -67,15 +67,15 @@ deepseek-build supports three API backends. Set `api_backend` in your `[model.*]
 | `"responses"` | OpenAI Responses (`/v1/responses`) | |
 | `"messages"` | Anthropic Messages (`/v1/messages`) | |
 
-When you omit `api_backend`, deepseek-build uses `chat_completions`.
+When you omit `api_backend`, open-build uses `chat_completions`.
 
-To send provider-specific authentication or version headers -- for example, Anthropic's `x-api-key` -- use the `extra_headers` field described below. deepseek-build sends those headers verbatim with every request to the endpoint.
+To send provider-specific authentication or version headers -- for example, Anthropic's `x-api-key` -- use the `extra_headers` field described below. open-build sends those headers verbatim with every request to the endpoint.
 
 ---
 
 ## Configuring Custom Models
 
-Add custom model endpoints in `~/.deepseek-build/config.toml` under `[model.<name>]` sections:
+Add custom model endpoints in `~/.open-build/config.toml` under `[model.<name>]` sections:
 
 ```toml
 [model.my-model]
@@ -98,19 +98,21 @@ env_http_headers = { "X-Tenant" = "TENANT_TOKEN" }    # Headers from env vars, r
 
 ### Credential Resolution
 
-deepseek-build resolves the API key in this order:
+open-build resolves the API key in this order:
 
 1. The `api_key` field in the model config
 2. The environment variable(s) named by `env_key` — a single string or an array of names. The first set, non-empty value wins (for example `env_key = ["ANTHROPIC_AUTH_TOKEN", "LC_ANTHROPIC_AUTH_TOKEN"]` for SSH `LC_*` forwarding)
-3. The `DEEPSEEK_API_KEY` environment variable (global fallback)
+3. Product-level fallback, in order: `OPEN_BUILD_API_KEY`, legacy
+   `DEEPSEEK_BUILD_API_KEY`, vendor `DEEPSEEK_API_KEY`, then a saved
+   `~/.open-build/credentials.json`
 
 ### Context Window
 
-The `context_window` value tells deepseek-build when to trigger auto-compaction. When you override a known model, deepseek-build inherits that model's context window. When you define a new model and omit `context_window`, deepseek-build defaults to 200,000 tokens, so set it explicitly to match your provider.
+The `context_window` value tells open-build when to trigger auto-compaction. When you override a known model, open-build inherits that model's context window. When you define a new model and omit `context_window`, open-build defaults to 200,000 tokens, so set it explicitly to match your provider.
 
 ### Request Size Limit
 
-`max_request_bytes` is the largest request body your endpoint accepts. deepseek-build evicts older inline images from the conversation to stay under it, so a session with many screenshots keeps working instead of being rejected. When you omit it, deepseek-build picks the default for the `api_backend`: 30 MB for `messages`, and 50 MiB for `chat_completions` and `responses`. Set it only when your host enforces a different cap.
+`max_request_bytes` is the largest request body your endpoint accepts. open-build evicts older inline images from the conversation to stay under it, so a session with many screenshots keeps working instead of being rejected. When you omit it, open-build picks the default for the `api_backend`: 30 MB for `messages`, and 50 MiB for `chat_completions` and `responses`. Set it only when your host enforces a different cap.
 
 The cap is a property of the endpoint, so it also works on a shared `[model_providers.<id>]` block, where every model pointing at that provider inherits it; a `max_request_bytes` on the model itself overrides the provider's value.
 
@@ -165,7 +167,7 @@ This is a small, fixed set of environment-wide knobs. Settings that identify a s
 
 ### Request Query Parameters
 
-Some gateways route or version on the query string. `query_params` appends percent-encoded query parameters to every request deepseek-build makes for a model. For example, a gateway that selects an API version this way:
+Some gateways route or version on the query string. `query_params` appends percent-encoded query parameters to every request open-build makes for a model. For example, a gateway that selects an API version this way:
 
 ```toml
 [model.my-gateway]
@@ -189,7 +191,7 @@ base_url = "https://gateway.example/v1"
 env_http_headers = { "X-Tenant-Token" = "GATEWAY_TENANT_TOKEN" }
 ```
 
-deepseek-build reads each variable when it builds the client for a session and places the value in the request headers only, never on disk. A header is skipped when its variable is unset or blank, and a resolved value overrides an `extra_headers` entry of the same name. Use `extra_headers` for a static value and `env_http_headers` for one that comes from the environment.
+open-build reads each variable when it builds the client for a session and places the value in the request headers only, never on disk. A header is skipped when its variable is unset or blank, and a resolved value overrides an `extra_headers` entry of the same name. Use `extra_headers` for a static value and `env_http_headers` for one that comes from the environment.
 
 Both fields also work on a shared `[model_providers.<id>]` block. A model that points at a provider with `model_provider = "<id>"` inherits the provider's `query_params` and `env_http_headers` when it sets none of its own, matching how `extra_headers` is inherited.
 
@@ -223,7 +225,7 @@ temperature = 0.5
 api_key = "sk-custom"
 ```
 
-When you override a built-in model, deepseek-build starts with the default configuration (including the correct `base_url`), then applies only the fields you specify. Unspecified fields inherit from the default.
+When you override a built-in model, open-build starts with the default configuration (including the correct `base_url`), then applies only the fields you specify. Unspecified fields inherit from the default.
 
 ### Priority Order
 
@@ -249,7 +251,7 @@ context_window = 200000
 extra_headers = { "x-api-key" = "sk-ant-...", "anthropic-version" = "2023-06-01" }
 ```
 
-The `messages` backend uses the Anthropic Messages protocol. Anthropic authenticates with an `x-api-key` header rather than `Authorization: Bearer`, so pass your key through `extra_headers`, which deepseek-build sends verbatim.
+The `messages` backend uses the Anthropic Messages protocol. Anthropic authenticates with an `x-api-key` header rather than `Authorization: Bearer`, so pass your key through `extra_headers`, which open-build sends verbatim.
 
 ### OpenAI (Chat Completions)
 
@@ -276,7 +278,7 @@ api_backend = "responses"
 env_key = "OPENAI_API_KEY"
 ```
 
-On the Responses API, deepseek-build asks for a `concise` reasoning summary by default; that is what the reasoning text shown in the UI comes from. `reasoning_summary` changes the request: `detailed` or `auto` for a fuller summary, or `none` to omit the field for gateways that reject it.
+On the Responses API, open-build asks for a `concise` reasoning summary by default; that is what the reasoning text shown in the UI comes from. `reasoning_summary` changes the request: `detailed` or `auto` for a fuller summary, or `none` to omit the field for gateways that reject it.
 
 ### AWS Bedrock (Mantle)
 
@@ -286,7 +288,7 @@ Bedrock's OpenAI-compatible gateway rejects `reasoning.summary`, so set `reasoni
 [model."bedrock-deepseek-v4-pro"]
 model = "deepseek-v4-pro"
 base_url = "https://bedrock-mantle.us-west-2.api.aws/openai/v1"
-name = "deepseek-build 4.6 (Bedrock)"
+name = "open-build 4.6 (Bedrock)"
 api_backend = "responses"
 reasoning_summary = "none"
 env_key = "AWS_BEARER_TOKEN_BEDROCK"
@@ -332,22 +334,22 @@ temperature = 0.8
 
 ## Custom Models Endpoint
 
-Point deepseek-build at a custom OpenAI-compatible `/v1/models` endpoint instead of the default. Use this when your models sit behind a corporate gateway or a self-hosted inference service.
+Point open-build at a custom OpenAI-compatible `/v1/models` endpoint instead of the default. Use this when your models sit behind a corporate gateway or a self-hosted inference service.
 
 ### Environment Variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DEEPSEEK_BUILD_MODELS_BASE_URL` | Yes | Base URL for inference. deepseek-build fetches the model list from `{base_url}/models`. |
-| `DEEPSEEK_API_KEY` | Yes | API key sent as `Authorization: Bearer`. |
-| `DEEPSEEK_BUILD_MODELS_LIST_URL` | No | Override the model-list URL when it differs from `{base_url}/models`. |
+| `OPEN_BUILD_MODELS_BASE_URL` | Yes | Base URL for inference. open-build fetches the model list from `{base_url}/models`. |
+| `OPEN_BUILD_API_KEY` | Yes | API key sent as `Authorization: Bearer` (legacy `DEEPSEEK_BUILD_API_KEY` / vendor `DEEPSEEK_API_KEY` accepted). |
+| `OPEN_BUILD_MODELS_LIST_URL` | No | Override the model-list URL when it differs from `{base_url}/models`. |
 
 ### Setup
 
 ```bash
-export DEEPSEEK_BUILD_MODELS_BASE_URL="https://api.acme.com/v1"
-export DEEPSEEK_API_KEY="sk-..."
-deepseek-build
+export OPEN_BUILD_MODELS_BASE_URL="https://api.acme.com/v1"
+export OPEN_BUILD_API_KEY="sk-..."
+open-build
 ```
 
 ### Config File Alternative
@@ -361,11 +363,11 @@ models_base_url = "https://api.acme.com/v1"
 api_key = "my-api-key"
 ```
 
-When you use `[endpoints]` with partial model overrides, deepseek-build inherits the `base_url` from the endpoints config. You do not need to specify it in each `[model.*]` section. `DEEPSEEK_API_KEY` is still required. A per-model `api_key` or `env_key` authenticates inference requests for that model. The startup model-list fetch always uses `DEEPSEEK_API_KEY`.
+When you use `[endpoints]` with partial model overrides, open-build inherits the `base_url` from the endpoints config. You do not need to specify it in each `[model.*]` section. `OPEN_BUILD_API_KEY` is still required (legacy/vendor names are accepted). A per-model `api_key` or `env_key` authenticates inference requests for that model. The startup model-list fetch uses the product-level key precedence.
 
 ### Auth Behavior
 
-When you set `models_base_url`, deepseek-build authenticates the model-list request with `DEEPSEEK_API_KEY` only (`Authorization: Bearer`). If `DEEPSEEK_API_KEY` is unset, the fetch fails with an error asking you to set it. Inference requests to the custom host authenticate separately: an `api_key` or `env_key` on each model makes those requests use that key.
+When you set `models_base_url`, open-build authenticates the model-list request with the product-level key (`Authorization: Bearer`), preferring `OPEN_BUILD_API_KEY`. If no key resolves, the fetch fails with an error asking you to set one. Inference requests to the custom host authenticate separately: an `api_key` or `env_key` on each model makes those requests use that key.
 
 ---
 
@@ -381,10 +383,10 @@ web_search = "deepseek-v4-pro"
 Or via environment variable:
 
 ```bash
-export DEEPSEEK_BUILD_WEB_SEARCH_MODEL="deepseek-v4-pro"
+export OPEN_BUILD_WEB_SEARCH_MODEL="deepseek-v4-pro"
 ```
 
-If you point web search at a custom model, you also need a `[model.*]` entry so deepseek-build can reach it. Server-side ("backend") web search runs only when the model sets `supports_backend_search = true` (and the build enables backend search); it does not depend on `api_backend`:
+If you point web search at a custom model, you also need a `[model.*]` entry so open-build can reach it. Server-side ("backend") web search runs only when the model sets `supports_backend_search = true` (and the build enables backend search); it does not depend on `api_backend`:
 
 ```toml
 [models]
@@ -401,13 +403,13 @@ supports_backend_search = true
 
 ```bash
 # List available models (including custom)
-deepseek-build models
+open-build models
 
 # Use in the TUI via slash command
 /model my-model
 
 # Use in headless mode
-deepseek-build -p "Hello" -m my-model
+open-build -p "Hello" -m my-model
 
 # Set as default in config.toml:
 [models]
@@ -425,12 +427,12 @@ A complete config for an enterprise deployment with custom models:
 auto_update = false
 
 [models]
-default = "company-deepseek-build"
+default = "company-open-build"
 
-[model.company-deepseek-build]
+[model.company-open-build]
 model = "deepseek-v4-pro"
 base_url = "https://model-proxy.acme.com/"
-name = "deepseek-build 4.6 (Proxy)"
+name = "open-build 4.6 (Proxy)"
 context_window = 128000
 ```
 
@@ -442,7 +444,7 @@ context_window = 128000
 
 ```bash
 # List available models
-deepseek-build models
+open-build models
 
 # Check config.toml for typos in [model.*] sections
 ```
@@ -453,14 +455,14 @@ Verify the endpoint is reachable:
 
 ```bash
 curl -s https://api.example.com/v1/models \
-  -H "Authorization: Bearer $DEEPSEEK_API_KEY"
+  -H "Authorization: Bearer $OPEN_BUILD_API_KEY"
 ```
 
 ### Debug Logging
 
 ```bash
-RUST_LOG=debug DEEPSEEK_BUILD_LOG_FILE=/tmp/deepseek-build.log deepseek-build
-tail -f /tmp/deepseek-build.log
+RUST_LOG=debug OPEN_BUILD_LOG_FILE=/tmp/open-build.log open-build
+tail -f /tmp/open-build.log
 ```
 
 Look for log entries containing `model` or `sampling` to trace model selection and API calls.

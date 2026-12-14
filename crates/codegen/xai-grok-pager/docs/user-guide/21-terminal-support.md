@@ -1,13 +1,13 @@
 # Terminal Support and Troubleshooting
 
-deepseek-build runs as a full-screen TUI. It relies on terminal support for color,
+open-build runs as a full-screen TUI. It relies on terminal support for color,
 clipboard, keyboard input, mouse input, and full-screen display. Terminals,
 multiplexers, containers, and SSH sessions can handle these features differently.
 
 ## Diagnose and Fix Terminal Problems
 
-Run `/doctor` in deepseek-build to check the current session and see available fixes. If
-deepseek-build cannot start, run `deepseek-build doctor` in your shell. Use `deepseek-build doctor --json`
+Run `/doctor` in open-build to check the current session and see available fixes. If
+open-build cannot start, run `open-build doctor` in your shell. Use `open-build doctor --json`
 for a machine-readable report.
 
 Doctor checks the terminal, multiplexer, color support, keyboard and newline
@@ -16,7 +16,7 @@ included. The in-app command can also check live session details such as
 notification focus tracking and sandbox profile conflicts.
 
 A report can contain issues or recommendations and still exit successfully.
-`deepseek-build doctor --json` reports the same color capability when piped. Microphone
+`open-build doctor --json` reports the same color capability when piped. Microphone
 checks do not start recording, so Doctor cannot detect macOS permission failures
 that appear only as silence during capture.
 
@@ -25,7 +25,7 @@ that appear only as silence during capture.
 
 When Doctor finds an explicit unhealthy tmux setting, `/doctor fix` lists the
 available automatic fixes. Apply one named fix at a time, for example
-`/doctor fix tmux-clipboard` or `deepseek-build doctor fix dcs-passthrough --yes`.
+`/doctor fix tmux-clipboard` or `open-build doctor fix dcs-passthrough --yes`.
 Doctor can persist these four tmux options:
 
 - `terminal.tmux-clipboard` — `set -g set-clipboard on`
@@ -36,11 +36,11 @@ Doctor can persist these four tmux options:
 A tmux fix edits only the persistent config on the computer hosting the affected
 tmux server, including remote sessions. Plain tmux uses the real
 `$HOME/.tmux.conf`; Byobu-tmux uses its effective `BYOBU_CONFIG_DIR` and refuses
-to guess if that directory is unavailable or unsafe. deepseek-build preserves the file's
+to guess if that directory is unavailable or unsafe. open-build preserves the file's
 line endings and mode, makes a backup when changing an existing file, and
 refuses conflicting or ambiguous direct assignments.
 
-deepseek-build deliberately does **not** run `tmux source-file` or change the live tmux
+open-build deliberately does **not** run `tmux source-file` or change the live tmux
 server. Reload with the exact command shown after apply, or detach and reattach,
 then run `/doctor` again. Until reload, the live finding is expected to remain.
 The conservative config scan checks direct global assignments only; review
@@ -50,7 +50,7 @@ sourced files, conditionals, plugins, and generated tmux setup yourself.
 
 ## Detected Terminals
 
-deepseek-build detects these terminal emulators from environment variables:
+open-build detects these terminal emulators from environment variables:
 
 - **Apple Terminal**
 - **Ghostty**
@@ -63,13 +63,13 @@ deepseek-build detects these terminal emulators from environment variables:
 - **foot** (Wayland-native, Linux)
 - **VS Code**, **Cursor**, **Windsurf**, and **Zed** integrated terminals
 - **JetBrains** IDE terminals
-- **deepseek-build Desktop**
+- **open-build Desktop**
 - **VTE**-based terminals such as GNOME Terminal, GNOME Console, and Tilix
 - **Windows Terminal**
 
 Detection has these limitations:
 
-- Inside tmux, variables that identify the outer terminal may not reach deepseek-build.
+- Inside tmux, variables that identify the outer terminal may not reach open-build.
 - Over SSH, many terminal variables are not forwarded.
 - tmux's global environment reflects the first client attached to the server,
   not necessarily the current terminal.
@@ -83,7 +83,7 @@ Detection has these limitations:
 Run `/doctor`. A fully supported setup shows `color truecolor` and `themes all`.
 If it does not, Doctor shows the detected limitation and the relevant fix.
 
-Inside tmux there are two separate questions: what color deepseek-build emits, and what
+Inside tmux there are two separate questions: what color open-build emits, and what
 color survives the multiplexer. The `color` line answers the first. For the
 second, when the attached client is not marked `RGB`, tmux rewrites every
 24-bit color to the nearest color the outer terminal's terminfo advertises,
@@ -95,27 +95,27 @@ step alone changes anything.
 
 ### Clipboard problems
 
-deepseek-build writes through up to three routes, shown in `/doctor` under **Clipboard**:
+open-build writes through up to three routes, shown in `/doctor` under **Clipboard**:
 
 - **native** — the local operating-system clipboard.
-- **tmux** — the tmux paste buffer when deepseek-build runs inside tmux.
+- **tmux** — the tmux paste buffer when open-build runs inside tmux.
 - **OSC 52** — an escape sequence that can cross tmux, containers, or SSH.
 
 #### Wayland
 
 Modern Wayland compositors can update the clipboard without keeping the
-terminal focused. Older compositors may require deepseek-build to remain focused until
-the copy message appears. deepseek-build shows a startup warning when this applies; run
+terminal focused. Older compositors may require open-build to remain focused until
+the copy message appears. open-build shows a startup warning when this applies; run
 `/doctor` for the detected status and steps.
 
-`DEEPSEEK_BUILD_CLIPBOARD_NO_DATA_CONTROL=1` is an advanced fallback that disables the
+`OPEN_BUILD_CLIPBOARD_NO_DATA_CONTROL=1` is an advanced fallback that disables the
 data-control route. Copies then use command-line clipboard tools.
 
 #### OSC 52 kill switch
 
-deepseek-build emits OSC 52 on Linux and across tmux, SSH, or displayless containers when
+open-build emits OSC 52 on Linux and across tmux, SSH, or displayless containers when
 that route is enabled. A terminal that does not implement OSC 52 may display the
-encoded payload as text. Set `DEEPSEEK_BUILD_CLIPBOARD_NO_OSC52=1` before starting deepseek-build to
+encoded payload as text. Set `OPEN_BUILD_CLIPBOARD_NO_OSC52=1` before starting open-build to
 disable that route. `/doctor` then shows `osc 52 off`; native and tmux routes are
 unchanged.
 
@@ -130,40 +130,40 @@ X11 **PRIMARY** and **CLIPBOARD** are separate:
 
 #### SSH and selected text
 
-A remote deepseek-build process normally cannot read the local terminal's selection. Use
+A remote open-build process normally cannot read the local terminal's selection. Use
 terminal-native `Shift+Insert`, or hold `Shift` while middle-clicking when the
 terminal uses that gesture to bypass mouse reporting.
 
-When deepseek-build cannot identify the outer terminal over SSH, it predicts that OSC 52
+When open-build cannot identify the outer terminal over SSH, it predicts that OSC 52
 will be sent but marks the route as not verified. The copy toast then names the
 backup file so you can retrieve the text. Run `/doctor` for other copy options.
 
 #### Apple Terminal over SSH
 
 Apple Terminal does not support OSC 52, so a remote copy cannot reach the local
-clipboard. Each copy is still saved to a backup file (`~/.deepseek-build/last-copy.txt` by
-default; override with `DEEPSEEK_BUILD_COPY_FILE`); the toast names that path when delivery
+clipboard. Each copy is still saved to a backup file (`~/.open-build/last-copy.txt` by
+default; override with `OPEN_BUILD_COPY_FILE`); the toast names that path when delivery
 is unverified or the clipboard is unreachable. You can also use `/copy <file>` or
 `/minimal`.
 
 For direct clipboard forwarding, run the SSH command from the local computer
-through `deepseek-build wrap`, for example `deepseek-build wrap ssh user@host`. The same command can
+through `open-build wrap`, for example `open-build wrap ssh user@host`. The same command can
 wrap container and pod shells. It also restores terminal modes after a dropped
 connection.
 
-When an SSH session is not using `deepseek-build wrap`, deepseek-build shows the one-time tip
+When an SSH session is not using `open-build wrap`, open-build shows the one-time tip
 “Run `/doctor` for details and fixes.” The tip stops appearing after the session
 is launched through wrap. Turn it off with `/settings` → **Show contextual
 hints** → **SSH wrap**, or set `ssh_wrap = false` under
-`[ui.contextual_hints]` in `$DEEPSEEK_BUILD_HOME/config.toml`. This setting does not hide
+`[ui.contextual_hints]` in `$OPEN_BUILD_HOME/config.toml`. This setting does not hide
 the Doctor recommendation.
 
-For repeated SSH use, Doctor offers `deepseek-build doctor fix ssh-wrap`. It also shows
+For repeated SSH use, Doctor offers `open-build doctor fix ssh-wrap`. It also shows
 the one-off command, the file that would change, and the cases where the alias
 should be bypassed. The ID `terminal.ssh-wrap` remains accepted and appears in
 JSON.
 
-> **Warning**: `deepseek-build wrap` is experimental and may not work in every setup.
+> **Warning**: `open-build wrap` is experimental and may not work in every setup.
 
 #### iTerm2
 
@@ -173,14 +173,14 @@ check.
 
 ### Fullscreen or alternate screen does not activate
 
-Zellij and tmux control mode can limit the alternate screen. deepseek-build normally uses
+Zellij and tmux control mode can limit the alternate screen. open-build normally uses
 inline mode in those environments. Run `/doctor` to see the detected condition.
-You can configure `[terminal] alt_screen` in `~/.deepseek-build/pager.toml`, or run
-`deepseek-build --no-alt-screen` to confirm inline mode works.
+You can configure `[terminal] alt_screen` in `~/.open-build/pager.toml`, or run
+`open-build --no-alt-screen` to confirm inline mode works.
 
-### Zellij keybindings interfere with deepseek-build
+### Zellij keybindings interfere with open-build
 
-Zellij can intercept Ctrl/Alt keys before they reach deepseek-build. On Zellij 0.41 or
+Zellij can intercept Ctrl/Alt keys before they reach open-build. On Zellij 0.41 or
 later, use the **Unlock-First (non-colliding)** preset:
 
 1. Press `Ctrl+o`, then `c`.
@@ -189,14 +189,14 @@ later, use the **Unlock-First (non-colliding)** preset:
 4. Press `Enter` to apply it.
 
 Press `Ctrl+g` when you need Zellij's own pane or session controls. In minimal
-mode, if `Ctrl+G` still does not reach deepseek-build, open the command palette and select
+mode, if `Ctrl+G` still does not reach open-build, open the command palette and select
 **Edit Prompt in External Editor**. This preserves the current draft; typing
 `/edit-prompt` starts an empty editor draft because the command itself occupies
 the composer.
 
 ### Ctrl+Enter does not interject in WezTerm
 
-WezTerm ships with the Kitty keyboard protocol disabled. Run `/doctor` in deepseek-build.
+WezTerm ships with the Kitty keyboard protocol disabled. Run `/doctor` in open-build.
 The `terminal.wezterm-kitty` finding shows the setting and restart step. Over
 SSH, Doctor shows only the workaround that can work in the current session.
 Apple Terminal uses `Ctrl+O` for interjection because it cannot distinguish the
@@ -206,14 +206,14 @@ modified Enter chord.
 
 VS Code, Cursor, Windsurf, and Zed terminals use xterm.js, which only partially
 implements the Kitty keyboard protocol and mis-encodes some shifted printable
-keys. deepseek-build therefore does not negotiate the protocol there, and Shift+Enter can
+keys. open-build therefore does not negotiate the protocol there, and Shift+Enter can
 arrive as the same `CR` as Enter. This also affects VS Code reached over SSH when
 `TERM_PROGRAM` is not forwarded. Use `Alt+Enter` to insert a newline; `/doctor`
 reports `terminal.newline-fallback` with the detected explanation and workaround.
 
 ### Cmd+Enter is not an advertised send or newline chord
 
-`Cmd+Enter` is not an advertised send or newline chord. deepseek-build advertises
+`Cmd+Enter` is not an advertised send or newline chord. open-build advertises
 only `Shift+Enter` and `Alt+Enter` as newline. Many terminals bind
 Cmd+Enter to fullscreen, so `SUPER` is excluded from the newline matcher,
 and a delivered `SUPER+Enter` does not match the agent's bare-Enter send
@@ -232,29 +232,29 @@ session.
 
 ### Mouse scrolling stops working
 
-If deepseek-build stops receiving mouse input, re-enable mouse reporting in the terminal:
+If open-build stops receiving mouse input, re-enable mouse reporting in the terminal:
 
 - **Apple Terminal**: **View → Allow Mouse Reporting** (`Cmd+R`).
 - **iTerm2**: **Settings → Profiles → Terminal → Enable mouse reporting**.
 
 ### Voice dictation records nothing
 
-After about 10 seconds without a transcript, deepseek-build stops capture and shows
+After about 10 seconds without a transcript, open-build stops capture and shows
 **“No speech was detected. Voice stopped.”** with microphone fix steps. On macOS,
 a denied microphone grant can look the same as silence because permission belongs
-to the terminal hosting deepseek-build. Open **System Settings → Privacy & Security →
+to the terminal hosting open-build. Open **System Settings → Privacy & Security →
 Microphone**, enable the terminal, and restart it. If access is already on, check
 the input device and level under **System Settings → Sound → Input** and try
 again.
 
-Run `deepseek-build doctor`, or run `/doctor` while voice mode is on. The **Voice** section
-shows the microphone deepseek-build would use. If no input device is available, Doctor
+Run `open-build doctor`, or run `/doctor` while voice mode is on. The **Voice** section
+shows the microphone open-build would use. If no input device is available, Doctor
 shows `voice.no-input-device` and the next steps. Doctor cannot detect denied
 macOS microphone access passively when macOS supplies silence.
 
 On macOS, each dictation uses a short-lived capture helper process so the audio
 stack's memory is released when capture ends. If the helper itself may be the
-problem, set `DEEPSEEK_BUILD_VOICE_CAPTURE=inprocess` to use the in-process fallback for
+problem, set `OPEN_BUILD_VOICE_CAPTURE=inprocess` to use the in-process fallback for
 comparison.
 
 ### Byobu with GNU screen
@@ -265,11 +265,11 @@ Byobu on GNU screen has limited support. `/doctor` reports
 ### Arabic and Persian (RTL) text
 
 Many terminals already reorder right-to-left text themselves (VTE-based
-terminals, Terminal.app, Konsole, mlterm, and others). deepseek-build therefore
+terminals, Terminal.app, Konsole, mlterm, and others). open-build therefore
 **does not** reorder RTL by default.
 
 If Arabic or Persian in **scrollback** (or list content) reads backwards,
-enable app-side reordering in `~/.deepseek-build/pager.toml` (or project config):
+enable app-side reordering in `~/.open-build/pager.toml` (or project config):
 
 ```toml
 [scrollback.display]

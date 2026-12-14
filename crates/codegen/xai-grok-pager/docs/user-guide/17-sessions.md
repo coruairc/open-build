@@ -1,6 +1,6 @@
 # Session Management
 
-deepseek-build saves every conversation to disk automatically. Whether you work in the TUI, in headless mode, or over agent stdio, deepseek-build records the exchange as a session. You can resume, rewind, or compact it. This document describes how to manage sessions.
+open-build saves every conversation to disk automatically. Whether you work in the TUI, in headless mode, or over agent stdio, open-build records the exchange as a session. You can resume, rewind, or compact it. This document describes how to manage sessions.
 
 ---
 
@@ -15,16 +15,16 @@ A session is a persistent conversation with full history. It includes:
 - Token usage and turn counts
 - Subagent sessions (when enabled)
 
-Sessions are identified by a unique session ID (a UUIDv7 when deepseek-build generates it; a client may supply its own ID with `-s`) and stored on disk under `~/.deepseek-build/sessions/`. Set `DEEPSEEK_BUILD_HOME` to override the base directory; when it is unset, deepseek-build uses `~/.deepseek-build`.
+Sessions are identified by a unique session ID (a UUIDv7 when open-build generates it; a client may supply its own ID with `-s`) and stored on disk under `~/.open-build/sessions/`. Set `OPEN_BUILD_HOME` to override the base directory; when it is unset, open-build uses `~/.open-build`.
 
 ---
 
 ## Storage Layout
 
-deepseek-build stores each session in its own directory, grouped by working directory. It URL-encodes the working directory to name the group. When the encoded name exceeds 255 bytes, it instead uses a slug plus a hash and records the original path in a `.cwd` file inside the group.
+open-build stores each session in its own directory, grouped by working directory. It URL-encodes the working directory to name the group. When the encoded name exceeds 255 bytes, it instead uses a slug plus a hash and records the original path in a `.cwd` file inside the group.
 
 ```
-~/.deepseek-build/sessions/<encoded-cwd>/<session-id>/
+~/.open-build/sessions/<encoded-cwd>/<session-id>/
   summary.json            # metadata: summary/title, timestamps, model ID, message counts
   updates.jsonl           # ACP session update stream (conversation + tool calls)
   chat_history.jsonl      # raw chat messages sent to the model
@@ -39,7 +39,7 @@ deepseek-build stores each session in its own directory, grouped by working dire
   subagents/              # per-subagent metadata (meta.json); the child sessions live in the normal sessions tree
 ```
 
-`summary.json` is the index entry. It records the session summary and generated title, the model ID, the creation and update timestamps, the message counts, and a parent session reference for forked or restored sessions. It also records the latest last-turn summary and session recap so listing surfaces can show them. `updates.jsonl` is the authoritative conversation log that drives `/resume` and session restore. `tool_definitions.json` omits MCP `server__tool` entries because the model reaches those through `search_tool` and `use_tool`, which are listed. Per-turn token and cost totals are available through `deepseek-build usage`.
+`summary.json` is the index entry. It records the session summary and generated title, the model ID, the creation and update timestamps, the message counts, and a parent session reference for forked or restored sessions. It also records the latest last-turn summary and session recap so listing surfaces can show them. `updates.jsonl` is the authoritative conversation log that drives `/resume` and session restore. `tool_definitions.json` omits MCP `server__tool` entries because the model reaches those through `search_tool` and `use_tool`, which are listed. Per-turn token and cost totals are available through `open-build usage`.
 
 ### Session titles
 
@@ -61,13 +61,13 @@ This clears the current context and begins a new conversation. Alias: `/clear`.
 
 ### Exit
 
-End the session and quit deepseek-build:
+End the session and quit open-build:
 
 ```
 /quit
 ```
 
-Alias: `/exit`. To leave the current session but stay in deepseek-build, use `/home` to return to the welcome screen.
+Alias: `/exit`. To leave the current session but stay in open-build, use `/home` to return to the welcome screen.
 
 ### Delete the current session
 
@@ -100,16 +100,16 @@ For the live top-level sessions in this pager (parent and forks) — switch, ren
 Resume a specific session by ID or title:
 
 ```bash
-deepseek-build --resume <session-id-or-title>
+open-build --resume <session-id-or-title>
 ```
 
 A value that is not a session ID is matched against session titles for the current directory, ignoring letter case (a simple lowercase comparison) — handy after `/rename`. If several sessions share the title, a single manually renamed session wins over auto-generated duplicates; otherwise the command errors and lists the matching IDs. UUID-shaped values are always treated as session IDs, never titles. Scripts should prefer IDs.
 
-Run `deepseek-build --resume` without a value to resume the most recent session for the current directory.
+Run `open-build --resume` without a value to resume the most recent session for the current directory.
 
 ### From the Welcome Screen
 
-When you launch `deepseek-build`, the welcome screen lists recent sessions for the current directory. Select one to resume it.
+When you launch `open-build`, the welcome screen lists recent sessions for the current directory. Select one to resume it.
 
 ---
 
@@ -147,7 +147,7 @@ Alias: `/title`. `/rename --auto` clears a manual title and re-enables auto-titl
 /undo
 ```
 
-When you run `/rewind` or `/undo` (or press **Esc Esc** within 800ms while idle with an empty prompt and conversation messages), deepseek-build:
+When you run `/rewind` or `/undo` (or press **Esc Esc** within 800ms while idle with an empty prompt and conversation messages), open-build:
 
 1. Shows a list of rewind points (one per user prompt)
 2. Lets you select which point to rewind to
@@ -169,7 +169,7 @@ When **Confirm before rewind** is on (default in `/settings`), every pick asks f
 
 ### Auto-Compact
 
-deepseek-build automatically compacts the conversation when the context window approaches its limit. You will see a notification when auto-compact triggers. The `context_window` setting on your model configuration controls when this threshold is reached.
+open-build automatically compacts the conversation when the context window approaches its limit. You will see a notification when auto-compact triggers. The `context_window` setting on your model configuration controls when this threshold is reached.
 
 ---
 
@@ -192,7 +192,7 @@ This shows:
 - API backend and sandbox profile (when set)
 - Context window usage (used and total tokens, with the percentage used)
 
-On the Session info tab, click a value to copy it, or drag to select a range (same highlight as the tool viewer). `c` copies the session ID and `y` copies the whole block. Copy uses the same clipboard route as the rest of deepseek-build, including `deepseek-build wrap`.
+On the Session info tab, click a value to copy it, or drag to select a range (same highlight as the tool viewer). `c` copies the session ID and `y` copies the whole block. Copy uses the same clipboard route as the rest of open-build, including `open-build wrap`.
 
 ---
 
@@ -202,13 +202,13 @@ In headless mode, you manage sessions through command-line flags:
 
 ```bash
 # New session each time (default)
-deepseek-build -p "Hello"
+open-build -p "Hello"
 
 # Resume an existing session by ID or title (errors if it does not exist)
-deepseek-build -p "Continue where we left off" -r <session-id-or-title>
+open-build -p "Continue where we left off" -r <session-id-or-title>
 
 # Continue the most recent session in the current directory
-deepseek-build -p "What were we doing?" -c
+open-build -p "What were we doing?" -c
 ```
 
 In headless mode, resume an existing session with `-r`/`--resume`, which errors if the session does not exist, or continue the most recent session in the current directory with `-c`/`--continue`. A non-ID value is matched against session titles for the current directory, ignoring letter case (a sole manually renamed match wins among duplicates; remaining duplicates error with their IDs; UUID-shaped values always take the ID path) — scripts should pass the session ID from JSON output (see below) to `-r`.
@@ -218,7 +218,7 @@ Use `-s`/`--session-id` only to **create** a new session with a **UUID** (errors
 To read the session ID back, request JSON output:
 
 ```bash
-deepseek-build -p "Hello" --output-format json | jq -r '.sessionId'
+open-build -p "Hello" --output-format json | jq -r '.sessionId'
 ```
 
 ---
@@ -254,35 +254,35 @@ The agent persists all session updates automatically. Clients can reconnect and 
 
 ---
 
-## The deepseek-build sessions Subcommand
+## The open-build sessions Subcommand
 
-List or search sessions from the command line. `deepseek-build sessions` requires a subcommand:
+List or search sessions from the command line. `open-build sessions` requires a subcommand:
 
 ```bash
 # List recent sessions for the current directory
-deepseek-build sessions list
+open-build sessions list
 
 # Limit the number of results (default 20)
-deepseek-build sessions list --limit 50
+open-build sessions list --limit 50
 
 # Search sessions by keyword (matches titles and prompts)
-deepseek-build sessions search "rate limit"
+open-build sessions search "rate limit"
 ```
 
-`deepseek-build sessions list` shows sessions for the current working directory, grouped by worktree label. Each row lists the session ID, the creation and update dates, the source status, and the summary. `deepseek-build sessions search` searches a local SQLite index over session titles and prompts.
+`open-build sessions list` shows sessions for the current working directory, grouped by worktree label. Each row lists the session ID, the creation and update dates, the source status, and the summary. `open-build sessions search` searches a local SQLite index over session titles and prompts.
 
 ---
 
-## The deepseek-build usage Subcommand
+## The open-build usage Subcommand
 
 Print persisted token and cost usage for a session. Use this instead of reading session files:
 
 ```bash
 # Session totals plus every recorded turn
-deepseek-build usage <session-id>
+open-build usage <session-id>
 
 # One turn
-deepseek-build usage <session-id> 3
+open-build usage <session-id> 3
 ```
 
 Output is JSON with `sessionId`, `updatedAt`, `session`, and `turns`. A specific turn uses the same envelope with one element in `turns`. Session totals cover the whole conversation, including history inherited by resume or fork. `costUsdTicks` is 10¹⁰ ticks per USD (divide by `1e10` for dollars). A missing turn number is an error.
@@ -291,25 +291,25 @@ Output is JSON with `sessionId`, `updatedAt`, `session`, and `turns`. A specific
 
 ## Worktree Sessions
 
-When working with subagents or session forks, deepseek-build can create isolated git worktrees per session. Each worktree gets its own copy of the working directory, so file changes in one session do not affect another.
+When working with subagents or session forks, open-build can create isolated git worktrees per session. Each worktree gets its own copy of the working directory, so file changes in one session do not affect another.
 
-Worktree sessions are managed internally through the `deepseek-build/git/worktree/*` extension methods. Key operations:
+Worktree sessions are managed internally through the `open-build/git/worktree/*` extension methods. Key operations:
 
 - **Create**: Create a new worktree for an isolated session
 - **Apply**: Merge worktree changes back into the main working directory
 - **Remove**: Clean up a worktree when the session is done
 
-Resume a session in a fresh worktree with `deepseek-build -w -r <session-id>`.
+Resume a session in a fresh worktree with `open-build -w -r <session-id>`.
 
-`deepseek-build worktree create [NAME]` creates the same worktree `deepseek-build -w [NAME]` would, without starting a session. It prints the directory the session would have opened in. That path is the only output on stdout, so `cd "$(deepseek-build worktree create my-fix)"` works. By default the worktree starts from HEAD with your uncommitted changes copied over. Pass `--ref <ref>` to start from a clean checkout of a branch, tag, or commit. If the new worktree lacks the directory you ran from, such as a `--ref` checkout that predates it or an ignored directory, the command prints the worktree root.
+`open-build worktree create [NAME]` creates the same worktree `open-build -w [NAME]` would, without starting a session. It prints the directory the session would have opened in. That path is the only output on stdout, so `cd "$(open-build worktree create my-fix)"` works. By default the worktree starts from HEAD with your uncommitted changes copied over. Pass `--ref <ref>` to start from a clean checkout of a branch, tag, or commit. If the new worktree lacks the directory you ran from, such as a `--ref` checkout that predates it or an ignored directory, the command prints the worktree root.
 
 
 ### Checking Disk Usage
 
-`deepseek-build du` (alias: `deepseek-build disk-usage`) reports what the deepseek-build home (`~/.deepseek-build`) uses on disk. It lists each top-level directory, largest first, then each worktree with its size, type, age, label, and path. Worktrees the registry does not track appear as `untracked`. Pass `--json` for the same report as machine-readable output.
+`open-build du` (alias: `open-build disk-usage`) reports what the open-build home (`~/.open-build`) uses on disk. It lists each top-level directory, largest first, then each worktree with its size, type, age, label, and path. Worktrees the registry does not track appear as `untracked`. Pass `--json` for the same report as machine-readable output.
 
 ```text
-Disk usage for ~/.deepseek-build
+Disk usage for ~/.open-build
     412.3 GB  worktrees
       1.2 GB  sessions
     412.0 MB  (top-level files)
@@ -318,34 +318,34 @@ Disk usage for ~/.deepseek-build
 
 Worktrees
         SIZE  TYPE                AGE        LABEL  PATH
-    380.0 GB  session             12d ago    my-fix ~/.deepseek-build/worktrees/demo/worktree-abc
-     32.3 GB  untracked (session) 40d ago           ~/.deepseek-build/worktrees/demo/worktree-old
+    380.0 GB  session             12d ago    my-fix ~/.open-build/worktrees/demo/worktree-abc
+     32.3 GB  untracked (session) 40d ago           ~/.open-build/worktrees/demo/worktree-old
 
-To reclaim space, run `deepseek-build worktree gc --max-age 7d --dry-run`, then the same command without `--dry-run`. Without `--max-age`, gc expires nothing, and it keeps a worktree whose work it cannot find elsewhere, naming each one.
-Untracked rows are not in the registry, so gc never visits them. Remove one with `deepseek-build worktree rm --dry-run <path>`, then without `--dry-run`.
+To reclaim space, run `open-build worktree gc --max-age 7d --dry-run`, then the same command without `--dry-run`. Without `--max-age`, gc expires nothing, and it keeps a worktree whose work it cannot find elsewhere, naming each one.
+Untracked rows are not in the registry, so gc never visits them. Remove one with `open-build worktree rm --dry-run <path>`, then without `--dry-run`.
 ```
 
-After the deepseek-build home table, `deepseek-build du` may print **Redirections**, **Orphaned redirections**, and **Unattributed redirect directories**. Those bytes live in Grove escape jails, not in the deepseek-build home total. An empty scan prints nothing. Purge live jails plus proven orphans with `deepseek-build du --clean --yes`. Delete only proven orphans with `deepseek-build du --clean-orphaned --yes`.
+After the open-build home table, `open-build du` may print **Redirections**, **Orphaned redirections**, and **Unattributed redirect directories**. Those bytes live in Grove escape jails, not in the open-build home total. An empty scan prints nothing. Purge live jails plus proven orphans with `open-build du --clean --yes`. Delete only proven orphans with `open-build du --clean-orphaned --yes`.
 
-`AGE` is the value `deepseek-build worktree gc` measures: time since the worktree was last accessed, or since it was created when that is more recent. Session and agent activity update it; a shell or editor left open in the directory does not. An untracked worktree has no registry entry, so its age comes from the newest file underneath it.
+`AGE` is the value `open-build worktree gc` measures: time since the worktree was last accessed, or since it was created when that is more recent. Session and agent activity update it; a shell or editor left open in the directory does not. An untracked worktree has no registry entry, so its age comes from the newest file underneath it.
 
-Sizes are physical block counts on Unix and logical file sizes elsewhere, matching what `deepseek-build worktree show` reports. A worktree clone shares storage with its source and each copy counts in full, so the total can exceed both `du -sh` and the space actually in use. When the total exceeds the used space on the volume, the report says so. `--json` carries the same figures as `volume_capacity_bytes` and `volume_available_bytes`.
+Sizes are physical block counts on Unix and logical file sizes elsewhere, matching what `open-build worktree show` reports. A worktree clone shares storage with its source and each copy counts in full, so the total can exceed both `du -sh` and the space actually in use. When the total exceeds the used space on the volume, the report says so. `--json` carries the same figures as `volume_capacity_bytes` and `volume_available_bytes`.
 
-The report measures a single filesystem, the one holding the deepseek-build home. A directory on any other filesystem stays out of the total and is counted in `other_filesystem_dirs`, and its worktree rows show `-` for size (`null` in `--json`). A top-level symlink to a directory, such as a relocated `worktrees`, is counted in `unfollowed_dir_symlinks`; its target stays out of the total, though the rows below it are still sized. Directories and entries the report could not read are counted in `unreadable_dirs` and `unstatable_entries`. Run `RUST_LOG=debug deepseek-build du` to name each one.
+The report measures a single filesystem, the one holding the open-build home. A directory on any other filesystem stays out of the total and is counted in `other_filesystem_dirs`, and its worktree rows show `-` for size (`null` in `--json`). A top-level symlink to a directory, such as a relocated `worktrees`, is counted in `unfollowed_dir_symlinks`; its target stays out of the total, though the rows below it are still sized. Directories and entries the report could not read are counted in `unreadable_dirs` and `unstatable_entries`. Run `RUST_LOG=debug open-build du` to name each one.
 
 Every worktree row in `--json` also carries `created_at`, `last_accessed_at`, and `last_modified_at` in unix seconds, plus `repo_name` and `git_ref`. Registry fields are `null` for untracked rows. `git_ref` is the branch recorded when the worktree was registered, not the branch checked out now.
 
-When the registry is unavailable, every row appears as `untracked` and the report names the reason. The `--json` `registry` field carries the same value: `read`, `absent`, `busy`, `unopenable`, or `corrupt`. A `busy` registry is held by another process, so retry. An `unopenable` one has a permission or I/O problem, so check the file. A `corrupt` one is the only case that calls for deletion: remove the file the report names, then run `deepseek-build worktree db rebuild`.
+When the registry is unavailable, every row appears as `untracked` and the report names the reason. The `--json` `registry` field carries the same value: `read`, `absent`, `busy`, `unopenable`, or `corrupt`. A `busy` registry is held by another process, so retry. An `unopenable` one has a permission or I/O problem, so check the file. A `corrupt` one is the only case that calls for deletion: remove the file the report names, then run `open-build worktree db rebuild`.
 
-To reclaim space, run `deepseek-build worktree gc --max-age 7d`, which removes tracked worktrees older than the age you give. Without `--max-age`, gc expires nothing, and it visits only worktrees the registry tracks. Remove an untracked worktree with `deepseek-build worktree rm <path>`. Both commands take `--dry-run` and report what they would do: gc counts the worktrees it would remove, and `rm` names the path.
+To reclaim space, run `open-build worktree gc --max-age 7d`, which removes tracked worktrees older than the age you give. Without `--max-age`, gc expires nothing, and it visits only worktrees the registry tracks. Remove an untracked worktree with `open-build worktree rm <path>`. Both commands take `--dry-run` and report what they would do: gc counts the worktrees it would remove, and `rm` names the path.
 
 Each run judges as many worktrees as it can in about a minute, because the same pass runs on a timer beside your session and reading a whole working tree is not free. Anything it did not reach is counted as `Not judged this pass` and waits for the next run, so on a machine with a lot to reclaim, run gc again until that number is zero.
 
-Before removing an expired worktree, gc checks whether the removal would destroy work: uncommitted, untracked or ignored files, a commit no surviving ref holds, or state kept only in that worktree's git directory. A worktree it cannot check is kept as well. The report counts kept worktrees and names the reason, separately from the ones a live process held back. `--force` does not skip the check, and `deepseek-build worktree rm` does not apply it: it removes the path you name.
+Before removing an expired worktree, gc checks whether the removal would destroy work: uncommitted, untracked or ignored files, a commit no surviving ref holds, or state kept only in that worktree's git directory. A worktree it cannot check is kept as well. The report counts kept worktrees and names the reason, separately from the ones a live process held back. `--force` does not skip the check, and `open-build worktree rm` does not apply it: it removes the path you name.
 
 Ignored files count as work, with one exception: a directory the repository's own ignore rules exclude and that either carries a tool's cache tag or is named like one of its output directories (`target`, `node_modules`, `.venv`, and the rest). A name alone is never enough, so a hand-written `build/` nobody excluded still keeps the worktree.
 
-A commit that only a worktree's own reflog names, which is what a `reset --hard` or an amend leaves behind, gets a lasting name under `refs/deepseek-build/reclaimed/<worktree>/<commit>` in the repository the worktree came from. Git counts a reflog as reachability when it prunes, so without that name removing the worktree is what would make the commit unreachable. Recover one with `git log refs/deepseek-build/reclaimed/` and `git branch <name> <commit>`.
+A commit that only a worktree's own reflog names, which is what a `reset --hard` or an amend leaves behind, gets a lasting name under `refs/open-build/reclaimed/<worktree>/<commit>` in the repository the worktree came from. Git counts a reflog as reachability when it prunes, so without that name removing the worktree is what would make the commit unreachable. Recover one with `git log refs/open-build/reclaimed/` and `git branch <name> <commit>`.
 
 Those names do not accumulate. Each gc pass drops the ones that no longer hold anything: the commit is reachable from a real ref now, or it is more than 30 days old. The report counts them as `names_collected`.
 
@@ -355,13 +355,13 @@ Those names do not accumulate. Each gc pass drops the ones that no longer hold a
 
 ### Persistence Format
 
-deepseek-build stores the conversation as newline-delimited JSON (JSONL). Each line in `updates.jsonl` is a self-contained ACP session update event. This format supports:
+open-build stores the conversation as newline-delimited JSON (JSONL). Each line in `updates.jsonl` is a self-contained ACP session update event. This format supports:
 
 - Incremental writes (append-only during a session)
 - Efficient streaming reads (for session restore)
 - Easy debugging (each line is valid JSON)
 
-The smaller state files -- `summary.json`, `plan.json`, and `signals.json` -- are plain JSON rather than JSONL. JSONL is the source of truth for session content; `deepseek-build sessions search` additionally maintains a local SQLite FTS5 index over session titles and prompts for fast keyword search.
+The smaller state files -- `summary.json`, `plan.json`, and `signals.json` -- are plain JSON rather than JSONL. JSONL is the source of truth for session content; `open-build sessions search` additionally maintains a local SQLite FTS5 index over session titles and prompts for fast keyword search.
 
 ### Session Metadata
 

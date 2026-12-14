@@ -1,7 +1,7 @@
 <!-- generated-by: gsd-doc-writer -->
 # Documentation
 
-Detailed documentation for `deepseek-build`. The [top-level README](../README.md) is
+Detailed documentation for `open-build`. The [top-level README](../README.md) is
 the short version; this page indexes everything under `docs/`.
 
 ## Guides
@@ -17,7 +17,7 @@ the short version; this page indexes everything under `docs/`.
 ## User guide
 
 The in-product reference lives outside this directory:
-[deepseek-build User Guide](../crates/codegen/xai-grok-pager/docs/user-guide/README.md) —
+[open-build User Guide](../crates/codegen/xai-grok-pager/docs/user-guide/README.md) —
 getting started, keyboard shortcuts, slash commands, configuration, theming, MCP,
 skills, plugins, hooks, models, sessions, sandbox, plan mode, headless mode, and the
 config reference.
@@ -35,7 +35,7 @@ config reference.
 - [TUNING.md](TUNING.md) — measured tuning and evaluation log, including failed experiments.
 - [DROPPED-TESTS.md](DROPPED-TESTS.md) — ledger of tests removed with their behavior.
 - [LICENSE-AUDIT.md](LICENSE-AUDIT.md) — dependency license audit; raw output in `license-deny-report.txt`.
-- [INTERNAL-GROK-ENV-NAMES.md](INTERNAL-GROK-ENV-NAMES.md) — snapshot of remaining internal `GROK_*` names.
+- [INTERNAL-GROK-ENV-NAMES.md](INTERNAL-GROK-ENV-NAMES.md) — retirement note for the internal `GROK_*` names (renamed to `OPEN_BUILD_*` in v0.2.0); the 2026-10-12 name snapshot is kept in git history, not here.
 - [acceptance-2026-11-26.md](acceptance-2026-11-26.md) — the author's signed acceptance of the `0.1.0` build.
 
 ## Conventions

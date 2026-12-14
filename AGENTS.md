@@ -177,9 +177,14 @@ The slice worktrees on the original machine live under `/home/cein_orourke/wt/ds
 2. ~~**Rebrand (D1/D2) → SOFT gate zero**~~ **DONE** (`dsb/rebrand`, `8fcbff78`). Legacy
    `GROK_*` fallbacks were removed 2026-10-12 (`255f17d0`), and every name that shipped
    docs, `--help`, or product error text used was renamed to `DEEPSEEK_BUILD_*`
-   (2026-10-12). Remaining sub-item: the ~435 internal-only `GROK_*` names (1,529
-   occurrences across 284 files; listed in [`docs/INTERNAL-GROK-ENV-NAMES.md`](docs/INTERNAL-GROK-ENV-NAMES.md))
-   can be renamed in the open-build branch.
+   (2026-10-12).
+   - **v0.2.0 rename (2026-12-14, branch `open-build`):** the product is
+     `open-build` with `ob` as the primary shortcut and `dsb` deprecated for one
+     release; user-facing env vars are `OPEN_BUILD_*` with a one-release
+     `DEEPSEEK_BUILD_*` read fallback. Internal `xai-grok-*` crate/package names
+     stay (D2). The internal `GROK_*` names were retired by the codemod — see
+     [`docs/INTERNAL-GROK-ENV-NAMES.md`](docs/INTERNAL-GROK-ENV-NAMES.md)
+     (retirement note; the 2026-10-12 name snapshot remains in git history).
 3. ~~**Finish real deletion of Phase-1 stubs**~~ **DONE as of 2026-10-16 for the
    listed paths** (see §5): `upload/`, `repo_changes`, `feedback_manager`,
    `cloud_config/`, `remote/`, `agent/relay.rs`, computer-hub crates, pager voice
@@ -355,9 +360,10 @@ with the code, trust the code.
 - **Branding (D1/D2):** user-visible strings resolve through `xai-grok-brand`
   constants; internal `xai-grok-*` names stay. After touching CLI help, version,
   or other user-facing output, run the `branding_surface` integration test
-  (`crates/codegen/xai-grok-pager-bin/tests/`). Env vars: `DEEPSEEK_BUILD_*` /
-  `DEEPSEEK_API_KEY`; legacy `GROK_*` fallbacks were removed 2026-10-12 and are
-  ignored (tests pin this).
+  (`crates/codegen/xai-grok-pager-bin/tests/`). Env vars: `OPEN_BUILD_*`, with
+  `DEEPSEEK_BUILD_*` read as a one-release legacy fallback, plus the vendor
+  `DEEPSEEK_API_KEY`. The internal `GROK_*` names were retired by the v0.2.0
+  codemod (2026-12-14; the old names are ignored, tests pin this).
 - **Prompt templates:** the files under `crates/codegen/xai-grok-agent/templates/`
   are XOR-obfuscated into `src/prompt/prompt_encrypted.rs`; after editing any
   template run `python3 scripts/encrypt_templates.py` and keep

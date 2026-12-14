@@ -1,12 +1,12 @@
 # Your First Prompt
 
-deepseek-build is a conversation with an agent that can read your code, run
+open-build is a conversation with an agent that can read your code, run
 commands, and edit files — right here in your terminal.
 
-Type what you want and press `Enter`. deepseek-build streams its work into the
+Type what you want and press `Enter`. open-build streams its work into the
 **scrollback** above the prompt: responses, shell commands, file edits.
 
-## Keep typing while deepseek-build works
+## Keep typing while open-build works
 
 While a turn is running, `Enter` **queues** your next message instead of
 interrupting. Change your mind? Press `Enter` on the empty prompt to stop

@@ -8,16 +8,16 @@ You know enough to be productive. When you want more:
 - **`/docs`** — the full How-to Guides inside the TUI (`/docs web` for the
   online docs). Covers sessions, headless mode, subagents, sandboxing,
   memory, and much more.
-- **Ask deepseek-build itself** — it can read its own user guide and set itself up.
+- **Ask open-build itself** — it can read its own user guide and set itself up.
   Try: "How do I run you in CI?" or "add an MCP server for GitHub".
 
 ## Good habits
 
-- Sessions save automatically. Resume the latest with `deepseek-build -c`, or pick
+- Sessions save automatically. Resume the latest with `open-build -c`, or pick
   one with `/resume` (`Ctrl+R`).
 - Long session getting slow? `/compact` frees context; `/context` shows
   where it's going.
-- Automate anything: `deepseek-build -p "summarize new TODOs" --output-format json`
+- Automate anything: `open-build -p "summarize new TODOs" --output-format json`
   runs headless — great for scripts and CI.
 - See what changed with `/release-notes`; to update, install a newer release.
 - Something feel off? `/feedback <text>` goes straight to the team, and bare

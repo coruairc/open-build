@@ -1,6 +1,6 @@
 # Attach Files, Images & Paste
 
-The more precisely you point deepseek-build at the right context, the better the
+The more precisely you point open-build at the right context, the better the
 result. Three ways to get things into the prompt:
 
 ## Mention files with `@`
@@ -21,6 +21,6 @@ Linux, `Alt+V` on Windows. Great for error dialogs, designs, and diagrams.
 ## Run shell commands yourself
 
 Type `!` on an empty prompt to run a shell command directly — the output
-lands in the scrollback where deepseek-build can see it too.
+lands in the scrollback where open-build can see it too.
 
 *Go deeper: `/docs Getting Started`*

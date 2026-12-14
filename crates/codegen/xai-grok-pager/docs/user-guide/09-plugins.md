@@ -1,8 +1,8 @@
 # Plugins
 
-> Project plugins live under `.deepseek/`; `.grok/` is read as a compatibility fallback.
+> Project plugins live under `.ob/`; `.grok/` is read as a compatibility fallback.
 
-A plugin bundles skills, slash commands, agents, hooks, and MCP servers into one installable unit. You get plugins from a marketplace, install the ones you want, and deepseek-build loads what they add. To build and share your own, see [Create your own marketplace](#create-your-own-marketplace).
+A plugin bundles skills, slash commands, agents, hooks, and MCP servers into one installable unit. You get plugins from a marketplace, install the ones you want, and open-build loads what they add. To build and share your own, see [Create your own marketplace](#create-your-own-marketplace).
 
 ---
 
@@ -10,7 +10,7 @@ A plugin bundles skills, slash commands, agents, hooks, and MCP servers into one
 
 A marketplace is a catalog of plugins that someone has published and shared. Using one takes two steps, like adding an app store: adding the marketplace lets you browse its plugins, and you then choose which to install.
 
-1. **Add the marketplace** so deepseek-build can show what it offers. Nothing installs yet.
+1. **Add the marketplace** so open-build can show what it offers. Nothing installs yet.
 2. **Install the plugins you want**, one at a time.
 
 Plugins stay off until you install and enable them, and a plugin's hooks and MCP servers stay inactive until you [trust](#trust-and-security) it.
@@ -22,12 +22,12 @@ Plugins stay off until you install and enable them, and a plugin's hooks and MCP
 A marketplace source is a GitHub repository, a git URL on any host, or a local folder. Add one from the command line:
 
 ```bash
-deepseek-build plugin marketplace add my-org/team-plugins                  # GitHub shorthand (owner/repo)
-deepseek-build plugin marketplace add https://gitlab.com/acme/plugins.git  # any git host, include https:// and .git
-deepseek-build plugin marketplace add ./my-marketplace                     # a local folder
+open-build plugin marketplace add my-org/team-plugins                  # GitHub shorthand (owner/repo)
+open-build plugin marketplace add https://gitlab.com/acme/plugins.git  # any git host, include https:// and .git
+open-build plugin marketplace add ./my-marketplace                     # a local folder
 ```
 
-List, refresh, and remove sources with `deepseek-build plugin marketplace list`, `deepseek-build plugin marketplace update [<name>]`, and `deepseek-build plugin marketplace remove <url>`.
+List, refresh, and remove sources with `open-build plugin marketplace list`, `open-build plugin marketplace update [<name>]`, and `open-build plugin marketplace remove <url>`.
 
 You can also declare sources in config so they are always present.
 
@@ -59,7 +59,7 @@ Add sources under `extraKnownMarketplaces`, keyed by name. Each entry's `source`
 }
 ```
 
-Place this file at `~/.deepseek-build/settings.json` or `~/.claude/settings.json`.
+Place this file at `~/.open-build/settings.json` or `~/.claude/settings.json`.
 
 ---
 
@@ -68,7 +68,7 @@ Place this file at `~/.deepseek-build/settings.json` or `~/.claude/settings.json
 Once a marketplace is added, install a plugin by name. You can also install straight from a repository or a local path:
 
 ```bash
-deepseek-build plugin install deploy-tools --trust
+open-build plugin install deploy-tools --trust
 ```
 
 The source you install accepts several forms:
@@ -77,9 +77,9 @@ The source you install accepts several forms:
 - a full git URL (`https://github.com/user/repo.git`) or SSH (`git@github.com:user/repo.git`)
 - a local path (`./local-dir` or `/absolute/path`)
 
-Run `deepseek-build plugin install <source>` without `--trust` and deepseek-build shows the source, warns that installing activates the plugin's hooks, MCP servers, and skills, then stops. Add `--trust` to go ahead. Only install plugins from sources you trust (see [Trust and security](#trust-and-security)).
+Run `open-build plugin install <source>` without `--trust` and open-build shows the source, warns that installing activates the plugin's hooks, MCP servers, and skills, then stops. Add `--trust` to go ahead. Only install plugins from sources you trust (see [Trust and security](#trust-and-security)).
 
-A plugin's skills appear in the slash menu. When a skill name is ambiguous, deepseek-build shows the qualified form prefixed by the plugin name, for example `/deploy-tools:release`. To pick up a newly installed plugin, press `r` in the Plugins tab or start a new session.
+A plugin's skills appear in the slash menu. When a skill name is ambiguous, open-build shows the qualified form prefixed by the plugin name, for example `/deploy-tools:release`. To pick up a newly installed plugin, press `r` in the Plugins tab or start a new session.
 
 ---
 
@@ -88,12 +88,12 @@ A plugin's skills appear in the slash menu. When a skill name is ambiguous, deep
 ### From the command line
 
 ```bash
-deepseek-build plugin list [--json] [--available]   # installed plugins (--available requires --json)
-deepseek-build plugin uninstall <name> [--confirm] [--keep-data]   # aliases: rm, remove
-deepseek-build plugin update [<name>]               # omit the name to update every plugin
-deepseek-build plugin enable <name>
-deepseek-build plugin disable <name>
-deepseek-build plugin details <name>                # show the plugin's component inventory
+open-build plugin list [--json] [--available]   # installed plugins (--available requires --json)
+open-build plugin uninstall <name> [--confirm] [--keep-data]   # aliases: rm, remove
+open-build plugin update [<name>]               # omit the name to update every plugin
+open-build plugin enable <name>
+open-build plugin disable <name>
+open-build plugin details <name>                # show the plugin's component inventory
 ```
 
 ### In the terminal UI
@@ -124,11 +124,11 @@ In the **Marketplace** tab, browse and install from your sources:
 
 Component summaries in the Marketplace tab appear only for marketplaces that publish a [`plugin-index.json`](#add-a-catalog-optional) catalog. Destructive actions ask for confirmation: press lowercase `y` to confirm, any other key (including `Esc`) to cancel.
 
-In the **Workflows** tab (open it directly with `/workflows`, or `Tab` from the commands above), browse the saved workflows deepseek-build discovered: built-ins, project `.deepseek/workflows/`, and user `~/.deepseek-build/workflows/`. Each row shows the workflow's name, source, and description; press `Enter` to expand its path and when-to-use notes, `r` to reload the list, and `/` to search. Rows are browse-only — run one with `/workflow <name>` or its own slash command.
+In the **Workflows** tab (open it directly with `/workflows`, or `Tab` from the commands above), browse the saved workflows open-build discovered: built-ins, project `.ob/workflows/`, and user `~/.open-build/workflows/`. Each row shows the workflow's name, source, and description; press `Enter` to expand its path and when-to-use notes, `r` to reload the list, and `/` to search. Rows are browse-only — run one with `/workflow <name>` or its own slash command.
 
 ### Turn plugins on or off in config
 
-Set these in `~/.deepseek-build/config.toml`:
+Set these in `~/.open-build/config.toml`:
 
 ```toml
 [plugins]
@@ -137,9 +137,9 @@ disabled = ["user/a1b2c3d4/noisy-plugin"]    # names or IDs to skip
 enabled = ["project/9f8e7d6c/team-tools"]    # names or IDs to force on
 ```
 
-Plugins are off by default, so list one in `enabled` to turn it on, or in `disabled` to discover it but skip loading it. Each entry is a plain plugin name (from `deepseek-build plugin list`) or a full ID (`<scope>/<hash>/<name>`).
+Plugins are off by default, so list one in `enabled` to turn it on, or in `disabled` to discover it but skip loading it. Each entry is a plain plugin name (from `open-build plugin list`) or a full ID (`<scope>/<hash>/<name>`).
 
-To hide the plugins and hooks interface entirely, set `disable_plugins = true` in `~/.deepseek-build/pager.toml`.
+To hide the plugins and hooks interface entirely, set `disable_plugins = true` in `~/.open-build/pager.toml`.
 
 ---
 
@@ -147,13 +147,13 @@ To hide the plugins and hooks interface entirely, set `disable_plugins = true` i
 
 Plugins run with your privileges, so treat them like any software you install: only add marketplaces and install plugins from sources you trust.
 
-Enabled plugins require trust to load skills, commands, hooks, MCP servers, and LSP servers. Untrusted plugin agents remain listed with frontmatter only. deepseek-build trusts plugins in `~/.deepseek-build/plugins/` automatically; project plugins in `.deepseek/plugins/` require trust. Install with `--trust` to grant it:
+Enabled plugins require trust to load skills, commands, hooks, MCP servers, and LSP servers. Untrusted plugin agents remain listed with frontmatter only. open-build trusts plugins in `~/.open-build/plugins/` automatically; project plugins in `.ob/plugins/` require trust. Install with `--trust` to grant it:
 
 ```bash
-deepseek-build plugin install <source> --trust
+open-build plugin install <source> --trust
 ```
 
-Trusted plugin `.mcp.json` servers attach to the session like other MCP config, and child agents inherit them. Plugin agents (`plugin-name:agent-name`) use the parent session's MCP servers by default, the same as user agents under `~/.deepseek-build/agents/`; restrict that with the `mcpInheritance` frontmatter (see [Subagents](16-subagents.md#mcp-inheritance)). For safety, plugin agent frontmatter cannot declare `mcpServers` or hooks, or set `permissionMode: bypassPermissions`.
+Trusted plugin `.mcp.json` servers attach to the session like other MCP config, and child agents inherit them. Plugin agents (`plugin-name:agent-name`) use the parent session's MCP servers by default, the same as user agents under `~/.open-build/agents/`; restrict that with the `mcpInheritance` frontmatter (see [Subagents](16-subagents.md#mcp-inheritance)). For safety, plugin agent frontmatter cannot declare `mcpServers` or hooks, or set `permissionMode: bypassPermissions`.
 
 ---
 
@@ -167,7 +167,7 @@ You need three things: a git repository, one folder per plugin, and a single ind
 
 1. **Create a git repository.** A private repository is fine; access uses each person's own git credentials.
 2. **Add each plugin as a folder.** A plugin folder holds any of `skills/`, `commands/`, `agents/`, `hooks/hooks.json`, `.mcp.json`, and an optional `plugin.json` manifest (see [What a plugin contains](#what-a-plugin-contains)).
-3. **List the plugins in `.grok-plugin/marketplace.json`.** This is the index deepseek-build reads.
+3. **List the plugins in `.grok-plugin/marketplace.json`.** This is the index open-build reads.
 4. **Push the repository.**
 
 A typical layout:
@@ -175,7 +175,7 @@ A typical layout:
 ```
 my-org-plugins/
   .grok-plugin/
-    marketplace.json      # the index deepseek-build reads (required)
+    marketplace.json      # the index open-build reads (required)
     plugin-index.json     # optional catalog for richer browsing
   plugins/
     gdrive/
@@ -184,7 +184,7 @@ my-org-plugins/
       .mcp.json           # MCP servers this plugin adds
 ```
 
-deepseek-build reads the index from `.grok-plugin/marketplace.json`. It also accepts `.grok-plugin/plugin.json` and the `.claude-plugin/` equivalents.
+open-build reads the index from `.grok-plugin/marketplace.json`. It also accepts `.grok-plugin/plugin.json` and the `.claude-plugin/` equivalents.
 
 ### Write the index
 
@@ -232,11 +232,11 @@ A `plugin-index.json` catalog lets the marketplace browser show each plugin's sk
 
 ### Check and share it
 
-Validate a plugin before publishing with `deepseek-build plugin validate [<path>]`, and tag a release from the manifest version with `deepseek-build plugin tag [<path>] [--push]`. Then point people at the repository. They add it once and install the plugins they want:
+Validate a plugin before publishing with `open-build plugin validate [<path>]`, and tag a release from the manifest version with `open-build plugin tag [<path>] [--push]`. Then point people at the repository. They add it once and install the plugins they want:
 
 ```bash
-deepseek-build plugin marketplace add my-org/my-org-plugins   # GitHub shorthand, a git URL, or a local path
-deepseek-build plugin install gdrive --trust
+open-build plugin marketplace add my-org/my-org-plugins   # GitHub shorthand, a git URL, or a local path
+open-build plugin install gdrive --trust
 ```
 
 To install it for everyone automatically, add it to a marketplace that others are pointed at.
@@ -245,15 +245,15 @@ To install it for everyone automatically, add it to a marketplace that others ar
 
 ## Troubleshooting
 
-**A plugin you installed isn't showing up.** Plugins are off until enabled. Check `deepseek-build plugin list`, then add the plugin's name or ID to `[plugins].enabled`, or press `Space` on it in the Plugins tab. Reload with `r` in the Plugins tab or start a new session.
+**A plugin you installed isn't showing up.** Plugins are off until enabled. Check `open-build plugin list`, then add the plugin's name or ID to `[plugins].enabled`, or press `Space` on it in the Plugins tab. Reload with `r` in the Plugins tab or start a new session.
 
-**A plugin's skills, hooks, or MCP servers don't load.** They stay inactive until the plugin is trusted. Reinstall with `--trust`, or place the plugin under `~/.deepseek-build/plugins/` (auto-trusted). See [Trust and security](#trust-and-security).
+**A plugin's skills, hooks, or MCP servers don't load.** They stay inactive until the plugin is trusted. Reinstall with `--trust`, or place the plugin under `~/.open-build/plugins/` (auto-trusted). See [Trust and security](#trust-and-security).
 
-**A skill or MCP server from a marketplace is missing.** Refresh the source with `deepseek-build plugin marketplace update` and confirm the plugin is installed and enabled. Some MCP servers require a sign-in and will not appear until you authenticate.
+**A skill or MCP server from a marketplace is missing.** Refresh the source with `open-build plugin marketplace update` and confirm the plugin is installed and enabled. Some MCP servers require a sign-in and will not appear until you authenticate.
 
 **An install is refused as unpinned.** Your deployment requires pinned commits. Install an exact commit (`owner/repo@<sha>`), or use a marketplace whose `plugin-index.json` publishes `sha` values.
 
-**See exactly what loaded.** Run `deepseek-build inspect` (add `--json` for machine-readable output) to list every discovered plugin and the skills, agents, hooks, and MCP servers it provides, each labeled with its `plugin: <name>` source.
+**See exactly what loaded.** Run `open-build inspect` (add `--json` for machine-readable output) to list every discovered plugin and the skills, agents, hooks, and MCP servers it provides, each labeled with its `plugin: <name>` source.
 
 ---
 
@@ -270,23 +270,23 @@ A plugin is a directory with any combination of:
 - **MCP servers**: a `.mcp.json` file
 - **LSP servers**: a `.lsp.json` file
 
-An optional `plugin.json` manifest can override paths or add metadata; without one, deepseek-build discovers components from these standard directories. For example, a `team-tools` plugin might bundle a deploy skill, a code-review agent, pre-commit hooks, and a Linear MCP server, installed together in one step.
+An optional `plugin.json` manifest can override paths or add metadata; without one, open-build discovers components from these standard directories. For example, a `team-tools` plugin might bundle a deploy skill, a code-review agent, pre-commit hooks, and a Linear MCP server, installed together in one step.
 
 A skill or command may ship a **helper script** next to its SKILL.md (for example a Python file it calls). Put the script in the plugin and have the skill run it by relative path; it is copied to the machine with the plugin. The script's runtime and any packages it imports must already be present, because plugins deliver files, not runtimes or native binaries.
 
-### Where deepseek-build looks for plugins
+### Where open-build looks for plugins
 
-deepseek-build discovers plugins from these locations, in priority order. The `.claude/plugins/` equivalents also work, and when two plugins share a name the higher-priority one wins:
+open-build discovers plugins from these locations, in priority order. The `.claude/plugins/` equivalents also work, and when two plugins share a name the higher-priority one wins:
 
 | Location | Scope | Trust |
 |----------|-------|-------|
 | `_meta.pluginDirs` (`session/new` / `session/load`) | Session, that session only | Trusted automatically |
-| `--plugin-dir` (the `deepseek-build agent … stdio` flag) | Process, that agent process only | Trusted automatically |
-| `.deepseek/plugins/` | Project, shared through version control | Requires trust |
-| `~/.deepseek-build/plugins/` | User, every project | Trusted automatically |
+| `--plugin-dir` (the `open-build agent … stdio` flag) | Process, that agent process only | Trusted automatically |
+| `.ob/plugins/` | Project, shared through version control | Requires trust |
+| `~/.open-build/plugins/` | User, every project | Trusted automatically |
 | `[plugins].paths` (config) | Custom directories you add | Depends on location |
 
-The `_meta.pluginDirs` field on the `session/new` and `session/load` requests loads plugins for a single session; because the caller supplies the directory, those plugins are trusted automatically and do not persist after the session. `--plugin-dir` is the process-wide equivalent for a dedicated `deepseek-build agent … stdio` process, repeatable (`deepseek-build agent --no-leader --plugin-dir A --plugin-dir B stdio`), and ignored in leader mode, where the shared leader discovers its own plugins.
+The `_meta.pluginDirs` field on the `session/new` and `session/load` requests loads plugins for a single session; because the caller supplies the directory, those plugins are trusted automatically and do not persist after the session. `--plugin-dir` is the process-wide equivalent for a dedicated `open-build agent … stdio` process, repeatable (`open-build agent --no-leader --plugin-dir A --plugin-dir B stdio`), and ignored in leader mode, where the shared leader discovers its own plugins.
 
 ### Environment variables in plugin hooks
 
@@ -294,10 +294,10 @@ Plugin hooks receive two variables beyond the standard hook environment:
 
 | Variable | Description |
 |----------|-------------|
-| `DEEPSEEK_BUILD_PLUGIN_ROOT` | Absolute path to the plugin's installed directory. |
-| `DEEPSEEK_BUILD_PLUGIN_DATA` | Absolute path to the plugin's writable data directory, for state, caches, and logs. |
+| `OPEN_BUILD_PLUGIN_ROOT` | Absolute path to the plugin's installed directory. |
+| `OPEN_BUILD_PLUGIN_DATA` | Absolute path to the plugin's writable data directory, for state, caches, and logs. |
 
-deepseek-build sets these and overrides any same-named value in the hook's `env` map (the `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` aliases are set too). See the [Hooks guide](10-hooks.md) for every variable passed to hooks.
+open-build sets these and overrides any same-named value in the hook's `env` map (the `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` aliases are set too). See the [Hooks guide](10-hooks.md) for every variable passed to hooks.
 
 ### Keyboard shortcuts
 

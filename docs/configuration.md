@@ -1,56 +1,57 @@
 <!-- generated-by: gsd-doc-writer -->
 # Configuration
 
-deepseek-build reads settings from a per-user directory, a project directory in
-the repository, and a credentials file; `deepseek-build inspect` shows which
+open-build reads settings from a per-user directory, a project directory in
+the repository, and a credentials file; `open-build inspect` shows which
 files and values won.
 
 ## Files and precedence
 
 | Path | Scope | Holds |
 |------|-------|-------|
-| `~/.deepseek-build/config.toml` | User | Models, UI, tools, features, permissions, `[mcp_servers]`, `[hooks]`. `DEEPSEEK_BUILD_HOME` relocates the directory. |
-| `.deepseek/config.toml` | Project | MCP servers, plugins, permission rules, `[mcp] max_output_bytes`. Searched cwd → repo root. |
-| `~/.deepseek-build/credentials.json` | User | The saved API key, mode `0600`, written by the TUI prompt. |
+| `~/.open-build/config.toml` | User | Models, UI, tools, features, permissions, `[mcp_servers]`, `[hooks]`. `OPEN_BUILD_HOME` relocates the directory. |
+| `.ob/config.toml` | Project | MCP servers, plugins, permission rules, `[mcp] max_output_bytes`. Searched cwd → repo root. |
+| `~/.open-build/credentials.json` | User | The saved API key, mode `0600`, written by the TUI prompt. |
 
 Layers, lowest priority first:
 
 1. Compiled defaults.
-2. `$DEEPSEEK_BUILD_HOME/config.toml` (default `~/.deepseek-build/config.toml`).
-3. Project `.deepseek/config.toml`.
-4. `DEEPSEEK_BUILD_CONFIG` (inline JSON) or `DEEPSEEK_BUILD_CONFIG_PATH` (JSON/TOML file) overlay. Allowlisted soft settings only — it cannot change permissions, auth, trust, or egress.
-5. `DEEPSEEK_BUILD_*` environment variables.
+2. `$OPEN_BUILD_HOME/config.toml` (default `~/.open-build/config.toml`).
+3. Project `.ob/config.toml`.
+4. `OPEN_BUILD_CONFIG` (inline JSON) or `OPEN_BUILD_CONFIG_PATH` (JSON/TOML file) overlay. Allowlisted soft settings only — it cannot change permissions, auth, trust, or egress.
+5. `OPEN_BUILD_*` environment variables.
 6. CLI flags such as `-m`, `--effort`, `--sandbox`, `--always-approve`.
 
 Project files are found by walking from the working directory up to the git
 root (outside a repo, only the working directory); levels merge repo-root first
 and cwd last, so the deepest file wins, and each level contributes at most one
-`config.toml`. Within a level `.deepseek/` wins over `.grok/`, which is kept
+`config.toml`. Within a level `.ob/` wins over `.grok/`, which is kept
 as a **read-only compatibility fallback** so an existing `.grok/` checkout
 keeps working. Claude/Cursor compatibility reads apply only where a surface
-documents them, with precedence `.deepseek → .grok → .claude / .cursor` (and
+documents them, with precedence `.ob → .grok → .claude / .cursor` (and
 `.agents/` between `.grok/` and vendor dirs for skills).
 
 ## API key
 
-The key resolves `DEEPSEEK_API_KEY` → `DEEPSEEK_BUILD_API_KEY` →
-`~/.deepseek-build/credentials.json`.
+The key resolves `OPEN_BUILD_API_KEY` → legacy `DEEPSEEK_BUILD_API_KEY` →
+DeepSeek vendor `DEEPSEEK_API_KEY` → `~/.open-build/credentials.json`. The first
+non-blank value wins; no value is logged.
 
-With neither variable set and no usable saved key, an interactive launch opens
-a masked **DeepSeek API key** prompt: input renders as `*`, Enter validates and
-saves, and Esc or Ctrl-C quits with `Not signed in: set DEEPSEEK_API_KEY (or
-DEEPSEEK_BUILD_API_KEY) to authenticate.` An unreadable or too-permissive saved
-file also opens the prompt, so you can replace it.
+With no key available, an interactive launch opens a masked **DeepSeek API key**
+prompt: input renders as `*`, Enter validates and saves, and Esc or Ctrl-C
+quits with a one-line `Not signed in:` message naming the supported key
+variables. An unreadable or too-permissive saved file also opens the prompt, so
+you can replace it.
 
 The file must be owner-only (`0600`); saves are atomic and re-assert the mode.
 A `0644` file is refused, and the error names the path and the fix, not the key:
 
 ```bash
-chmod 600 ~/.deepseek-build/credentials.json
+chmod 600 ~/.open-build/credentials.json
 ```
 
 Headless never prompts: a `-p` run fails closed with that same message and
-`deepseek-build agent` reports the missing key to its client, so scripts and CI
+`open-build agent` reports the missing key to its client, so scripts and CI
 must set one of the variables. The key is never logged, shown in an error, or
 written into a saved session: its in-memory value has a redacting `Debug`, and
 sessions persist conversation items, not credentials.
@@ -72,7 +73,7 @@ measured cost lever — −9% cost and −63% reasoning tokens at the same 63/63
 pass rate; the default stays `high` for harder work. See [`TUNING.md`](TUNING.md).
 
 Prices are estimates, not a bill: the usage payload carries tokens but no
-price, so deepseek-build prices locally at peak list rates. Headless JSON emits
+price, so open-build prices locally at peak list rates. Headless JSON emits
 `estimated_cost_usd` with `"estimate": true`; the status line and `/usage` agree.
 
 ## Permissions and plan mode
@@ -89,7 +90,7 @@ Permission modes set the baseline; rules refine it. Set the mode with
 | `dontAsk` | Only pre-approved tools and built-in read-only handling run. |
 | `bypassPermissions` / `always-approve` | Tool calls run in general; `deny` rules, hooks, and some shell `ask` rules still apply. |
 
-Rules live in the user `config.toml` and project `.deepseek/config.toml` (plus
+Rules live in the user `config.toml` and project `.ob/config.toml` (plus
 `.claude/settings.json`). All sources merge into one set, and `deny` > `ask` >
 `allow` applies across scopes, so a project `allow` cannot beat a global `deny`:
 
@@ -110,11 +111,11 @@ edit is rejected in every mode, including always-approve. See
 
 | Surface | User | Project |
 |---------|------|---------|
-| MCP servers | `[mcp_servers.<name>]` in `config.toml`; `~/.claude.json` compat | `.deepseek/config.toml`, `.mcp.json` at any level, `.cursor/mcp.json` compat |
-| Hooks | `~/.deepseek-build/hooks/*.json`; `[hooks]` in `config.toml` | `.deepseek/hooks/*.json`; `.claude/settings.json`, `.cursor/hooks.json` compat |
-| Skills | `~/.deepseek-build/skills/`; `.claude/skills/`, `.cursor/skills/` compat | `.deepseek/skills/`; `.agents/skills/`; `.grok/` fallback |
-| Agents | `~/.deepseek-build/agents/`; `~/.claude/agents/` compat | `.deepseek/agents/`; `.grok/` fallback; `.claude/agents/` compat |
-| Plugins | `~/.deepseek-build/plugins/` (trusted automatically) | `.deepseek/plugins/` (requires trust); `.claude/plugins/` compat |
+| MCP servers | `[mcp_servers.<name>]` in `config.toml`; `~/.claude.json` compat | `.ob/config.toml`, `.mcp.json` at any level, `.cursor/mcp.json` compat |
+| Hooks | `~/.open-build/hooks/*.json`; `[hooks]` in `config.toml` | `.ob/hooks/*.json`; `.claude/settings.json`, `.cursor/hooks.json` compat |
+| Skills | `~/.open-build/skills/`; `.claude/skills/`, `.cursor/skills/` compat | `.ob/skills/`; `.agents/skills/`; `.grok/` fallback |
+| Agents | `~/.open-build/agents/`; `~/.claude/agents/` compat | `.ob/agents/`; `.grok/` fallback; `.claude/agents/` compat |
+| Plugins | `~/.open-build/plugins/` (trusted automatically) | `.ob/plugins/` (requires trust); `.claude/plugins/` compat |
 
 Project MCP servers, hooks, skills, plugins, and LSP servers are gated by folder
 trust; grant it with `/hooks-trust` or `--trust`, and a named project MCP server

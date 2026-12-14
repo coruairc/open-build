@@ -2,7 +2,7 @@
 
 # Development
 
-How to build, test, and gate a change to `deepseek-build`. The manual checklist with expected output is
+How to build, test, and gate a change to `open-build`. The manual checklist with expected output is
 [`../TESTING.md`](../TESTING.md); the plan is linked in [§8](#8-where-the-plan-lives), not restated here.
 
 ## 1. Toolchain and prerequisites
@@ -27,15 +27,15 @@ instead of building one per checkout.
 source "$HOME/.cargo/env"
 cargo check -p xai-grok-pager-bin          # fast loop
 cargo build --release -p xai-grok-pager-bin
-./target/release/deepseek-build --version
+./target/release/open-build --version
 ```
 
-`[profile.release]` sets `panic = "abort"` and `strip = "symbols"`; the artifact is `target/release/deepseek-build` (about 147 MiB
-at the last measured linux-x86_64 build). A source build prints `deepseek-build 0.1.0 (<commit>)`; the release pipeline injects a
+`[profile.release]` sets `panic = "abort"` and `strip = "symbols"`; the artifact is `target/release/open-build` (about 147 MiB
+at the last measured linux-x86_64 build). A source build prints `open-build 0.1.0 (<commit>)`; the release pipeline injects a
 tag version instead (§6).
 
 **Distribution uses a different profile.** Every release job runs
-`cargo build --profile release-dist --locked -p xai-grok-pager-bin`, producing `target/release-dist/deepseek-build`. `release-dist` inherits `release` and adds thin LTO, `codegen-units = 1`, `strip = "debuginfo"`, `debug = false`, and `split-debuginfo = "off"`. Do not ship a plain `--release` binary.
+`cargo build --profile release-dist --locked -p xai-grok-pager-bin`, producing `target/release-dist/open-build`. `release-dist` inherits `release` and adds thin LTO, `codegen-units = 1`, `strip = "debuginfo"`, `debug = false`, and `split-debuginfo = "off"`. Do not ship a plain `--release` binary.
 
 ## 3. Test gate
 
@@ -47,8 +47,9 @@ steps:
 2. `cargo test -p xai-grok-shell --lib --features config-docs -j 1` — `--workspace` never enables `config-docs`, so this is a named step.
 3. `scripts/key-leak-check.sh --scan docs/evidence`
 
-Both cargo steps run with `DEEPSEEK_API_KEY`, `DEEPSEEK_BUILD_API_KEY`, and `XAI_API_KEY` unset, so an exported key cannot change
-results or reach a log.
+Both cargo steps run with `OPEN_BUILD_API_KEY`, `DEEPSEEK_BUILD_API_KEY`,
+`DEEPSEEK_API_KEY`, `XAI_API_KEY` and `GROK_API_KEY` unset, so an exported key
+cannot change results or reach a log.
 
 The verdict is arithmetic, never the tail of the log: `results` (one top-level `test result:` line per cargo target block) must
 equal `binaries` (unique test executables from the build graph) plus `doctests`. In full mode it must also equal
@@ -116,13 +117,15 @@ on loopback).
 `[workspace.package] version = "0.1.0"` in the root `Cargo.toml`. Four crates inherit it with `version.workspace = true`:
 `xai-grok-pager-bin`, `xai-grok-pager`, `xai-grok-shell`, and `xai-grok-version`.
 
-`xai-grok-version` resolves the version as `option_env!("GROK_VERSION")`, falling back to `env!("CARGO_PKG_VERSION")`;
-`IS_DEV_BUILD` is true when `GROK_VERSION` is unset. `xai-grok-pager-bin`'s `build.rs` stamps `<version> (<12-hex commit>)`, so a
-source build prints `0.1.0 (<commit>)` and a tag build prints the tag. Do not edit the workspace version to match a tag: the
-pipeline injects `GROK_VERSION`, and the tag is the version source.
+`xai-grok-version` resolves the version as `option_env!("OPEN_BUILD_VERSION")`, then the one-release legacy
+`GROK_VERSION` fallback, then `env!("CARGO_PKG_VERSION")`; `IS_DEV_BUILD` is true when neither stamp is set.
+`xai-grok-pager-bin`'s `build.rs` stamps `<version> (<12-hex commit>)`, so a source build prints
+`0.1.0 (<commit>)` and a tag build prints the tag. Do not edit the workspace version to match a tag: the
+pipeline injects `OPEN_BUILD_VERSION`, and the tag is the version source.
 
-`v0.1.0` is **not published**. The only published artifact is the pre-release `v0.1.0-proof1`; `v0.0.1-rc2` through `v0.0.1-rc5` are
-also published prereleases. The Windows zip is authored but has no published artifact and has not run on Windows.
+`v0.1.0` is **not published**. The last published artifacts are the old-name pre-releases `v0.1.0-proof1` and
+`v0.1.0-proof2` (the latter added the Windows zip); `open-build` artifacts begin with the next release. The
+Windows installer has not been executed on a Windows host.
 
 ## 7. Evidence convention
 

@@ -58,7 +58,7 @@ Evidence: `docs/evidence/02-loop-item-verification/permission-mode/`.
 
 ## The Plan File
 
-The plan is written to `plan.md` inside the session directory (`~/.deepseek-build/sessions/<cwd>/<session-id>/plan.md`, where `<cwd>` is an encoded directory name, not the literal path).
+The plan is written to `plan.md` inside the session directory (`~/.open-build/sessions/<cwd>/<session-id>/plan.md`, where `<cwd>` is an encoded directory name, not the literal path).
 
 The plan file contains:
 

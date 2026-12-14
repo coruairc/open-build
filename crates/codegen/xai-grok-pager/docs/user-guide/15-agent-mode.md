@@ -1,6 +1,6 @@
 # Agent mode (ACP) and IDE integration
 
-Agent mode runs deepseek-build as a long-lived server that clients talk to over [ACP](https://agentclientprotocol.com) (JSON-RPC). Use it from IDEs, SDKs, eval harnesses, and custom apps. For a one-shot prompt that prints and exits, use `deepseek-build -p` instead ([headless mode](14-headless-mode.md)).
+Agent mode runs open-build as a long-lived server that clients talk to over [ACP](https://agentclientprotocol.com) (JSON-RPC). Use it from IDEs, SDKs, eval harnesses, and custom apps. For a one-shot prompt that prints and exits, use `open-build -p` instead ([headless mode](14-headless-mode.md)).
 
 ---
 
@@ -10,10 +10,10 @@ For scripts, CI, evals, and agent servers, start with always-approve so tools ru
 
 ```bash
 # stdio (local process / many SDKs)
-deepseek-build agent --always-approve stdio
+open-build agent --always-approve stdio
 
 # WebSocket server
-deepseek-build agent --always-approve serve --bind 127.0.0.1:2419 --secret <token>
+open-build agent --always-approve serve --bind 127.0.0.1:2419 --secret <token>
 ```
 
 You can also set always-approve per session on `session/new`:
@@ -32,7 +32,7 @@ Interactive TUI users typically leave the default ask mode (or use auto). See [P
 
 ## What is ACP?
 
-The [Agent Client Protocol (ACP)](https://agentclientprotocol.com) defines how clients talk to coding agents over JSON-RPC. With deepseek-build it covers:
+The [Agent Client Protocol (ACP)](https://agentclientprotocol.com) defines how clients talk to coding agents over JSON-RPC. With open-build it covers:
 
 - Sessions (create, load, resume)
 - Prompts and streamed replies
@@ -47,7 +47,7 @@ The [Agent Client Protocol (ACP)](https://agentclientprotocol.com) defines how c
 stdio is the common local integration path. The agent speaks JSON-RPC on stdin and stdout:
 
 ```bash
-deepseek-build agent --always-approve stdio
+open-build agent --always-approve stdio
 ```
 
 Typical clients: IDE extensions (Zed, Neovim, Emacs), custom tools, and ACP SDKs.
@@ -57,8 +57,8 @@ Typical clients: IDE extensions (Zed, Neovim, Emacs), custom tools, and ACP SDKs
 Agent options apply to every transport (`stdio`, `serve`, `headless`, `leader`). They go after `agent` and before the mode name. Mode-specific flags go after the mode (for example `serve --bind`).
 
 ```bash
-deepseek-build agent --always-approve --model deepseek-v4-pro stdio
-deepseek-build agent --always-approve serve --bind 127.0.0.1:2419 --secret <token>
+open-build agent --always-approve --model deepseek-v4-pro stdio
+open-build agent --always-approve serve --bind 127.0.0.1:2419 --secret <token>
 ```
 
 | Flag | Description |
@@ -73,10 +73,10 @@ deepseek-build agent --always-approve serve --bind 127.0.0.1:2419 --secret <toke
 ## Server mode
 
 ```bash
-deepseek-build agent --always-approve serve --bind 127.0.0.1:2419 --secret <token>
+open-build agent --always-approve serve --bind 127.0.0.1:2419 --secret <token>
 ```
 
-Clients connect over WebSocket and authenticate with the secret token. If you omit `--secret`, the agent prints a generated token at startup, or set `DEEPSEEK_BUILD_AGENT_SECRET`. The process keeps state across client reconnects. Permissions match other entry points; see [Permissions and safety](22-permissions-and-safety.md).
+Clients connect over WebSocket and authenticate with the secret token. If you omit `--secret`, the agent prints a generated token at startup, or set `OPEN_BUILD_AGENT_SECRET`. The process keeps state across client reconnects. Permissions match other entry points; see [Permissions and safety](22-permissions-and-safety.md).
 
 ---
 
@@ -99,7 +99,7 @@ Communication follows the JSON-RPC 2.0 format. A typical session lifecycle:
 +-------------------+----------------------+
                     | JSON-RPC over stdio
 +-------------------v----------------------+
-|           deepseek-build agent stdio               |
+|           open-build agent stdio               |
 |                                          |
 |  +---------+  +---------+  +---------+   |
 |  | Session |  |  Tools  |  |   MCP   |   |
@@ -128,21 +128,21 @@ Each update names its type, so a client can render distinct panels for reasoning
 
 ## Extension methods
 
-Beyond the base ACP protocol, deepseek-build defines extension methods under the `deepseek-build/` prefix for DeepSeek-specific functionality. These cover:
+Beyond the base ACP protocol, open-build defines extension methods under the `open-build/` prefix for DeepSeek-specific functionality. These cover:
 
 | Category                   | Prefix               | Examples                                         |
 | -------------------------- | -------------------- | ------------------------------------------------ |
-| **Filesystem**             | `deepseek-build/fs/*`          | `list`, `exists`, `read_file`, `write_file`      |
-| **Git**                    | `deepseek-build/git/*`         | `status`, `stage`, `commit`, `diffs`, `discard`  |
-| **Git Worktree**           | `deepseek-build/git/worktree/*`| `create`, `remove`, `apply`, `list`, `gc`        |
-| **Search**                 | `deepseek-build/search/*`      | `fuzzy/open`, `fuzzy/change`, `content`          |
-| **Terminal**               | `deepseek-build/terminal/*`    | `create`, `kill`, `output`, `wait_for_exit`      |
-| **Session Management**     | `deepseek-build/session/*`     | `fork`, `resolve_local_for_worktree_resume`      |
-| **Conversation & History** | `deepseek-build/*`             | `prompt_history`, `rewind/*`, `compact_conversation` |
-| **Authentication**         | `deepseek-build/auth/*`        | `get_url`, `submit_code`                         |
-| **Feedback & Telemetry**   | `deepseek-build/*`             | `feedback`, `telemetry/*`                        |
+| **Filesystem**             | `open-build/fs/*`          | `list`, `exists`, `read_file`, `write_file`      |
+| **Git**                    | `open-build/git/*`         | `status`, `stage`, `commit`, `diffs`, `discard`  |
+| **Git Worktree**           | `open-build/git/worktree/*`| `create`, `remove`, `apply`, `list`, `gc`        |
+| **Search**                 | `open-build/search/*`      | `fuzzy/open`, `fuzzy/change`, `content`          |
+| **Terminal**               | `open-build/terminal/*`    | `create`, `kill`, `output`, `wait_for_exit`      |
+| **Session Management**     | `open-build/session/*`     | `fork`, `resolve_local_for_worktree_resume`      |
+| **Conversation & History** | `open-build/*`             | `prompt_history`, `rewind/*`, `compact_conversation` |
+| **Authentication**         | `open-build/auth/*`        | `get_url`, `submit_code`                         |
+| **Feedback & Telemetry**   | `open-build/*`             | `feedback`, `telemetry/*`                        |
 
-The tables here show representative methods in each category. The `deepseek-build/*` set is DeepSeek-specific and may expand across releases, so treat it as non-exhaustive and discover the available methods from the agent's `initialize` response.
+The tables here show representative methods in each category. The `open-build/*` set is DeepSeek-specific and may expand across releases, so treat it as non-exhaustive and discover the available methods from the agent's `initialize` response.
 
 ### Notifications (agent to client)
 
@@ -150,19 +150,19 @@ The agent sends push notifications to clients for real-time updates:
 
 | Notification               | Description                          |
 | -------------------------- | ------------------------------------ |
-| `deepseek-build/search/fuzzy/status` | Fuzzy search results update          |
-| `deepseek-build/git/worktree/status` | Worktree creation progress           |
-| `deepseek-build/fs_notify`           | Filesystem change notification       |
-| `deepseek-build/fs/index`            | Full file index update               |
-| `deepseek-build/fs/index/delta`      | Incremental file index update        |
-| `deepseek-build/session_notification`| Session-specific updates (diff review, retry state, auto-compact) |
-| `deepseek-build/session/update`      | Session update (tool calls, content) |
+| `open-build/search/fuzzy/status` | Fuzzy search results update          |
+| `open-build/git/worktree/status` | Worktree creation progress           |
+| `open-build/fs_notify`           | Filesystem change notification       |
+| `open-build/fs/index`            | Full file index update               |
+| `open-build/fs/index/delta`      | Incremental file index update        |
+| `open-build/session_notification`| Session-specific updates (diff review, retry state, auto-compact) |
+| `open-build/session/update`      | Session update (tool calls, content) |
 
 ---
 
 ## Session config options
 
-`session/new` and `session/load` responses include a typed `configOptions` list (standard ACP, not an `deepseek-build/` extension). Change a live option with `session/set_config_option`.
+`session/new` and `session/load` responses include a typed `configOptions` list (standard ACP, not an `open-build/` extension). Change a live option with `session/set_config_option`.
 
 | `configId` | Category | Effect |
 |------------|----------|--------|
@@ -243,7 +243,7 @@ class DeepSeekACPChat {
   constructor(private cwd = ".") {}
 
   async init() {
-    this.proc = spawn("deepseek-build", ["agent", "--always-approve", "stdio"]);
+    this.proc = spawn("open-build", ["agent", "--always-approve", "stdio"]);
     this.rl = readline.createInterface({ input: this.proc.stdout! });
 
     await this.request("initialize", {
