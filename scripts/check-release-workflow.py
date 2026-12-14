@@ -282,10 +282,10 @@ def a7_cargo_build(doc: Workflow) -> list[str]:
                 problems.append(
                     f"{job_name} cargo build is missing {needle!r}: {body.strip()!r}"
                 )
-        stamp = env_of(step).get("GROK_VERSION")
+        stamp = env_of(step).get("OPEN_BUILD_VERSION")
         if stamp != "${{ needs.version.outputs.version }}":
             problems.append(
-                f"{job_name} cargo build env.GROK_VERSION is {stamp!r}, expected "
+                f"{job_name} cargo build env.OPEN_BUILD_VERSION is {stamp!r}, expected "
                 "\"${{ needs.version.outputs.version }}\""
             )
     return problems
@@ -336,10 +336,10 @@ def a8_upload_artifact(doc: Workflow) -> list[str]:
             f"build-windows upload-artifact with.name is {options.get('name')!r}, "
             f"expected 'release-{WINDOWS_TARGET}'"
         )
-    if options.get("path") != "deepseek-build-*.zip":
+    if options.get("path") != "open-build-*.zip":
         problems.append(
             f"build-windows upload-artifact with.path is {options.get('path')!r}, "
-            "expected 'deepseek-build-*.zip'"
+            "expected 'open-build-*.zip'"
         )
     if options.get("if-no-files-found") != "error":
         problems.append(
@@ -755,7 +755,7 @@ def a20_build_windows(doc: Workflow) -> list[str]:
     smokes = [
         s
         for s in steps
-        if "deepseek-build.exe --version" in run_of(s)
+        if "open-build.exe --version" in run_of(s)
         and env_of(s).get("RELEASE_VERSION") == "${{ needs.version.outputs.version }}"
     ]
     if not smokes:
@@ -765,7 +765,7 @@ def a20_build_windows(doc: Workflow) -> list[str]:
         )
 
     for name in (
-        "deepseek-build.exe",
+        "open-build.exe",
         "LICENSE",
         "NOTICE",
         "THIRD-PARTY-NOTICES",
@@ -782,7 +782,7 @@ def a20_build_windows(doc: Workflow) -> list[str]:
     elif f"{WINDOWS_TARGET}.zip" not in run_of(packagers[0]):
         problems.append(
             "the Compress-Archive step does not name "
-            f"deepseek-build-<version>-{WINDOWS_TARGET}.zip"
+            f"open-build-<version>-{WINDOWS_TARGET}.zip"
         )
     return problems
 
@@ -805,7 +805,7 @@ def a21_publish_zip_wiring(doc: Workflow) -> list[str]:
         )
     else:
         body = run_of(sums[0])
-        for needle in ("deepseek-build-*.tar.gz", "deepseek-build-*.zip"):
+        for needle in ("open-build-*.tar.gz", "open-build-*.zip"):
             if needle not in body:
                 problems.append(
                     f"the SHA256SUMS step does not hash {needle!r}: {body.strip()!r}"
@@ -821,8 +821,8 @@ def a21_publish_zip_wiring(doc: Workflow) -> list[str]:
     files = str(with_of(releases[0]).get("files") or "")
     for needle in (
         "dist/SHA256SUMS",
-        "dist/deepseek-build-*.tar.gz",
-        "dist/deepseek-build-*.zip",
+        "dist/open-build-*.tar.gz",
+        "dist/open-build-*.zip",
         "install.sh",
         "install.ps1",
     ):
@@ -901,20 +901,20 @@ def run_artifact_step_fixture(doc: Workflow) -> list[str]:
             case_dir = root / re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
             stage = case_dir / "stage"
             stage.mkdir(parents=True)
-            binary = stage / "deepseek-build"
+            binary = stage / "open-build"
             binary.write_text(
-                "#!/bin/sh\nprintf 'deepseek-build %s (abcdef123456)\\n' '"
+                "#!/bin/sh\nprintf 'open-build %s (abcdef123456)\\n' '"
                 + printed_version
                 + "'\n",
                 encoding="utf-8",
             )
             binary.chmod(0o755)
             tarball = (
-                case_dir / f"deepseek-build-{tarball_version}-{FIXTURE_TARGET}.tar.gz"
+                case_dir / f"open-build-{tarball_version}-{FIXTURE_TARGET}.tar.gz"
             )
             try:
                 subprocess.run(
-                    ["tar", "-czf", str(tarball), "-C", str(stage), "deepseek-build"],
+                    ["tar", "-czf", str(tarball), "-C", str(stage), "open-build"],
                     check=True,
                     capture_output=True,
                 )

@@ -116,13 +116,13 @@ fn is_durably_trusted(feature_enabled: bool, inputs: &DecideInputs) -> bool {
     !feature_enabled || inputs.store_trusted
 }
 
-/// True for a binary built without a `GROK_VERSION` stamp.
+/// True for a binary built without a release stamp (`OPEN_BUILD_VERSION` or its one-release legacy fallback).
 /// That binary trusts every folder without reading the trust store.
 pub fn folder_trust_inert() -> bool {
     if std::env::var(xai_grok_version::TEST_VERSION_ENV).is_ok() {
         return false;
     }
-    option_env!("GROK_VERSION").is_none()
+    xai_grok_version::IS_DEV_BUILD
 }
 
 pub fn feature_enabled(remote: Option<&RemoteSettings>) -> bool {
@@ -142,7 +142,7 @@ fn feature_enabled_for_build(remote: Option<&RemoteSettings>, is_local_build: bo
             .and_then(|v| v.as_bool())
     };
 
-    BoolFlag::env("DEEPSEEK_BUILD_FOLDER_TRUST")
+    BoolFlag::env("OPEN_BUILD_FOLDER_TRUST")
         .config(flag(user.as_ref()))
         .managed(flag(managed.as_ref()))
         .feature_flag(remote.and_then(|r| r.folder_trust_enabled))
@@ -310,10 +310,10 @@ mod tests {
         let lock = ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
         let home = TempHome::new();
         let home_var = EnvVar::set(
-            "DEEPSEEK_BUILD_HOME",
+            "OPEN_BUILD_HOME",
             home.0.to_str().expect("temp home is utf-8"),
         );
-        let flag = EnvVar::unset("DEEPSEEK_BUILD_FOLDER_TRUST");
+        let flag = EnvVar::unset("OPEN_BUILD_FOLDER_TRUST");
         (lock, home, home_var, flag)
     }
 
@@ -354,10 +354,10 @@ mod tests {
         let _lock = ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
         let home = TempHome::new();
         let _home_var = EnvVar::set(
-            "DEEPSEEK_BUILD_HOME",
+            "OPEN_BUILD_HOME",
             home.0.to_str().expect("temp home is utf-8"),
         );
-        let _flag = EnvVar::set("DEEPSEEK_BUILD_FOLDER_TRUST", "1");
+        let _flag = EnvVar::set("OPEN_BUILD_FOLDER_TRUST", "1");
         assert!(!super::feature_enabled_for_build(None, true));
     }
 
@@ -375,7 +375,7 @@ mod tests {
             assert!(!folder_trust_inert());
         }
         let _unset = EnvVar::unset(xai_grok_version::TEST_VERSION_ENV);
-        if option_env!("GROK_VERSION").is_none() {
+        if xai_grok_version::IS_DEV_BUILD {
             assert!(folder_trust_inert());
         }
     }

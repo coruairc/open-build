@@ -1,4 +1,4 @@
-# deepseek-build release pipeline.
+# open-build release pipeline.
 #
 # Trigger: pushing a `v*` tag builds the `release-dist` binary for 5 targets
 # (each on a NATIVE runner — no cross-compilation, no qemu), packages four
@@ -62,7 +62,7 @@ concurrency:
 
 jobs:
   # Cheap job: derive the release version string once for all builds.
-  # Tag `v1.2.3` -> `1.2.3` (stamped via GROK_VERSION in the build step).
+  # Tag `v1.2.3` -> `1.2.3` (stamped via OPEN_BUILD_VERSION in the build step).
   # workflow_dispatch runs have no tag -> fall back to `0.0.0-<shortsha>`.
   version:
     name: Derive release version
@@ -184,7 +184,7 @@ jobs:
           key: ${{ matrix.target }}
           cache-on-failure: true
 
-      # GROK_VERSION stamps the release version into the binary (build.rs +
+      # OPEN_BUILD_VERSION stamps the release version into the binary (build.rs +
       # xai-grok-version); without it IS_DEV_BUILD=true and --version omits the
       # tag's version. jemalloc / ObjC link args in .cargo/config.toml apply
       # automatically per target. --locked turns a stale Cargo.lock into a red
@@ -193,22 +193,22 @@ jobs:
       - name: Build release-dist binary
         run: cargo build --profile release-dist --locked -p xai-grok-pager-bin
         env:
-          GROK_VERSION: ${{ needs.version.outputs.version }}
+          OPEN_BUILD_VERSION: ${{ needs.version.outputs.version }}
 
-      # `deepseek-build <version> (<shortcommit>)` — both shape and stamped
+      # `open-build <version> (<shortcommit>)` — both shape and stamped
       # version are asserted; a wrong stamp must fail the job here.
       - name: Smoke-check the built binary
         env:
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          out="$(target/release-dist/deepseek-build --version)"
+          out="$(target/release-dist/open-build --version)"
           printf 'binary reports: %s\n' "${out}"
-          if ! printf '%s\n' "${out}" | grep -Fq "deepseek-build ${RELEASE_VERSION} ("; then
-            echo "::error::--version does not report the release version: wanted 'deepseek-build ${RELEASE_VERSION} (...)', got '${out}'"
+          if ! printf '%s\n' "${out}" | grep -Fq "open-build ${RELEASE_VERSION} ("; then
+            echo "::error::--version does not report the release version: wanted 'open-build ${RELEASE_VERSION} (...)', got '${out}'"
             exit 1
           fi
-          if ! printf '%s\n' "${out}" | grep -Eq '^deepseek-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
+          if ! printf '%s\n' "${out}" | grep -Eq '^open-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
             echo "::error::--version output has unexpected shape (name version (commit)): '${out}'"
             exit 1
           fi
@@ -224,10 +224,10 @@ jobs:
         run: |
           set -euo pipefail
           stage="$(mktemp -d)"
-          cp target/release-dist/deepseek-build "$stage/deepseek-build"
+          cp target/release-dist/open-build "$stage/open-build"
           cp LICENSE NOTICE THIRD-PARTY-NOTICES "$stage/"
           cat > "$stage/README.txt" <<'EOF'
-          deepseek-build
+          open-build
           ==============
 
           A terminal coding assistant for DeepSeek models (deepseek-v4-pro / deepseek-flash).
@@ -242,15 +242,15 @@ jobs:
           Quick start:
 
               export DEEPSEEK_API_KEY=...       # or DEEPSEEK_BUILD_API_KEY=...
-              ./deepseek-build
+              ./open-build
 
-          Configuration, sessions, and logs live under ~/.deepseek-build. At runtime
+          Configuration, sessions, and logs live under ~/.open-build. At runtime
           the binary only talks to api.deepseek.com over HTTPS.
-          Source and docs: https://github.com/coruairc/deepseek-build
+          Source and docs: https://github.com/coruairc/open-build
           EOF
-          tar -czf "deepseek-build-${RELEASE_VERSION}-${RT}.tar.gz" -C "$stage" deepseek-build LICENSE NOTICE THIRD-PARTY-NOTICES README.txt
+          tar -czf "open-build-${RELEASE_VERSION}-${RT}.tar.gz" -C "$stage" open-build LICENSE NOTICE THIRD-PARTY-NOTICES README.txt
           printf '%s\n' "archive contents:"
-          tar -tzf "deepseek-build-${RELEASE_VERSION}-${RT}.tar.gz"
+          tar -tzf "open-build-${RELEASE_VERSION}-${RT}.tar.gz"
 
       # GitHub-internal artifact transport only (see the hard constraint above).
       # The publish job downloads these and attaches them to the release.
@@ -259,7 +259,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: release-${{ matrix.target }}
-          path: deepseek-build-*.tar.gz
+          path: open-build-*.tar.gz
           if-no-files-found: error
 
   build-macos:
@@ -318,7 +318,7 @@ jobs:
           key: ${{ matrix.target }}
           cache-on-failure: true
 
-      # GROK_VERSION stamps the release version into the binary (build.rs +
+      # OPEN_BUILD_VERSION stamps the release version into the binary (build.rs +
       # xai-grok-version); without it IS_DEV_BUILD=true and --version omits the
       # tag's version. jemalloc / ObjC link args in .cargo/config.toml apply
       # automatically per target. --locked turns a stale Cargo.lock into a red
@@ -327,7 +327,7 @@ jobs:
       - name: Build release-dist binary
         run: cargo build --profile release-dist --locked -p xai-grok-pager-bin
         env:
-          GROK_VERSION: ${{ needs.version.outputs.version }}
+          OPEN_BUILD_VERSION: ${{ needs.version.outputs.version }}
 
       # rustc ad-hoc signs arm64 Mach-O output by itself, but the Intel linker
       # emits an unsigned binary, and an unsigned artifact would fail the
@@ -338,24 +338,24 @@ jobs:
       - name: Ad-hoc sign the macOS binary
         run: |
           set -euo pipefail
-          codesign --force --sign - target/release-dist/deepseek-build
-          codesign --verify --strict --verbose=2 target/release-dist/deepseek-build
-          codesign -dv target/release-dist/deepseek-build 2>&1
+          codesign --force --sign - target/release-dist/open-build
+          codesign --verify --strict --verbose=2 target/release-dist/open-build
+          codesign -dv target/release-dist/open-build 2>&1
 
-      # `deepseek-build <version> (<shortcommit>)` — both shape and stamped
+      # `open-build <version> (<shortcommit>)` — both shape and stamped
       # version are asserted; a wrong stamp must fail the job here.
       - name: Smoke-check the built binary
         env:
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          out="$(target/release-dist/deepseek-build --version)"
+          out="$(target/release-dist/open-build --version)"
           printf 'binary reports: %s\n' "${out}"
-          if ! printf '%s\n' "${out}" | grep -Fq "deepseek-build ${RELEASE_VERSION} ("; then
-            echo "::error::--version does not report the release version: wanted 'deepseek-build ${RELEASE_VERSION} (...)', got '${out}'"
+          if ! printf '%s\n' "${out}" | grep -Fq "open-build ${RELEASE_VERSION} ("; then
+            echo "::error::--version does not report the release version: wanted 'open-build ${RELEASE_VERSION} (...)', got '${out}'"
             exit 1
           fi
-          if ! printf '%s\n' "${out}" | grep -Eq '^deepseek-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
+          if ! printf '%s\n' "${out}" | grep -Eq '^open-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
             echo "::error::--version output has unexpected shape (name version (commit)): '${out}'"
             exit 1
           fi
@@ -371,10 +371,10 @@ jobs:
         run: |
           set -euo pipefail
           stage="$(mktemp -d)"
-          cp target/release-dist/deepseek-build "$stage/deepseek-build"
+          cp target/release-dist/open-build "$stage/open-build"
           cp LICENSE NOTICE THIRD-PARTY-NOTICES "$stage/"
           cat > "$stage/README.txt" <<'EOF'
-          deepseek-build
+          open-build
           ==============
 
           A terminal coding assistant for DeepSeek models (deepseek-v4-pro / deepseek-flash).
@@ -389,15 +389,15 @@ jobs:
           Quick start:
 
               export DEEPSEEK_API_KEY=...       # or DEEPSEEK_BUILD_API_KEY=...
-              ./deepseek-build
+              ./open-build
 
-          Configuration, sessions, and logs live under ~/.deepseek-build. At runtime
+          Configuration, sessions, and logs live under ~/.open-build. At runtime
           the binary only talks to api.deepseek.com over HTTPS.
-          Source and docs: https://github.com/coruairc/deepseek-build
+          Source and docs: https://github.com/coruairc/open-build
           EOF
-          tar -czf "deepseek-build-${RELEASE_VERSION}-${RT}.tar.gz" -C "$stage" deepseek-build LICENSE NOTICE THIRD-PARTY-NOTICES README.txt
+          tar -czf "open-build-${RELEASE_VERSION}-${RT}.tar.gz" -C "$stage" open-build LICENSE NOTICE THIRD-PARTY-NOTICES README.txt
           printf '%s\n' "archive contents:"
-          tar -tzf "deepseek-build-${RELEASE_VERSION}-${RT}.tar.gz"
+          tar -tzf "open-build-${RELEASE_VERSION}-${RT}.tar.gz"
 
       # A user downloads the tarball, not `target/release-dist`, so verify the
       # packaged artifact: the signature must still validate after `tar`, the
@@ -416,8 +416,8 @@ jobs:
           set -euo pipefail
           rm -rf "${ARTIFACT_VERIFY_DIR}"
           mkdir -p "${ARTIFACT_VERIFY_DIR}"
-          tar -xzf "deepseek-build-${RELEASE_VERSION}-${RT}.tar.gz" -C "${ARTIFACT_VERIFY_DIR}"
-          bin="${ARTIFACT_VERIFY_DIR}/deepseek-build"
+          tar -xzf "open-build-${RELEASE_VERSION}-${RT}.tar.gz" -C "${ARTIFACT_VERIFY_DIR}"
+          bin="${ARTIFACT_VERIFY_DIR}/open-build"
           # `tar` does not alter file bytes, so the signature applied after
           # linking is still valid on the extracted file. On arm64 the exec
           # below is the second test of that same fact: the kernel refuses to
@@ -429,11 +429,11 @@ jobs:
           fi
           out="$("${bin}" --version)"
           printf 'extracted binary reports: %s\n' "${out}"
-          if ! printf '%s\n' "${out}" | grep -Fq "deepseek-build ${RELEASE_VERSION} ("; then
-            echo "::error::extracted --version does not report the release version: wanted 'deepseek-build ${RELEASE_VERSION} (...)', got '${out}'"
+          if ! printf '%s\n' "${out}" | grep -Fq "open-build ${RELEASE_VERSION} ("; then
+            echo "::error::extracted --version does not report the release version: wanted 'open-build ${RELEASE_VERSION} (...)', got '${out}'"
             exit 1
           fi
-          if ! printf '%s\n' "${out}" | grep -Eq '^deepseek-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
+          if ! printf '%s\n' "${out}" | grep -Eq '^open-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
             echo "::error::extracted --version output has unexpected shape (name version (commit)): '${out}'"
             exit 1
           fi
@@ -453,7 +453,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: release-${{ matrix.target }}
-          path: deepseek-build-*.tar.gz
+          path: open-build-*.tar.gz
           if-no-files-found: error
 
   # Windows leg: a native windows-latest runner builds x86_64-pc-windows-msvc
@@ -514,16 +514,16 @@ jobs:
           key: x86_64-pc-windows-msvc
           cache-on-failure: true
 
-      # GROK_VERSION stamps the release version into the binary (build.rs +
+      # OPEN_BUILD_VERSION stamps the release version into the binary (build.rs +
       # xai-grok-version); --locked turns a stale Cargo.lock into a red job
       # instead of a silent regenerate.
       - name: Build release-dist binary
         shell: bash
         run: cargo build --profile release-dist --locked -p xai-grok-pager-bin
         env:
-          GROK_VERSION: ${{ needs.version.outputs.version }}
+          OPEN_BUILD_VERSION: ${{ needs.version.outputs.version }}
 
-      # `deepseek-build <version> (<shortcommit>)` — strip the CR so the
+      # `open-build <version> (<shortcommit>)` — strip the CR so the
       # end-anchored shape check matches Windows line endings.
       - name: Smoke-check the built binary
         shell: bash
@@ -531,13 +531,13 @@ jobs:
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          out="$(target/release-dist/deepseek-build.exe --version | tr -d '\r')"
+          out="$(target/release-dist/open-build.exe --version | tr -d '\r')"
           printf 'binary reports: %s\n' "${out}"
-          if ! printf '%s\n' "${out}" | grep -Fq "deepseek-build ${RELEASE_VERSION} ("; then
-            echo "::error::--version does not report the release version: wanted 'deepseek-build ${RELEASE_VERSION} (...)', got '${out}'"
+          if ! printf '%s\n' "${out}" | grep -Fq "open-build ${RELEASE_VERSION} ("; then
+            echo "::error::--version does not report the release version: wanted 'open-build ${RELEASE_VERSION} (...)', got '${out}'"
             exit 1
           fi
-          if ! printf '%s\n' "${out}" | grep -Eq '^deepseek-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
+          if ! printf '%s\n' "${out}" | grep -Eq '^open-build [^ ]+ \([0-9a-f]{7,40}\)$'; then
             echo "::error::--version output has unexpected shape (name version (commit)): '${out}'"
             exit 1
           fi
@@ -553,10 +553,10 @@ jobs:
           stage="stage-zip"
           rm -rf "$stage"
           mkdir -p "$stage"
-          cp target/release-dist/deepseek-build.exe "$stage/"
+          cp target/release-dist/open-build.exe "$stage/"
           cp LICENSE NOTICE THIRD-PARTY-NOTICES "$stage/"
           cat > "$stage/README.txt" <<'EOF'
-          deepseek-build
+          open-build
           ==============
 
           A terminal coding assistant for DeepSeek models (deepseek-v4-pro / deepseek-flash).
@@ -571,11 +571,11 @@ jobs:
           Quick start (PowerShell):
 
               $env:DEEPSEEK_API_KEY = '...'    # or DEEPSEEK_BUILD_API_KEY
-              .\deepseek-build.exe
+              .\open-build.exe
 
-          Configuration, sessions, and logs live under %USERPROFILE%\.deepseek-build.
+          Configuration, sessions, and logs live under %USERPROFILE%\.open-build.
           At runtime the binary only talks to api.deepseek.com over HTTPS.
-          Source and docs: https://github.com/coruairc/deepseek-build
+          Source and docs: https://github.com/coruairc/open-build
           EOF
           ls -la "$stage"
 
@@ -585,13 +585,13 @@ jobs:
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = "deepseek-build-${env:RELEASE_VERSION}-x86_64-pc-windows-msvc.zip"
+          $zip = "open-build-${env:RELEASE_VERSION}-x86_64-pc-windows-msvc.zip"
           Compress-Archive -Path 'stage-zip/*' -DestinationPath $zip -Force
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zipPath = (Resolve-Path -LiteralPath $zip).Path
           $entries = [System.IO.Compression.ZipFile]::OpenRead($zipPath).Entries.FullName
           $entries | ForEach-Object { Write-Host "archive entry: $_" }
-          foreach ($name in @('deepseek-build.exe', 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES', 'README.txt')) {
+          foreach ($name in @('open-build.exe', 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES', 'README.txt')) {
             if ($entries -notcontains $name) {
               Write-Error "zip is missing the top-level entry $name"
               exit 1
@@ -603,7 +603,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: release-x86_64-pc-windows-msvc
-          path: deepseek-build-*.zip
+          path: open-build-*.zip
           if-no-files-found: error
 
   # Publish job: runs on ubuntu-22.04 (pinned, not ubuntu-latest, for
@@ -638,14 +638,14 @@ jobs:
         run: |
           set -euo pipefail
           for t in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin; do
-            file="dist/deepseek-build-${RELEASE_VERSION}-${t}.tar.gz"
+            file="dist/open-build-${RELEASE_VERSION}-${t}.tar.gz"
             if [ ! -f "${file}" ]; then
               echo "::error::missing tarball: ${file}"
               ls -la dist || true
               exit 1
             fi
           done
-          zip="dist/deepseek-build-${RELEASE_VERSION}-x86_64-pc-windows-msvc.zip"
+          zip="dist/open-build-${RELEASE_VERSION}-x86_64-pc-windows-msvc.zip"
           if [ ! -f "${zip}" ]; then
             echo "::error::missing Windows zip: ${zip}"
             ls -la dist || true
@@ -668,7 +668,7 @@ jobs:
         working-directory: dist
         run: |
           set -euo pipefail
-          sha256sum deepseek-build-*.tar.gz deepseek-build-*.zip > SHA256SUMS
+          sha256sum open-build-*.tar.gz open-build-*.zip > SHA256SUMS
           cat SHA256SUMS
 
       # The release is only created for tag runs (workflow_dispatch is for
@@ -690,8 +690,8 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/SHA256SUMS
-            dist/deepseek-build-*.tar.gz
-            dist/deepseek-build-*.zip
+            dist/open-build-*.tar.gz
+            dist/open-build-*.zip
             install.sh
             install.ps1
         env:
@@ -743,9 +743,9 @@ jobs:
             arch="${pair%%:*}"; target="${pair##*:}"
             ctx="dist/ctx-${arch}"
             mkdir -p "$ctx"
-            tar -xzf "dist/linux-${arch}/deepseek-build-${RELEASE_VERSION}-${target}.tar.gz" -C "$ctx"
+            tar -xzf "dist/linux-${arch}/open-build-${RELEASE_VERSION}-${target}.tar.gz" -C "$ctx"
             # The Dockerfile expects the binary named per TARGETARCH.
-            mv "$ctx/deepseek-build" "$ctx/deepseek-build-${arch}"
+            mv "$ctx/open-build" "$ctx/open-build-${arch}"
             cp docker/Dockerfile "$ctx/Dockerfile"
             ls -la "$ctx"
           done
@@ -764,7 +764,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051
         with:
-          images: ghcr.io/${{ github.repository_owner }}/deepseek-build
+          images: ghcr.io/${{ github.repository_owner }}/open-build
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -779,7 +779,7 @@ jobs:
       # the allowed set.
       - name: Guard the resolved image tag list
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/deepseek-build
+          IMAGE: ghcr.io/${{ github.repository_owner }}/open-build
           TAGS: ${{ steps.meta.outputs.tags }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
           IS_PRERELEASE: ${{ needs.version.outputs.is_prerelease }}
@@ -818,7 +818,7 @@ jobs:
           IS_PRERELEASE: ${{ needs.version.outputs.is_prerelease }}
         run: |
           set -euo pipefail
-          IMAGE="ghcr.io/${{ github.repository_owner }}/deepseek-build"
+          IMAGE="ghcr.io/${{ github.repository_owner }}/open-build"
           AMD64="${{ steps.build_amd64.outputs.digest }}"
           ARM64="${{ steps.build_arm64.outputs.digest }}"
           echo "amd64=${AMD64} arm64=${ARM64}"

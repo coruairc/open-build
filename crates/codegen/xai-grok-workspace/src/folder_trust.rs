@@ -122,17 +122,17 @@ impl fmt::Display for GrantRefuse {
             Self::NoHome => write!(
                 f,
                 "Couldn't save folder trust: no home directory for the trust store. \
-                 Set DEEPSEEK_BUILD_HOME to an absolute directory (or unset it), then start deepseek-build again."
+                 Set OPEN_BUILD_HOME to an absolute directory (or unset it), then start open-build again."
             ),
             Self::Unreadable => write!(
                 f,
                 "Couldn't save folder trust: the trust store could not be read. \
-                 Fix or delete ~/.grok/trusted_folders.toml, then start deepseek-build again and press y."
+                 Fix or delete ~/.grok/trusted_folders.toml, then start open-build again and press y."
             ),
             Self::KeyMoved => write!(
                 f,
                 "Couldn't save folder trust: the folder path changed. \
-                 Start deepseek-build again from the folder you want to trust."
+                 Start open-build again from the folder you want to trust."
             ),
         }
     }
@@ -485,7 +485,7 @@ fn collect_repo_config_kinds(cwd: &Path, first_only: bool) -> Vec<&'static str> 
             hit!("permission");
         }
     }
-    // Project `.deepseek/lsp.json` (legacy `.grok/lsp.json`).
+    // Project `.ob/lsp.json` (legacy `.grok/lsp.json`).
     if xai_grok_brand::project_dir_names()
         .into_iter()
         .any(|name| cwd.join(name).join("lsp.json").is_file())
@@ -641,11 +641,11 @@ mod tests {
     fn repo_configs_present_detects_deepseek_markers() {
         // The current project dir must gate exactly like the legacy `.grok` one.
         let tmp = repo_tmp();
-        let deepseek = tmp.path().join(".deepseek");
+        let deepseek = tmp.path().join(".ob");
         std::fs::create_dir_all(deepseek.join("hooks")).unwrap();
         assert!(
             repo_config_kinds(tmp.path()).contains(&"hooks"),
-            "`.deepseek/hooks` must gate: {:?}",
+            "`.ob/hooks` must gate: {:?}",
             repo_config_kinds(tmp.path())
         );
         std::fs::remove_dir_all(&deepseek).unwrap();
@@ -654,7 +654,7 @@ mod tests {
         std::fs::write(deepseek.join("lsp.json"), "{}").unwrap();
         assert!(
             repo_config_kinds(tmp.path()).contains(&"lsp"),
-            "`.deepseek/lsp.json` must gate: {:?}",
+            "`.ob/lsp.json` must gate: {:?}",
             repo_config_kinds(tmp.path())
         );
     }
@@ -1023,7 +1023,7 @@ mod tests {
         );
     }
 
-    // Isolate `DEEPSEEK_BUILD_HOME`. No `serial_test` here; `ENV_LOCK` serializes in-process `cargo test` against other env-mutating modules
+    // Isolate `OPEN_BUILD_HOME`. No `serial_test` here; `ENV_LOCK` serializes in-process `cargo test` against other env-mutating modules
     // `EnvVarGuard` restores on drop so a panic cannot leak state
     use crate::ENV_TEST_LOCK as ENV_LOCK;
 
@@ -1039,12 +1039,12 @@ mod tests {
     #[test]
     fn store_io_is_noop_on_local_build() {
         // On a local/dev build the feature is inert. Guards use a unique per-repo key so they hold under single-process `cargo test`
-        // Assert only when compiled unstamped. `DEEPSEEK_BUILD_HOME` isolated and `ENV_LOCK` held so toggling `GROK_TEST_VERSION` is race-safe
+        // Assert only when compiled unstamped. `OPEN_BUILD_HOME` isolated and `ENV_LOCK` held so toggling `OPEN_BUILD_TEST_VERSION` is race-safe
         let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let home = tempfile::tempdir().unwrap();
-        let _home = EnvVarGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+        let _home = EnvVarGuard::set("OPEN_BUILD_HOME", home.path());
         let _unset = EnvVarGuard::unset(xai_grok_version::TEST_VERSION_ENV);
-        if option_env!("GROK_VERSION").is_some() {
+        if !xai_grok_version::IS_DEV_BUILD {
             return; // a release-stamped test binary is not a local build
         }
         let tmp = repo_tmp();
@@ -1085,10 +1085,10 @@ mod tests {
     fn revoke_folder_trust_store_persists_untrust_for_trusted_folder() {
         // This tests the store half of revoke directly (not just via the shell wrapper)
         // A previously-trusted folder reports was_trusted=true AND gets an explicit `set_untrusted` persisted, so it is untrusted on reload
-        // DEEPSEEK_BUILD_HOME is isolated so the seed/deny hit a temp store, not the real file
+        // OPEN_BUILD_HOME is isolated so the seed/deny hit a temp store, not the real file
         let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let home = tempfile::tempdir().unwrap();
-        let _env = EnvVarGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+        let _env = EnvVarGuard::set("OPEN_BUILD_HOME", home.path());
         let _sim = simulate_release_build();
         let tmp = repo_tmp();
         let key = workspace_key(tmp.path());
@@ -1111,7 +1111,7 @@ mod tests {
     fn revoke_folder_trust_store_writes_no_deny_for_never_trusted_folder() {
         let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let home = tempfile::tempdir().unwrap();
-        let _env = EnvVarGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+        let _env = EnvVarGuard::set("OPEN_BUILD_HOME", home.path());
         let _sim = simulate_release_build();
         let tmp = repo_tmp();
 
@@ -1130,10 +1130,10 @@ mod tests {
     #[test]
     fn grant_folder_trust_skips_rewrite_when_already_trusted_but_flips_untrust() {
         // Already-trusted grant must not rewrite the store; an explicit untrust record must still persist `--trust`
-        // DEEPSEEK_BUILD_HOME is isolated so the seed hits a temp store, not the real file
+        // OPEN_BUILD_HOME is isolated so the seed hits a temp store, not the real file
         let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let home = tempfile::tempdir().unwrap();
-        let _env = EnvVarGuard::set("DEEPSEEK_BUILD_HOME", home.path());
+        let _env = EnvVarGuard::set("OPEN_BUILD_HOME", home.path());
         let _sim = simulate_release_build();
         let tmp = repo_tmp();
         let key = workspace_key(tmp.path());
@@ -1144,7 +1144,7 @@ mod tests {
             "first grant must persist trust"
         );
 
-        let store_path = TrustStore::default_path().expect("isolated DEEPSEEK_BUILD_HOME");
+        let store_path = TrustStore::default_path().expect("isolated OPEN_BUILD_HOME");
         let after_grant = std::fs::read(&store_path).unwrap();
         // Marker a rewrite would drop.
         let mut marked = after_grant.clone();
@@ -1319,7 +1319,7 @@ mod tests {
             ),
             "publish failure after a missing store is process-local only"
         );
-        let _home = EnvVarGuard::set("DEEPSEEK_BUILD_HOME", &blocker);
+        let _home = EnvVarGuard::set("OPEN_BUILD_HOME", &blocker);
         assert!(
             !TrustStore::load().is_trusted(&key),
             "durable store must stay ungranted when persist is denied"
@@ -1389,7 +1389,7 @@ mod tests {
             }
         ));
         assert_eq!(std::fs::read(&store_path).unwrap(), before);
-        let _home = EnvVarGuard::set("DEEPSEEK_BUILD_HOME", &fixture);
+        let _home = EnvVarGuard::set("OPEN_BUILD_HOME", &fixture);
         assert!(
             !is_trusted_this_process(&key),
             "unread store must not become process-local trusted"

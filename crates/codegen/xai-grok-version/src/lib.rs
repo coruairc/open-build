@@ -6,15 +6,31 @@ use std::sync::OnceLock;
 
 use semver::Version;
 
-pub const TEST_VERSION_ENV: &str = "GROK_TEST_VERSION";
+pub const TEST_VERSION_ENV: &str = "OPEN_BUILD_TEST_VERSION";
 
-pub const VERSION: &str = match option_env!("GROK_VERSION") {
+/// Prefer the new release-stamp variable, falling back to the legacy spelling for one release.
+pub const fn stamped_version(
+    new: Option<&'static str>,
+    legacy: Option<&'static str>,
+) -> Option<&'static str> {
+    match (new, legacy) {
+        (Some(v), _) => Some(v),
+        (None, Some(v)) => Some(v),
+        (None, None) => None,
+    }
+}
+
+const LEGACY_VERSION: Option<&'static str> = option_env!("GROK_VERSION"); // egress-allow: legacy-branding one-release release-stamp fallback
+
+pub const VERSION: &str = match stamped_version(option_env!("OPEN_BUILD_VERSION"), LEGACY_VERSION) {
     Some(v) => v,
     None => env!("CARGO_PKG_VERSION"),
 };
 
-/// The release pipeline always injects `GROK_VERSION`; without it the build is from source.
-pub const IS_DEV_BUILD: bool = option_env!("GROK_VERSION").is_none();
+/// The release pipeline injects `OPEN_BUILD_VERSION` (or the one-release legacy fallback);
+/// without either the build is from source.
+pub const IS_DEV_BUILD: bool =
+    stamped_version(option_env!("OPEN_BUILD_VERSION"), LEGACY_VERSION).is_none();
 
 /// Runtime-injected `"<version> (<shortcommit>)"` string.
 /// Only the release binary stamps the commit in its own build.rs and injects it here at startup, so the lib crates don't recompile on every commit.
@@ -108,5 +124,13 @@ mod tests {
         assert_eq!(full_version(), "first (aaaaaaa)");
         set_full_version("second (bbbbbbb)");
         assert_eq!(full_version(), "first (aaaaaaa)");
+    }
+
+    #[test]
+    fn stamped_version_prefers_new_then_legacy_then_none() {
+        assert_eq!(stamped_version(Some("1.2.3"), None), Some("1.2.3"));
+        assert_eq!(stamped_version(None, Some("0.9.0")), Some("0.9.0"));
+        assert_eq!(stamped_version(Some("1.2.3"), Some("0.9.0")), Some("1.2.3"));
+        assert_eq!(stamped_version(None, None), None);
     }
 }
