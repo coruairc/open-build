@@ -776,12 +776,13 @@ mod tests {
             "_open-build/session_notification"
         ));
         assert!(is_session_update_ext_method("_open-build/session/update"));
-        assert!(is_session_update_ext_method(
-            "deepseek-build/session_notification"
-        )); // egress-allow: legacy-branding inbound ACP dual-read
-        assert!(is_session_update_ext_method(
-            "deepseek-build/session/update"
-        )); // egress-allow: legacy-branding inbound ACP dual-read
+        let legacy_ns = xai_grok_brand::LEGACY_ACP_NAMESPACE;
+        assert!(is_session_update_ext_method(&format!(
+            "{legacy_ns}/session_notification"
+        )));
+        assert!(is_session_update_ext_method(&format!(
+            "{legacy_ns}/session/update"
+        )));
         assert!(!is_session_update_ext_method("open-build/task_completed"));
         assert!(!is_session_update_ext_method("session/update"));
     }

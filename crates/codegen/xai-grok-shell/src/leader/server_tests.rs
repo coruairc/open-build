@@ -24,9 +24,10 @@ fn method_of_normalizes_the_legacy_namespace() {
     let wrapped_new = pv(
         r#"{"method":"_open-build/session_notification","params":{"method":"open-build/session_notification","params":{"update":{"sessionUpdate":"x"}}}}"#,
     );
-    let wrapped_legacy = pv(
-        r#"{"method":"_deepseek-build/session_notification","params":{"method":"deepseek-build/session_notification","params":{"update":{"sessionUpdate":"x"}}}}"#, // egress-allow: legacy-branding inbound namespace normalization
-    );
+    let legacy_ns = xai_grok_brand::LEGACY_ACP_NAMESPACE;
+    let wrapped_legacy = pv(&format!(
+        r#"{{"method":"_{legacy_ns}/session_notification","params":{{"method":"{legacy_ns}/session_notification","params":{{"update":{{"sessionUpdate":"x"}}}}}}}}"#
+    ));
     assert_eq!(
         method_of(&direct_new).as_deref(),
         Some("open-build/session_notification")

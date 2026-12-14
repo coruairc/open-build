@@ -357,7 +357,7 @@ fn is_machine_wide_broadcast_notification(json: &serde_json::Value) -> bool {
 /// The namespaced method a leader payload carries, normalizing the two ext wire forms the gateway produces: direct: `{"method":"open-build/foo", ...}` -> `open-build/foo` wrapped: `{"method":"_open-build/foo","params":{"method":"open-build/foo",...}}` -> `open-build/foo`
 /// Gateway-forwarded ext methods/notifications (`ext_method` / `ext_notification`) arrive WRAPPED. Examples: `ask_user_question`, `exit_plan_mode`, `session_notification`.
 /// A wrapped payload has a top-level `_`-prefixed method with the real method and params nested one level under `params`. Anything that classifies a payload by method name MUST use this: matching the raw top-level `method` misses the wrapped form.
-/// A legacy `deepseek-build/` (or `_deepseek-build/`) prefix is rewritten to the current namespace for classification only; the payload itself is never mutated. // egress-allow: legacy-branding inbound namespace normalization
+/// A legacy namespace prefix (the brand's `LEGACY_ACP_NAMESPACE`, with or without a leading underscore) is rewritten to the current namespace for classification only; the payload itself is never mutated.
 pub(super) fn method_of(json: &serde_json::Value) -> Option<Cow<'_, str>> {
     let top = json.get("method")?.as_str()?;
     let resolved = if let Some(stripped) = top.strip_prefix('_') {

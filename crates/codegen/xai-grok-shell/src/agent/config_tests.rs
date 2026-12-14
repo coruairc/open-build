@@ -7379,27 +7379,30 @@ fn test_model_entry(
 
 /// Only the branded `OPEN_BUILD_SANDBOX` variable selects the startup
 /// profile; the pre-rebrand `GROK_SANDBOX` name is ignored and the earlier
-/// branded `DEEPSEEK_BUILD_SANDBOX` name is a one-release fallback.
+/// branded name derived from `LEGACY_ENV_PREFIX` is a one-release fallback.
 #[test]
 #[serial(sandbox_profile_env)]
 fn sandbox_profile_env_is_branded_only_and_legacy_ignored() {
     let config = SandboxSettingsConfig::default();
+    // Derive the legacy key so the test pins the shared fallback, not a stray literal.
+    let legacy_branded_key: &'static str =
+        Box::leak(xai_grok_brand::legacy_env_var("SANDBOX").into_boxed_str());
     // Legacy internal name alone: resolution falls through to the default.
     {
         let _legacy = EnvGuard::set("GROK_SANDBOX", "strict"); // egress-allow: legacy-branding sandbox ignored
         let _primary = EnvGuard::unset("OPEN_BUILD_SANDBOX");
-        let _legacy_branded = EnvGuard::unset("DEEPSEEK_BUILD_SANDBOX"); // egress-allow: legacy-branding sandbox fallback
+        let _legacy_branded = EnvGuard::unset(legacy_branded_key);
         assert_eq!(config.resolve_profile(None, None).value, "off");
     }
     // Legacy branded name: accepted as a fallback when the primary is absent.
     {
-        let _legacy_branded = EnvGuard::set("DEEPSEEK_BUILD_SANDBOX", "strict"); // egress-allow: legacy-branding sandbox fallback
+        let _legacy_branded = EnvGuard::set(legacy_branded_key, "strict");
         let _primary = EnvGuard::unset("OPEN_BUILD_SANDBOX");
         assert_eq!(config.resolve_profile(None, None).value, "strict");
     }
     // New name wins when both are set.
     {
-        let _legacy_branded = EnvGuard::set("DEEPSEEK_BUILD_SANDBOX", "strict"); // egress-allow: legacy-branding sandbox fallback
+        let _legacy_branded = EnvGuard::set(legacy_branded_key, "strict");
         let _primary = EnvGuard::set("OPEN_BUILD_SANDBOX", "off");
         assert_eq!(config.resolve_profile(None, None).value, "off");
     }
