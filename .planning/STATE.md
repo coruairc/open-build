@@ -5,16 +5,16 @@ milestone_name: Open Build
 current_phase: 8
 current_phase_name: Rename Foundation + Internal GROK_* Codemod
 status: in progress
-stopped_at: "08-01 committed (758e9deb..4b4bb9e6) after review pass-5 PASS_WITH_NOTES; execute 08-02 from the clean tree"
-last_updated: "2026-12-14T18:34:00.000Z"
+stopped_at: "08-03 committed (6a47effa, 848b73bb); 08-01..08-03 complete; next execute 08-04 runtime/internal GROK_* wave"
+last_updated: "2026-12-14T20:15:00.000Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 8 08-01 committed in 8 stage-by-name commits after review pass-5 PASS_WITH_NOTES; next execute 08-02 codemod
-state_head: 6745753f22f978ffc3585936f5d6e19c91315061
+last_activity_desc: Phase 8 08-02 codemod + release identity and 08-03 installers/container/Homebrew committed; next 08-04
+state_head: 848b73bb
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 15
-  completed_plans: 6
+  completed_plans: 8
 ---
 
 # Project State
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 8 (Rename Foundation + Internal GROK_* Codemod) — IN PROGRESS
-Plan: 08-01 of 5 complete (committed after review pass-5 PASS_WITH_NOTES); 08-02..08-05 pending
-Status: Clean-tree ready for 08-02 (codemod runs once from a clean tree)
-Last activity: 2026-12-14 — 08-01 committed in 8 stage-by-name commits
+Plan: 08-01..08-03 complete; 08-04 (runtime/internal GROK_* wave) next, then 08-05
+Status: 08-02 codemod run + release identity and 08-03 distribution committed; 1015 uncommitted codemod paths remain for 08-04/08-05
+Last activity: 2026-12-14 — 08-03 installers/container/Homebrew committed
 
-Progress: [█░░░░░░░░] 08-01 committed; 08-02 next
+Progress: [███░░░░░░] 08-01..08-03 committed; 08-04 next
 
 ## Performance Metrics
 
@@ -119,8 +119,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-14T18:34:00.000Z
-Stopped at: 08-01 committed; execute 08-02 (Wave 2 codemod + binary/release rename) from the clean tree
+Last session: 2026-12-14T20:15:00.000Z
+Stopped at: 08-01..08-03 committed; execute 08-04 (dual-read persisted sessions + internal GROK_* runtime wave) next; 1015 codemod paths remain uncommitted
 Resume file: None
 
 ## Operator Next Steps
