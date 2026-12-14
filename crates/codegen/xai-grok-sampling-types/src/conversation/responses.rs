@@ -25,11 +25,23 @@ pub fn response_to_conversation_items(response: rs::Response) -> Vec<Conversatio
         match item {
             rs::OutputItem::Message(msg) => {
                 for content_part in msg.content {
-                    if let rs::OutputMessageContent::OutputText(text_content) = content_part {
-                        if !content.is_empty() {
-                            content.push('\n');
+                    match content_part {
+                        rs::OutputMessageContent::OutputText(text_content) => {
+                            if !content.is_empty() {
+                                content.push('\n');
+                            }
+                            content.push_str(&text_content.text);
                         }
-                        content.push_str(&text_content.text);
+                        // A refusal is model-authored assistant text, not an absence of
+                        // output. Keeping it makes the turn visible and non-empty, and
+                        // the stream transform reports it as a `Refusal` stop so the
+                        // caller never resamples it (mirrors the Messages backend).
+                        rs::OutputMessageContent::Refusal(refusal_content) => {
+                            if !content.is_empty() {
+                                content.push('\n');
+                            }
+                            content.push_str(&refusal_content.refusal);
+                        }
                     }
                 }
             }

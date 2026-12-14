@@ -10,6 +10,17 @@ fn messages_test_request(reasoning_effort: Option<crate::ReasoningEffort>) -> Co
     }
 }
 
+fn thinking_blocks(json: &serde_json::Value) -> Vec<&serde_json::Value> {
+    json.get("messages")
+        .and_then(|m| m.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|message| message.get("content").and_then(|c| c.as_array()))
+        .flatten()
+        .filter(|block| block.get("type").and_then(|t| t.as_str()) == Some("thinking"))
+        .collect()
+}
+
 #[test]
 fn json_schema_and_reasoning_effort_are_orthogonal_in_output_config() {
     let schema = serde_json::json!({
@@ -216,12 +227,14 @@ fn test_messages_request_cache_breakpoint_marks_an_image_tip() {
 
 #[test]
 fn test_messages_request_cache_breakpoint_skips_thinking() {
-    let req = ConversationRequest::from_items(vec![
+    let mut req = ConversationRequest::from_items(vec![
         ConversationItem::user("Fix the bug"),
-        ConversationItem::Reasoning(synthesized_reasoning_item("weighing options")),
+        // A replayable thinking block needs the thinking config and a signature.
+        reasoning_sibling("", "weighing options", Some("sig-abc")),
         ConversationItem::assistant("Fixed it."),
     ])
     .with_model("messages-compatible-model");
+    req.reasoning_effort = Some(crate::ReasoningEffort::High);
 
     let json = serde_json::to_value(build_messages_request(&req)).unwrap();
     let Some(asst) = json
@@ -241,6 +254,144 @@ fn test_messages_request_cache_breakpoint_skips_thinking() {
         .expect("reasoning should emit a thinking block");
     assert!(thinking.get("cache_control").is_none(), "{json:#}");
     assert_eq!(marker_on_last_block(asst), Some("ephemeral"), "{json:#}",);
+}
+
+/// Reasoning replayed without a top-level thinking config is rejected by the
+/// Messages API, so the main converter strips it exactly like the side-call predicate.
+#[test]
+fn reasoning_stripped_without_thinking_config() {
+    for effort in [
+        None,
+        Some(crate::ReasoningEffort::None),
+        Some(crate::ReasoningEffort::Minimal),
+    ] {
+        let req = ConversationRequest {
+            items: vec![
+                ConversationItem::user("Fix the bug"),
+                reasoning_sibling("", "weighing options", Some("sig-abc")),
+                ConversationItem::assistant("Fixed it."),
+            ],
+            model: Some("messages-compatible-model".to_string()),
+            reasoning_effort: effort,
+            ..Default::default()
+        };
+        let json = serde_json::to_value(build_messages_request(&req)).unwrap();
+        assert!(
+            thinking_blocks(&json).is_empty(),
+            "effort {effort:?} has no thinking config, so no thinking block may be replayed: {json:#}"
+        );
+    }
+}
+
+/// With thinking active, a Messages-shaped reasoning item replays as a signed
+/// thinking block carrying its text and encrypted signature.
+#[test]
+fn reasoning_replays_as_thinking_with_signature() {
+    let req = ConversationRequest {
+        items: vec![
+            ConversationItem::user("Fix the bug"),
+            reasoning_sibling("", "weighing options", Some("sig-abc")),
+            ConversationItem::assistant("Fixed it."),
+        ],
+        model: Some("messages-compatible-model".to_string()),
+        reasoning_effort: Some(crate::ReasoningEffort::High),
+        ..Default::default()
+    };
+    let json = serde_json::to_value(build_messages_request(&req)).unwrap();
+    let blocks = thinking_blocks(&json);
+    let [thinking] = blocks.as_slice() else {
+        panic!("expected exactly one thinking block: {json:#}");
+    };
+    assert_eq!(
+        thinking.get("thinking").and_then(|v| v.as_str()),
+        Some("weighing options"),
+        "{json:#}"
+    );
+    assert_eq!(
+        thinking.get("signature").and_then(|v| v.as_str()),
+        Some("sig-abc"),
+        "{json:#}"
+    );
+}
+
+/// Reasoning produced by another backend must not cross over when the session
+/// switches backends: its non-empty wire id marks a Responses item, and its opaque
+/// blob is not a Messages thinking signature.
+#[test]
+fn foreign_backend_reasoning_dropped_on_messages() {
+    let req = ConversationRequest {
+        items: vec![
+            ConversationItem::user("Fix the bug"),
+            reasoning_sibling("rs_resp_123", "responses summary", Some("tco_opaque_blob")),
+            ConversationItem::assistant("Fixed it."),
+        ],
+        model: Some("messages-compatible-model".to_string()),
+        reasoning_effort: Some(crate::ReasoningEffort::High),
+        ..Default::default()
+    };
+    let json = serde_json::to_value(build_messages_request(&req)).unwrap();
+    assert!(
+        thinking_blocks(&json).is_empty(),
+        "a Responses reasoning item must not become a Messages thinking block: {json:#}"
+    );
+}
+
+/// Chat reasoning carries no signature; it cannot be replayed as a thinking block
+/// even while thinking is active.
+#[test]
+fn unsigned_reasoning_dropped_on_messages() {
+    let req = ConversationRequest {
+        items: vec![
+            ConversationItem::user("Fix the bug"),
+            reasoning_sibling("", "plain text reasoning", None),
+            ConversationItem::assistant("Fixed it."),
+        ],
+        model: Some("messages-compatible-model".to_string()),
+        reasoning_effort: Some(crate::ReasoningEffort::High),
+        ..Default::default()
+    };
+    let json = serde_json::to_value(build_messages_request(&req)).unwrap();
+    assert!(
+        thinking_blocks(&json).is_empty(),
+        "unsigned reasoning must not be replayed as a thinking block: {json:#}"
+    );
+}
+
+/// A dropped reasoning sibling emits nothing, so it must not change how the
+/// surrounding tool result and assistant messages are grouped. This pins the
+/// converter's ordering invariant: pending tool results are flushed by the next
+/// item that emits, whether or not the dropped item flushes first.
+#[test]
+fn dropped_reasoning_does_not_change_message_grouping() {
+    let items_without = vec![
+        ConversationItem::user("Fix the bug"),
+        ConversationItem::assistant_tool_calls(vec![ToolCall {
+            id: "call_1".into(),
+            name: "read_file".to_string(),
+            arguments: "{}".into(),
+        }]),
+        ConversationItem::tool_result("call_1", "file contents"),
+        ConversationItem::assistant("Fixed it."),
+    ];
+    let mut items_with = items_without.clone();
+    items_with.insert(
+        3,
+        reasoning_sibling("rs_resp_123", "foreign summary", Some("tco_opaque_blob")),
+    );
+
+    let request = |items| ConversationRequest {
+        items,
+        model: Some("messages-compatible-model".to_string()),
+        reasoning_effort: Some(crate::ReasoningEffort::High),
+        ..Default::default()
+    };
+    let without = serde_json::to_value(build_messages_request(&request(items_without))).unwrap();
+    let with = serde_json::to_value(build_messages_request(&request(items_with))).unwrap();
+    assert_eq!(
+        without.get("messages"),
+        with.get("messages"),
+        "a dropped Reasoning item must not change message grouping: with={with:#}, without={without:#}"
+    );
 }
 
 #[test]

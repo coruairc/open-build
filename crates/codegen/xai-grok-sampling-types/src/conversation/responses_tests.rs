@@ -1238,6 +1238,130 @@ fn responses_api_conversion_preserves_model_fingerprint() {
     });
 }
 
+/// A refusal content part is assistant-authored text, not an absence of output:
+/// the neutral conversion must carry it so the turn is non-empty and visible.
+#[test]
+fn response_refusal_content_becomes_assistant_text() {
+    let response = rs::Response {
+        background: None,
+        billing: None,
+        conversation: None,
+        created_at: 0,
+        completed_at: None,
+        error: None,
+        id: "resp_refusal".to_string(),
+        incomplete_details: None,
+        instructions: None,
+        max_output_tokens: None,
+        metadata: None,
+        model: "responses-compatible-model".to_string(),
+        object: "response".to_string(),
+        output: vec![rs::OutputItem::Message(rs::OutputMessage {
+            content: vec![rs::OutputMessageContent::Refusal(rs::RefusalContent {
+                refusal: "I can't help with that.".to_string(),
+            })],
+            id: "msg_refusal".to_string(),
+            role: rs::AssistantRole::Assistant,
+            status: rs::OutputStatus::Completed,
+        })],
+        parallel_tool_calls: None,
+        previous_response_id: None,
+        prompt: None,
+        prompt_cache_key: None,
+        prompt_cache_retention: None,
+        reasoning: None,
+        safety_identifier: None,
+        service_tier: None,
+        status: rs::Status::Completed,
+        temperature: None,
+        text: None,
+        tool_choice: None,
+        tools: None,
+        top_logprobs: None,
+        top_p: None,
+        truncation: None,
+        usage: None,
+    };
+
+    let items = response_to_conversation_items(response);
+    let assistant = items
+        .iter()
+        .rev()
+        .find_map(|item| match item {
+            ConversationItem::Assistant(assistant) => Some(assistant),
+            _ => None,
+        })
+        .expect("response produces a trailing Assistant");
+    assert_eq!(assistant.content.as_ref(), "I can't help with that.");
+}
+
+/// A turn whose only output is an opaque (unmodeled) Responses item is real model
+/// output: classifying it empty would resample away the retained payload.
+#[test]
+fn empty_reason_treats_opaque_output_item_as_output() {
+    let response = ConversationResponse {
+        items: vec![
+            ConversationItem::OpaqueOutputItem {
+                backend: crate::ApiBackend::Responses,
+                item: serde_json::json!({"type": "future_output_item", "id": "foi_1"}),
+            },
+            ConversationItem::Assistant(AssistantItem {
+                content: String::new().into(),
+                tool_calls: Vec::new(),
+                model_id: None,
+                model_fingerprint: None,
+                reasoning_effort: None,
+            }),
+        ],
+        stop_reason: Some(StopReason::Stop),
+        usage: None,
+        cost_usd_ticks: None,
+        message_chunks_emitted: 0,
+        doom_loop_signals: Vec::new(),
+        stop_message: None,
+        message_id: None,
+        raw_stop_reason: None,
+        stop_sequence: None,
+    };
+    assert!(
+        response.empty_reason().is_none(),
+        "an opaque output item must count as output"
+    );
+    assert!(!response.is_empty());
+}
+
+/// A turn whose only output is a backend-executed tool call is real model
+/// output: classifying it empty would resample away the backend result.
+#[test]
+fn empty_reason_treats_backend_tool_call_as_output() {
+    let response = ConversationResponse {
+        items: vec![ConversationItem::BackendToolCall(BackendToolCallItem {
+            kind: BackendToolKind::WebSearch(rs::WebSearchToolCall {
+                id: "ws_only".to_string(),
+                status: rs::WebSearchToolCallStatus::Completed,
+                action: rs::WebSearchToolCallAction::Search(rs::WebSearchActionSearch {
+                    query: "only".to_string(),
+                    sources: Some(vec![]),
+                }),
+            }),
+        })],
+        stop_reason: Some(StopReason::Stop),
+        usage: None,
+        cost_usd_ticks: None,
+        message_chunks_emitted: 0,
+        doom_loop_signals: Vec::new(),
+        stop_message: None,
+        message_id: None,
+        raw_stop_reason: None,
+        stop_sequence: None,
+    };
+    assert!(
+        response.empty_reason().is_none(),
+        "a backend tool call must count as output"
+    );
+    assert!(!response.is_empty());
+}
+
 #[test]
 fn empty_reason_reasoning_only() {
     // A response with a Reasoning sibling but empty Assistant content is classified as ReasoningOnly so the retry logic resamples

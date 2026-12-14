@@ -164,6 +164,17 @@ pub fn build_messages_request(req: &ConversationRequest) -> crate::messages::Mes
         }
     };
 
+    // The Messages converter only sends `thinking` when an effort maps to the API.
+    // That same mapping gates replaying thinking blocks from history: without a
+    // top-level thinking config the API rejects them, which is why the side-call
+    // path strips reasoning (`should_strip_side_call_reasoning`). It also decides
+    // whether forced tool choices must downgrade.
+    let effort = req
+        .reasoning_effort
+        .and_then(|e| e.to_messages_api())
+        .map(|s| s.to_string());
+    let thinking_enabled = effort.is_some();
+
     for item in &req.items {
         match item {
             ConversationItem::System(s) => {
@@ -256,21 +267,28 @@ pub fn build_messages_request(req: &ConversationRequest) -> crate::messages::Mes
             }
             // A Responses-only opaque item has no Messages equivalent; drop it.
             ConversationItem::OpaqueOutputItem { .. } => {}
-            // `tco_*` blobs carry only `signature`; real reasoning sets `thinking`
+            // Thinking blocks are only legal while a top-level thinking config is
+            // active; without one the API rejects the replayed history.
             ConversationItem::Reasoning(r) => {
+                if !thinking_enabled {
+                    continue;
+                }
+                // `Reasoning` carries no producing-backend tag. The Messages producer
+                // leaves `id` empty and `content` unset; a Responses wire item keeps
+                // its `rs_*`/`tco_*` id and `content`, so replaying it here would send
+                // a foreign opaque blob as a thinking signature. Drop it on backend
+                // switch. An unsigned item (Chat reasoning) is not a replayable
+                // thinking block either.
+                let signature = r.encrypted_content.as_deref().unwrap_or_default();
+                if !r.id.is_empty() || r.content.is_some() || signature.is_empty() {
+                    continue;
+                }
                 flush_tool_results(&mut pending_tool_results, &mut messages);
                 let thinking = reasoning_item_text(r);
-                let signature = r
-                    .encrypted_content
-                    .as_deref()
-                    .map(str::to_owned)
-                    .unwrap_or_default();
-                if !thinking.is_empty() || !signature.is_empty() {
-                    pending_assistant.push(ContentBlock::Thinking {
-                        thinking,
-                        signature,
-                    });
-                }
+                pending_assistant.push(ContentBlock::Thinking {
+                    thinking,
+                    signature: signature.to_owned(),
+                });
             }
         }
     }
@@ -304,14 +322,6 @@ pub fn build_messages_request(req: &ConversationRequest) -> crate::messages::Mes
                 .collect(),
         )
     };
-
-    // The Messages converter only sends `thinking` when an effort maps to the API,
-    // so that mapping decides whether forced tool choices must downgrade.
-    let effort = req
-        .reasoning_effort
-        .and_then(|e| e.to_messages_api())
-        .map(|s| s.to_string());
-    let thinking_enabled = effort.is_some();
 
     // The API rejects forced (`any`/named) tool choices while thinking is active;
     // mirror the Chat converter and downgrade them to `auto`.

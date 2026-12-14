@@ -968,9 +968,27 @@ impl ConversationResponse {
 
     /// Classify why the response is empty, if it is.
     ///
-    /// Returns `Some(reason)` when the response has no visible content and no tool calls (the conditions that trigger resampling).
+    /// Returns `Some(reason)` when the response has no visible content, no client
+    /// tool calls, no backend tool output, and no retained opaque item (the
+    /// conditions that trigger resampling).
     pub fn empty_reason(&self) -> Option<crate::error::EmptyReason> {
         use crate::error::EmptyReason;
+        // An opaque output item is real model output (a Responses item type this client
+        // does not model). Counting the turn as empty would resample it and discard the
+        // retained payload, so it is output.
+        if self
+            .items
+            .iter()
+            .any(|item| matches!(item, ConversationItem::OpaqueOutputItem { .. }))
+        {
+            return None;
+        }
+        // Backend-executed tool calls (web/X search, code interpreter) are real
+        // output produced by this turn. Resampling an assistant-less turn would
+        // discard the backend result even though there is nothing to display.
+        if self.backend_tool_items().next().is_some() {
+            return None;
+        }
         let Some(a) = self.assistant() else {
             return Some(EmptyReason::NoVisibleContent);
         };
