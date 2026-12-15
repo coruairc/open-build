@@ -1018,7 +1018,7 @@ mod tests {
         let msg: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
         assert_eq!(
             msg.get("method").and_then(|v| v.as_str()),
-            Some("_deepseek-build/internal/reload_models"),
+            Some("_open-build/internal/reload_models"),
             "wire method must carry the `_` ext prefix or the ACP decoder \
              rejects it with method_not_found"
         );
@@ -1047,7 +1047,7 @@ mod tests {
         let msg: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
         assert_eq!(
             msg.get("method").and_then(|v| v.as_str()),
-            Some("_deepseek-build/internal/auth_cleared")
+            Some("_open-build/internal/auth_cleared")
         );
     }
     #[tokio::test]

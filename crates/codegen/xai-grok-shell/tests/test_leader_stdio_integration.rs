@@ -1685,7 +1685,7 @@ async fn test_session_ownership_cleanup_on_disconnect() {
     let eviction_json: serde_json::Value = serde_json::from_str(&eviction).unwrap();
     assert_eq!(
         eviction_json["method"],
-        "_deepseek-build/internal/evict_sessions"
+        "_open-build/internal/evict_sessions"
     );
 
     // Connect a NEW client; the server should still be running
@@ -3019,10 +3019,7 @@ async fn test_sever_mid_rpc_orphans_response_and_replay_recovers() {
     // The eviction notification on the agent channel is the deterministic signal that the server processed the disconnect
     let evict = acp_rx.recv().await.unwrap();
     let evict_json: serde_json::Value = serde_json::from_str(&evict).unwrap();
-    assert_eq!(
-        evict_json["method"],
-        "_deepseek-build/internal/evict_sessions"
-    );
+    assert_eq!(evict_json["method"], "_open-build/internal/evict_sessions");
 
     // The agent completes the turn anyway: durable terminal notification plus the RPC response addressed to the dead client
     response_tx

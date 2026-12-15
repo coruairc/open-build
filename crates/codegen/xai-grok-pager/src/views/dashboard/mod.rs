@@ -121,15 +121,15 @@ mod tests {
         unsafe { std::env::remove_var("OPEN_BUILD_AGENT_DASHBOARD") };
     }
 
-    /// The pre-rebrand `OPEN_BUILD_AGENT_DASHBOARD` name is ignored: only the
-    /// branded variable can turn the dashboard off.
+    /// The retired pre-rebrand name is ignored: only the branded variable can
+    /// turn the dashboard off.
     #[serial_test::serial(OPEN_BUILD_AGENT_DASHBOARD)]
     #[test]
     fn legacy_agent_dashboard_env_is_ignored() {
         // SAFETY: see above.
-        unsafe { std::env::set_var("OPEN_BUILD_AGENT_DASHBOARD", "0") };
+        unsafe { std::env::set_var("GROK_AGENT_DASHBOARD", "0") }; // egress-allow: legacy-branding retired env ignored
         let with_legacy = dashboard_enabled();
-        unsafe { std::env::remove_var("OPEN_BUILD_AGENT_DASHBOARD") };
+        unsafe { std::env::remove_var("GROK_AGENT_DASHBOARD") }; // egress-allow: legacy-branding retired env ignored
         assert_eq!(
             with_legacy,
             dashboard_enabled(),

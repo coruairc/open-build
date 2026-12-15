@@ -181,7 +181,7 @@ PROTECT_RE='egress-allow:.*(?:legacy|LEGACY)|LEGACY_TOKENS|legacy-branding|legac
 # shellcheck disable=SC2089
 PROTECT_LITERAL_RE='\.deepseek-build(?![A-Za-z0-9_-])|\.deepseek(?![A-Za-z0-9_.-])|(?<![A-Za-z0-9_])DEEPSEEK_BUILD_(?:API_KEY|AUTH|DEPLOYMENT_KEY|TRACE_UPLOAD_CREDENTIALS_FILE|CONFIG(?:_PATH)?|CLI_CHAT_PROXY_BASE_URL|MODELS_BASE_URL|MODELS_LIST_URL|FEEDBACK_ENABLED|HOME)(?![A-Za-z0-9_])|(?<=["\x27])DEEPSEEK_BUILD(?=["\x27])|(?<=["\x27])deepseek-build(?=["\x27])|(?<![A-Za-z0-9_-])deepseek-build/session/(?:update|close)|/etc/deepseek-build'
 # shellcheck disable=SC2089
-PROTECT_TOKEN_RE='(?<![A-Za-z0-9_])(?:GROK_HOME|GROK_SANDBOX|GROK_API_KEY|GROK_CODE_XAI_API_KEY|GROK_AUTH_PATH|GROK_EXTRA_AUTH_KEY|GROK_MANAGED_CONFIG|GROK_TRACE_UPLOAD|GROK_VERSION|_deepseek-build|deepseek-build/session/close|DEEPSEEK_BUILD_AUTH|DEEPSEEK_BUILD_API_KEY)(?![A-Za-z0-9_])'
+PROTECT_TOKEN_RE='(?<![A-Za-z0-9_])(?:GROK_HOME|GROK_SANDBOX|GROK_API_KEY|GROK_CODE_XAI_API_KEY|GROK_AUTH_PATH|GROK_AGENT_DASHBOARD|GROK_EXTRA_AUTH_KEY|GROK_MANAGED_CONFIG|GROK_TRACE_UPLOAD|GROK_VERSION|_deepseek-build|deepseek-build/session/close|DEEPSEEK_BUILD_AUTH|DEEPSEEK_BUILD_API_KEY)(?![A-Za-z0-9_])'
 # shellcheck disable=SC2090
 export PROTECT_RE PROTECT_LITERAL_RE PROTECT_TOKEN_RE
 
@@ -576,6 +576,11 @@ case "$MODE" in
         _expect_rewrite 'exact legacy token is kept' \
             'let u = std::env::var("GROK_MANAGED_CONFIG");' \
             'let u = std::env::var("GROK_MANAGED_CONFIG");'
+        # The retired dashboard env name is kept for the negative test that
+        # proves the branded-only reader ignores it.
+        _expect_rewrite 'retired dashboard env token is kept' \
+            'unsafe { std::env::set_var("GROK_AGENT_DASHBOARD", "0") };' \
+            'unsafe { std::env::set_var("GROK_AGENT_DASHBOARD", "0") };'
         # A set/remove pair is one contract: both lines move together.
         _expect_rewrite 'set_var half of a home pair is renamed' \
             'std::env::set_var("DEEPSEEK_BUILD_HOME", p);' \

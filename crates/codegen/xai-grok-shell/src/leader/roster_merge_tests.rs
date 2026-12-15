@@ -429,7 +429,7 @@ fn changed_notification_is_machine_wide_broadcast_shape() {
     assert_eq!(Some(&json!("2.0")), json.get("jsonrpc"));
     assert!(json.get("id").is_none());
     assert_eq!(
-        Some(&json!("_deepseek-build/sessions/changed")),
+        Some(&json!("_open-build/sessions/changed")),
         json.get("method")
     );
     assert!(json.pointer("/params/sessionId").is_none());
