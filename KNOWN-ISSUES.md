@@ -1,12 +1,23 @@
-# KNOWN ISSUES — deepseek-build
+# KNOWN ISSUES — open-build
 
 Honest list of what is incomplete or broken at this revision. Nothing here is
 hidden behind a "temporary" flag; where code remains it is called out. Claims are
-against `main` at the Phase 6 freeze (2026-12-11; see
-`.planning/phases/06-documentation-truth-freeze/06-FREEZE.md`). The test state is
-last recorded 2026-12-11, with the frozen-tree gate green (310 == 221 + 89 under
-`SHELL=/bin/bash`; the checked-in expected counts were refreshed 2026-11-26);
-the distribution, container and Windows notes were refreshed 2026-12-11.
+against branch `open-build` at the Phase 8 close (2026-12-15; see
+`.planning/phases/08-rename-foundation-internal-grok-codemod/08-VERIFICATION.md`).
+The test state is last recorded 2026-12-15, with the rename-tree gate green
+(314 == 225 + 89 under `SHELL=/bin/bash`; the checked-in expected counts were
+refreshed at `ebabcd4a`); the distribution, container and Windows notes were
+refreshed 2026-12-11. Static tools installed 2026-12-15 (shellcheck 0.12.0,
+actionlint 1.7.12, cargo-deny 0.22.3 — `bans/licenses/sources` ok): shellcheck
+over `install.sh` + `scripts/*.sh` reports one pre-existing warning (SC2337
+`smoke-test.sh:90`) and three info notes (trap-invoked `cleanup()` functions);
+actionlint reports 12 pre-existing SC2337 warnings in `release.yml` embedded
+`grep -q` pipelines; until they are repaired (Phase 14 plan 1)
+`scripts/check-release-pipeline.sh` exits non-zero at its actionlint step — its
+stale tally pins (21/21, 72/72) were corrected to 22/22 and 80/80 on
+2026-12-15. `dash` is unavailable via
+brew (needs an ncurses source build); `dash -n` stays NOT RUN, substituted by
+`shellcheck --shell=sh`.
 
 ## Build & tests
 

@@ -16,7 +16,7 @@ Last updated: 2026-12-15.
 | D2 | **Phase 1 rename scope = user-facing surface only.** Rename binary, config dir, env prefix, and all user-visible strings. Leave internal `xai-grok-*` crate/package names unchanged for now. | Lower risk, smaller diff. A full internal crate rename may come later. |
 | D3 | **Auto-update removed entirely.** No update check, no binary download. | Reduces egress; personal tool. |
 | D4 | **Drop `web_search`; keep `web_fetch`, permission-gated (ask).** | `web_search` is xAI-hosted. |
-| D5 | **Provider backend = `ChatCompletions` only.** Remove `Responses` and `Messages` backends and wiring. | DeepSeek and custom OpenAI-compatible hosts use Chat Completions. |
+| D5 | **Provider backend = `ChatCompletions` only.** Remove `Responses` and `Messages` backends and wiring. **Amended (v0.2.0, executed 2026-12-14):** Phase 7 restored the native Anthropic Messages and OpenAI Responses backends behind the adapter seam; `ApiBackend` again has three variants. The ChatCompletions-only deletion is reversed for this milestone (see `.planning/STATE.md` locked decisions and the Phase 7 verification). | DeepSeek and custom OpenAI-compatible hosts use Chat Completions; v0.2.0 goes provider-agnostic. |
 | D6 | **Delete, never disable,** all data-exfiltration / telemetry / remote-control code. | User requirement. |
 | D7 | **Keep upstream licensing.** Keep `LICENSE` and all NOTICE/attribution files. Do not relicense upstream files. Add a `NOTICE` attribution to `xai-org/grok-build` (Apache-2.0). | Apache-2.0 §4 obligations. |
 | D8 | **Toolchain = Rust 1.94.0 via rustup. Do not bump.** | Repo `rust-toolchain.toml` pins it. |

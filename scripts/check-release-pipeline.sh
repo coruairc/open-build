@@ -62,7 +62,7 @@ shellcheck --shell=sh \
 say "3/6 release-workflow structure checker (plus the macOS artifact fixture)"
 capture "release-workflow checker" python3 scripts/check-release-workflow.py
 printf '%s\n' "$CAP_OUT"
-expect "release-workflow checker" "$CAP_OUT" "release-workflow: 21/21 assertions PASS"
+expect "release-workflow checker" "$CAP_OUT" "release-workflow: 22/22 assertions PASS"
 expect "macOS artifact fixture" "$CAP_OUT" "artifact-step fixture: 5/5 PASS"
 
 say "4/6 image tag-list guard fixture"
@@ -78,6 +78,6 @@ expect "tag-shape checker" "$CAP_OUT" "tag-shape: 17/17 assertions PASS"
 say "6/6 installer harness (loopback fake release tree)"
 capture "installer harness" sh scripts/test-install.sh
 printf '%s\n' "$CAP_OUT" | tail -n 1
-expect "installer harness" "$CAP_OUT" "ALL PASS (72/72 assertions)"
+expect "installer harness" "$CAP_OUT" "ALL PASS (80/80 assertions)"
 
 say "release-pipeline: all gates PASS"

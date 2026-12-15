@@ -9,13 +9,14 @@ or observable state.
 - **Live checks (§3) and installer/container/release (§5):** another ~25–40
   minutes; §3 needs a real key, §5 does not.
 
-> Status (2026-12-11): the checked-in `scripts/test-gate.expected` carries the
+> Status (2026-12-15): the checked-in `scripts/test-gate.expected` carries the
 > counts from the last full green gate — exit 0, step 1 (workspace) PASS, step 2
-> (`config-docs`) PASS, leak scan PASS; `results=310`, `binaries=221`,
-> `doctests=89` (refreshed from a green run at `e79aef5b`, `be923015`). The final
-> tree was re-gated for the freeze (06-05 Task 2) under `SHELL=/bin/bash`:
-> **GATE PASS**, `results=310 == binaries=221 + doctests=89`, both steps and the
-> leak scan PASS (step 1 32,019 passed / 0 failed / 389 ignored; step 2 6,214 /
+> (`config-docs`) PASS, leak scan PASS; `results=314`, `binaries=225`,
+> `doctests=89` (refreshed from the green Phase-8 rename-tree run at `ebabcd4a`,
+> re-stamped at `d5bb2744`). The prior freeze-era record (2026-12-11, 06-05
+> Task 2, under `SHELL=/bin/bash`) was **GATE PASS** with `results=310 ==
+> binaries=221 + doctests=89` (step 1 32,019 passed / 0 failed / 389 ignored;
+> step 2 6,214 /
 > 0 / 4). The same gate under the ambient `zsh` fails exactly two shell-dependent
 > tests — use bash for the gate (see [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md)).
 > The earlier 2026-11-23 run (308/219/89) stays under
@@ -113,7 +114,7 @@ Launch the binary and approve tool calls as prompted.
 
 | # | Run | Expect |
 |---|-----|--------|
-| 29 | `sh scripts/test-install.sh` | `ALL PASS (72/72 assertions)`, exit 0. Builds a fake release tree and serves it on 127.0.0.1; covers success, latest-resolution, checksum mismatch (installs nothing), unsupported OS, tarball 404, uninstall (incl. the `ob` shortcut and deprecated `dsb` alias), rerun-update, unwritable dir, and pre-existing/foreign `ob`/`dsb` files or symlinks. No network beyond loopback. |
+| 29 | `sh scripts/test-install.sh` | `ALL PASS (80/80 assertions)`, exit 0. Builds a fake release tree and serves it on 127.0.0.1; covers success, latest-resolution, checksum mismatch (installs nothing), unsupported OS, tarball 404, uninstall (incl. the `ob` shortcut and deprecated `dsb` alias), rerun-update, unwritable dir, pre-existing/foreign `ob`/`dsb` files or symlinks, and the exact-ownership cases (suffix-impostor symlink, symlink-to-directory shortcut). No network beyond loopback. |
 | 30 | Container — published image: the CI-built `ghcr.io/coruairc/open-build` image from `v0.1.0-proof1` was pulled by index digest `sha256:8f5c484e…` and run on 2026-11-26 (registry facts and the in-image turn are in `docs/evidence/04-distribution-proof/`). It is `debian:bookworm-slim`, runs as uid 1000, and `ENTRYPOINT`s `open-build` with licenses in `/usr/share/doc/open-build/`; it ships **no `bubblewrap`**. To rebuild locally: `docker buildx build --platform linux/amd64 -f docker/Dockerfile -t open-build:test <ctx>`, where `<ctx>` is staged from the release tarballs | `docker run --rm ghcr.io/…@sha256:8f5c484e… --version` prints `open-build 0.1.0-proof1 (b14d28eb2bc7)`; a headless turn with `--permission-mode auto` runs a shell command and returns `estimated_cost_usd` |
 | 31 | Container — local smoke (`docker/Dockerfile.localtest`): stage a directory with your built binary copied as `open-build`, plus `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` and a `README.txt`, then `docker build -f docker/Dockerfile.localtest -t open-build:localtest .` — **NOT YET EXERCISED** | `docker run --rm open-build:localtest --version` works; `docker run -it --rm -e DEEPSEEK_API_KEY -v "$PWD":/work open-build:localtest` starts the TUI |
 | 32 | Release proof — **EXERCISED** on `v0.1.0-proof1` (run 45724842211, 7/7 jobs, 2026-11-26) | all four native builds succeeded; each tarball has `open-build` + `LICENSE` + `NOTICE` + `THIRD-PARTY-NOTICES` + `README.txt` at top level; `SHA256SUMS` lists all four; the pre-release has six assets (four tarballs + `SHA256SUMS` + `install.sh`); the pinned installer prints `0.1.0-proof1 (b14d28eb2bc7)`. Evidence: `docs/evidence/04-distribution-proof/`. `v0.0.1-rc4` and `rc5` are published prereleases from the same workflow (`v0.0.1-rc2`/`rc3` exist as tags without releases; `rc1` was the deleted dry-run tag) |
