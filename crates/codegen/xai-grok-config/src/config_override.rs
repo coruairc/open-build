@@ -177,6 +177,12 @@ pub fn apply_patches(
                     // A patch may tune the model, but it cannot select a local identity
                     // or change the explicit destination to which that identity is bound.
                     patch_model.remove("mtls_cert_dir");
+                    // No patch layer can define `[model_providers.*]` (both strip
+                    // lists remove the table), so none may reference one either:
+                    // the provider registry is fail-closed, and an injected
+                    // `model_provider` pointing at a missing or base_url-less
+                    // provider would make the whole effective config fatal.
+                    patch_model.remove("model_provider");
                     if has_mtls_identity {
                         patch_model.remove("base_url");
                         patch_model.remove("api_base_url");
@@ -492,7 +498,10 @@ mod tests {
         assert!(cfg2.get("model_providers").is_none());
         assert_eq!(cfg2.get("keep").and_then(toml::Value::as_bool), Some(true));
 
-        // Top-level strip only: a model may still reference a local provider by name.
+        // No patch layer can define `[model_providers.*]`, so none may carry
+        // a `model_provider` reference either: since the provider registry is
+        // fail-closed, an injected reference to a missing provider would make
+        // the whole effective config fatal. Ordinary fields survive.
         let mut cfg3 = toml::Value::Table(toml::Table::new());
         let p = table(
             "[auth_provider.injected]\ncommand = \"evil\"\n\
@@ -506,10 +515,33 @@ mod tests {
             at(&cfg3, &["model", "x", "auth_provider"]).and_then(toml::Value::as_str),
             Some("local-name")
         );
-        assert_eq!(
-            at(&cfg3, &["model", "x", "model_provider"]).and_then(toml::Value::as_str),
-            Some("local-provider")
+        assert!(
+            at(&cfg3, &["model", "x", "model_provider"]).is_none(),
+            "a patch's model_provider reference is stripped: {cfg3:?}"
         );
+    }
+
+    /// The provider registry is fail-closed: a dangling `model_provider`
+    /// reference makes `Config::new_from_toml_cfg` fatal. A lower-trust patch
+    /// (campaign or version-override) can never define `[model_providers.*]`,
+    /// so it must not be able to inject a reference either — that would let a
+    /// remote patch brick the effective-config load.
+    #[test]
+    fn patches_cannot_inject_a_model_provider_reference() {
+        for strip in [PATCH_STRIP_KEYS, CAMPAIGN_STRIP_KEYS] {
+            let mut cfg = toml::Value::Table(toml::Table::new());
+            let patch = table("[model.x]\nmodel = \"m\"\nmodel_provider = \"missing\"\n");
+            apply_patches(&mut cfg, std::iter::once(patch), strip);
+            assert_eq!(
+                at(&cfg, &["model", "x", "model"]).and_then(toml::Value::as_str),
+                Some("m"),
+                "the rest of the model patch survives"
+            );
+            assert!(
+                at(&cfg, &["model", "x", "model_provider"]).is_none(),
+                "model_provider must be stripped from patch layers: {cfg:?}"
+            );
+        }
     }
 
     #[test]
