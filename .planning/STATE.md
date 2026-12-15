@@ -5,11 +5,11 @@ milestone_name: Open Build
 current_phase: 8
 current_phase_name: Rename Foundation + Internal GROK_* Codemod
 status: in progress
-stopped_at: "Paused at 8/5: 08-05 mostly committed (HEAD 42e45c87); full gate step 1 failed ~6 stale rename expectations, rerun/fix gate, commit expected + 08-05 summary, then apply 08-02/08-03 review cleanup warnings"
-last_updated: "2026-12-14T21:44:32.708Z"
-last_activity: 2026-12-14
-last_activity_desc: Phase 8 08-02 codemod + release identity and 08-03 installers/container/Homebrew committed; next 08-04
-state_head: 42e45c877a309341b0fbe1d983d80f114b41a727
+stopped_at: "Resumed 2026-12-15; finishing 08-05 Task 3: fix ~6 stale gate expectations, green full gate, refresh expected, summary, then 08-02/08-03 cleanup warnings"
+last_updated: "2026-12-15T11:43:30Z"
+last_activity: 2026-12-15
+last_activity_desc: Resumed Phase 8 from checkpoint; full-gate enumeration running for 08-05 Task 3
+state_head: 472e2bc7a53f9facb15eafabc89b6a3bf601c332
 progress:
   total_phases: 8
   completed_phases: 1
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 8 (Rename Foundation + Internal GROK_* Codemod) — IN PROGRESS
-Plan: 08-01..08-03 complete; 08-04 (runtime/internal GROK_* wave) next, then 08-05
-Status: 08-02 codemod run + release identity and 08-03 distribution committed; 1015 uncommitted codemod paths remain for 08-04/08-05
-Last activity: 2026-12-14 — 08-03 installers/container/Homebrew committed
+Plan: 08-01..08-04 complete; 08-05 tasks 1-2 committed (0ba57efb, d43a4673, f71c58bb, 42e45c87); Task 3 (final gate) in progress
+Status: Paused 2026-12-14 mid-gate (step 1 rc=101, ~6 stale rename expectations); resumed 2026-12-15, gate enumeration running
+Last activity: 2026-12-15 — resumed from checkpoint; handoff consumed (472e2bc7)
 
-Progress: [███░░░░░░] 08-01..08-03 committed; 08-04 next
+Progress: [██████░░░░] 9/15 plans; 08-05 Task 3 gate fix next
 
 ## Performance Metrics
 
@@ -119,9 +119,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-14T21:44:32.566Z
-Stopped at: Paused at 8/5: 08-05 mostly committed (HEAD 42e45c87); full gate step 1 failed ~6 stale rename expectations, rerun/fix gate, commit expected + 08-05 summary, then apply 08-02/08-03 review cleanup warnings
-Resume file: None
+Last session: 2026-12-15T11:43:30Z
+Stopped at: Session resumed; enumerating full-gate failures for 08-05 Task 3 (log dir /tmp/opencode/gate-0805-enum)
+Resume file: None (pause handoff consumed 2026-12-15; remaining work tracked in 08-05-PLAN.md Task 3 and the 08-02/08-03 review cleanup list)
 
 ## Operator Next Steps
 
