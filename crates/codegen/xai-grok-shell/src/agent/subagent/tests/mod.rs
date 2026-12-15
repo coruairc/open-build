@@ -2404,6 +2404,7 @@ fn test_model_entry(model_id: &str) -> crate::agent::config::ModelEntry {
         env_key: None,
         auth_provider: None,
         api_base_url: None,
+        credential_inherited: true,
     }
 }
 fn byok_model_entry(model_id: &str) -> crate::agent::config::ModelEntry {

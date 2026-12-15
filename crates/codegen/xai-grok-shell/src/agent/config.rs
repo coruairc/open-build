@@ -1,6 +1,7 @@
 use crate::agent::auth_method::ModelByok;
 use crate::agent::model_providers::{
-    ModelProviderConfig, auth_config_issues, model_provider_auth_name, parse_model_providers,
+    auth_config_issues, model_provider_auth_name, parse_provider_registry, provider_model_override,
+    user_authored_credential,
 };
 use crate::{config::StorageMode, sampling::ApiBackend, tools::config::ShellToolsetConfig};
 use agent_client_protocol as acp;
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use xai_grok_agent::prompt::skills::SkillsConfig;
 use xai_grok_config::{Capability, Distribution};
 use xai_grok_login::{AuthManager, GrokComConfig};
+use xai_grok_providers::{BUILT_IN_PROVIDER_ID, ProviderDef};
 use xai_grok_sampler::{AuthScheme, SamplerConfig};
 use xai_grok_sampling_types::{
     CONTEXT_WINDOWS_META_KEY, CompactionAtTokens, CompactionsRemaining, MODEL_NOTICE_META_KEY,
@@ -655,8 +657,11 @@ pub struct Config {
     /// `[auth_provider.<name>]` tables, populated by [`parse_auth_providers`] from trusted config layers only.
     #[serde(skip)]
     pub auth_providers: IndexMap<String, xai_grok_config_types::AuthProviderConfig>,
+    /// `[model_providers.<id>]` definitions parsed fail-closed through
+    /// `xai-grok-providers`, including the always-present synthesized
+    /// built-in `deepseek` provider (first in iteration order).
     #[serde(skip)]
-    pub model_providers: IndexMap<String, ModelProviderConfig>,
+    pub model_providers: IndexMap<String, ProviderDef>,
     /// Written by the client via `config_toml_edit`; absorbed so it isn't flagged as an unrecognized key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hints: Option<toml::Value>,
@@ -1289,61 +1294,7 @@ impl Config {
             models: config_models,
             warnings: config_warnings,
         } = super::config_model_override_parse::parse_model_overrides(raw_config);
-        let (mut auth_providers, auth_provider_warnings) = parse_auth_providers(raw_config);
-        let (model_providers, mut model_provider_warnings) = parse_model_providers(raw_config);
-        for (model_id, model) in &config_models {
-            let Some(cert_dir) = model.mtls_cert_dir.as_deref() else {
-                continue;
-            };
-            if cert_dir.as_os_str().is_empty() {
-                return Err(format!("model.{model_id}.mtls_cert_dir must not be empty"));
-            }
-            let base_url = model.base_url.as_deref().ok_or_else(|| {
-                format!("model.{model_id}.mtls_cert_dir requires base_url in the same model table")
-            })?;
-            let parsed_url = url::Url::parse(base_url)
-                .map_err(|error| format!("model.{model_id}.base_url is invalid: {error}"))?;
-            if parsed_url.scheme() != "https" || parsed_url.host_str().is_none() {
-                return Err(format!(
-                    "model.{model_id}.base_url must be an HTTPS URL with a host when mtls_cert_dir is set"
-                ));
-            }
-            if model.api_base_url.is_some() {
-                return Err(format!(
-                    "model.{model_id} cannot set both mtls_cert_dir and api_base_url; an mTLS identity must have one destination"
-                ));
-            }
-            if let Some(provider_id) = model.model_provider.as_deref()
-                && model_providers
-                    .get(provider_id)
-                    .is_some_and(|provider| provider.api_base_url.is_some())
-            {
-                return Err(format!(
-                    "model.{model_id} cannot use model_providers.{provider_id}.api_base_url with mtls_cert_dir; an mTLS identity must have one destination"
-                ));
-            }
-        }
-        for (id, provider) in &model_providers {
-            if let Some(auth) = &provider.auth {
-                let synthetic = model_provider_auth_name(id);
-                if auth_providers.contains_key(&synthetic) {
-                    model_provider_warnings
-                        .push(
-                            super::config_model_override_parse::ConfigWarning::model_provider(
-                                id,
-                                Some("auth"),
-                                super::config_model_override_parse::ConfigWarningKind::ConflictingFields,
-                                format!(
-                                "inline auth overwrites a hand-written \
-                                 [auth_provider.\"{synthetic}\"]; the `model_provider:` prefix is \
-                                 a reserved namespace"
-                            ),
-                            ),
-                        );
-                }
-                auth_providers.insert(synthetic, auth.clone());
-            }
-        }
+        let (auth_providers, auth_provider_warnings) = parse_auth_providers(raw_config);
         let mut base = toml::Value::try_from(Self::default()).map_err(|e| e.to_string())?;
         if let toml::Value::Table(ref mut t) = base {
             t.remove("model");
@@ -1371,7 +1322,68 @@ impl Config {
         drop_model_tables_under_external_auth(&mut config);
         config.config_warnings = config_warnings;
         config.auth_providers = auth_providers;
+        // Parse the provider registry fail-closed through xai-grok-providers:
+        // every ProviderError (unknown field, invalid id/origin/backend, a
+        // provider with models and no valid base_url, multiple origins, a
+        // non-table section) aborts the load naming the provider and field.
+        // The built-in `deepseek` provider is always synthesized from the
+        // resolved endpoints; a user table may override its fields.
+        let (model_providers, mut model_provider_warnings) =
+            parse_provider_registry(raw_config, &config.endpoints)?;
         config.model_providers = model_providers;
+        for (model_id, model) in &config.config_models {
+            let Some(cert_dir) = model.mtls_cert_dir.as_deref() else {
+                continue;
+            };
+            if cert_dir.as_os_str().is_empty() {
+                return Err(format!("model.{model_id}.mtls_cert_dir must not be empty"));
+            }
+            let base_url = model.base_url.as_deref().ok_or_else(|| {
+                format!("model.{model_id}.mtls_cert_dir requires base_url in the same model table")
+            })?;
+            let parsed_url = url::Url::parse(base_url)
+                .map_err(|error| format!("model.{model_id}.base_url is invalid: {error}"))?;
+            if parsed_url.scheme() != "https" || parsed_url.host_str().is_none() {
+                return Err(format!(
+                    "model.{model_id}.base_url must be an HTTPS URL with a host when mtls_cert_dir is set"
+                ));
+            }
+            if model.api_base_url.is_some() {
+                return Err(format!(
+                    "model.{model_id} cannot set both mtls_cert_dir and api_base_url; an mTLS identity must have one destination"
+                ));
+            }
+            if let Some(provider_id) = model.model_provider.as_deref()
+                && config
+                    .model_providers
+                    .get(provider_id)
+                    .is_some_and(|provider| provider.api_base_url.is_some())
+            {
+                return Err(format!(
+                    "model.{model_id} cannot use model_providers.{provider_id}.api_base_url with mtls_cert_dir; an mTLS identity must have one destination"
+                ));
+            }
+        }
+        for (id, provider) in &config.model_providers {
+            if let Some(auth) = &provider.auth {
+                let synthetic = model_provider_auth_name(id);
+                if config.auth_providers.contains_key(&synthetic) {
+                    model_provider_warnings.push(
+                        super::config_model_override_parse::ConfigWarning::model_provider(
+                            id,
+                            Some("auth"),
+                            super::config_model_override_parse::ConfigWarningKind::ConflictingFields,
+                            format!(
+                                "inline auth overwrites a hand-written \
+                                 [auth_provider.\"{synthetic}\"]; the `model_provider:` prefix is \
+                                 a reserved namespace"
+                            ),
+                        ),
+                    );
+                }
+                config.auth_providers.insert(synthetic, auth.clone());
+            }
+        }
         for spec in FEATURES {
             let Some(&value) = config.features.entries.flags.get(spec.key) else {
                 continue;
@@ -1395,11 +1407,6 @@ impl Config {
             .and_then(toml::Value::as_table)
             .map(|t| t.keys().map(String::as_str).collect())
             .unwrap_or_default();
-        let declared_model_provider_names: std::collections::HashSet<&str> = raw_config
-            .get("model_providers")
-            .and_then(toml::Value::as_table)
-            .map(|t| t.keys().map(String::as_str).collect())
-            .unwrap_or_default();
         for (model_key, model) in &config.config_models {
             if let Some(ref name) = model.auth_provider
                 && !config.auth_providers.contains_key(name)
@@ -1417,19 +1424,39 @@ impl Config {
                     ),
                 );
             }
-            if let Some(ref id) = model.model_provider
-                && !config.model_providers.contains_key(id)
-                && !declared_model_provider_names.contains(id.as_str())
-            {
+            if let Some(ref id) = model.model_provider {
+                // A provider reference must resolve completely: an unknown
+                // provider or one without a valid base_url is fatal, so a
+                // typo can never silently point a model at the default
+                // origin with the built-in credential.
+                match config.model_providers.get(id.as_str()) {
+                    None => {
+                        return Err(format!(
+                            "model.{model_key}.model_provider references [model_providers.{id}], \
+                             which is not defined"
+                        ));
+                    }
+                    Some(provider) if provider.base_url.is_none() => {
+                        return Err(format!(
+                            "model.{model_key}.model_provider references [model_providers.{id}], \
+                             which has no valid base_url; a referenced provider must declare one"
+                        ));
+                    }
+                    Some(_) => {}
+                }
+            } else if model.base_url.is_none() {
+                // A plain [model.<id>] keeps the legacy endpoint fallback for
+                // compatibility, but the destination is never silent.
                 config.config_warnings.push(
                     super::config_model_override_parse::ConfigWarning::model(
                         model_key,
-                        Some("model_provider"),
+                        Some("base_url"),
                         super::config_model_override_parse::ConfigWarningKind::InvalidValue,
                         format!(
-                            "references [model_providers.{id}], which is not defined; \
-                             provider defaults are not applied — the model uses its own \
-                             credential if set, otherwise fails closed on a custom endpoint"
+                            "no base_url and no model_provider; the model resolves to the \
+                             default origin {} — set base_url or model_provider to make the \
+                             destination explicit",
+                            config.endpoints.resolve_inference_base_url()
                         ),
                     ),
                 );
@@ -2494,13 +2521,61 @@ pub(crate) fn resolve_model_list(
             }
         }
         resolved = prefetched;
+        // The remote catalog is served from the configured inference endpoint:
+        // entries carry the built-in provider identity until something with a
+        // provider of their own replaces them.
+        for entry in resolved.values_mut() {
+            if entry.info.provider_id.is_none() {
+                entry.info.provider_id = Some(BUILT_IN_PROVIDER_ID.to_owned());
+            }
+        }
     }
     let mut explicit_api_backend_keys = std::collections::HashSet::new();
     let mut explicit_supports_effort_keys = std::collections::HashSet::new();
     let mut explicit_supports_effort_false_keys = std::collections::HashSet::new();
     let mut explicit_menu_keys = std::collections::HashSet::new();
+    // Layer 2.5: provider-scoped models (`[[model_providers.<id>.models]]`).
+    // Merge precedence: embedded defaults < provider models < explicit
+    // `[model.<id>]`. Duplicate model ids across providers were dropped at
+    // registry parse time (first wins, with a warning naming both providers),
+    // so every id is applied exactly once here, in registry order.
+    for (provider_id, provider) in &cfg.model_providers {
+        for provider_model in &provider.models {
+            let key = provider_model.id.as_str();
+            let desugared = provider_model_override(provider_model, provider_id);
+            let effective = desugared.with_provider_defaults(provider, provider_id);
+            record_explicit_model_fields(
+                key,
+                &effective,
+                &mut explicit_api_backend_keys,
+                &mut explicit_supports_effort_keys,
+                &mut explicit_supports_effort_false_keys,
+                &mut explicit_menu_keys,
+            );
+            let base = resolved.shift_remove(key);
+            let mut entry = effective.apply(key, base, &cfg.endpoints);
+            // `[model.<id>]` tables carry no auth_scheme, but a provider model
+            // definition may set one explicitly.
+            if let Some(scheme) = provider_model.auth_scheme {
+                entry.info.auth_scheme = scheme;
+            }
+            entry.info.provider_id = Some(provider_id.clone());
+            entry.credential_inherited = true;
+            pin_fail_closed_without_provider_credential(&mut entry, provider_id);
+            tracing::debug!(
+                model_key = %key,
+                provider = %provider_id,
+                base_url = %entry.info.base_url,
+                "provider-scoped model applied"
+            );
+            resolved.insert(key.to_owned(), entry);
+        }
+    }
     for (key, model_override) in &cfg.config_models {
         let had_base = resolved.contains_key(key);
+        let base_provider_id = resolved
+            .get(key)
+            .and_then(|entry| entry.info.provider_id.clone());
         let base = resolved.shift_remove(key);
         if !had_base {
             tracing::debug!(model_key = %key, "config model adding new entry (not in defaults/prefetched)");
@@ -2520,21 +2595,23 @@ pub(crate) fn resolve_model_list(
             }
         });
         let effective = with_provider.as_ref().unwrap_or(model_override);
-        if effective.api_backend.is_some() {
-            explicit_api_backend_keys.insert(key.as_str());
-        }
-        if effective.supports_reasoning_effort.is_some() {
-            explicit_supports_effort_keys.insert(key.as_str());
-        }
-        if effective.supports_reasoning_effort == Some(false)
-            && effective.reasoning_efforts.is_empty()
-        {
-            explicit_supports_effort_false_keys.insert(key.as_str());
-        }
-        if !effective.reasoning_efforts.is_empty() {
-            explicit_menu_keys.insert(key.as_str());
-        }
+        record_explicit_model_fields(
+            key.as_str(),
+            effective,
+            &mut explicit_api_backend_keys,
+            &mut explicit_supports_effort_keys,
+            &mut explicit_supports_effort_false_keys,
+            &mut explicit_menu_keys,
+        );
         let mut entry = effective.apply(key, base, &cfg.endpoints);
+        // Provider identity: an explicit `model_provider` wins; otherwise the
+        // entry inherits the identity of whatever it replaced (an embedded
+        // default or a provider-scoped model), so an override of a built-in
+        // entry stays a `deepseek` entry.
+        entry.info.provider_id = model_override.model_provider.clone().or(base_provider_id);
+        // Credential provenance for plan 09-02: true unless the user's own
+        // `[model.<id>]` table authored api_key/env_key/auth_provider.
+        entry.credential_inherited = !user_authored_credential(model_override);
         let session_bearer_unsafe = !crate::util::is_xai_api_bearer_url(&entry.info.base_url)
             || entry
                 .api_base_url
@@ -2689,6 +2766,46 @@ pub(crate) fn resolve_model_list(
     }
     resolved
 }
+/// Records the model-level fields that suppress slug-donor inheritance. A
+/// value counts as explicit even when it arrived through provider defaults,
+/// matching the pre-registry `[model_providers]` inheritance semantics.
+fn record_explicit_model_fields<'a>(
+    key: &'a str,
+    effective: &ConfigModelOverride,
+    api_backend_keys: &mut std::collections::HashSet<&'a str>,
+    supports_effort_keys: &mut std::collections::HashSet<&'a str>,
+    supports_effort_false_keys: &mut std::collections::HashSet<&'a str>,
+    menu_keys: &mut std::collections::HashSet<&'a str>,
+) {
+    if effective.api_backend.is_some() {
+        api_backend_keys.insert(key);
+    }
+    if effective.supports_reasoning_effort.is_some() {
+        supports_effort_keys.insert(key);
+    }
+    if effective.supports_reasoning_effort == Some(false) && effective.reasoning_efforts.is_empty()
+    {
+        supports_effort_false_keys.insert(key);
+    }
+    if !effective.reasoning_efforts.is_empty() {
+        menu_keys.insert(key);
+    }
+}
+/// Pins an unusable fail-closed auth ref on a provider-scoped model whose
+/// endpoint is not the first-party bearer URL and which resolved no provider
+/// credential, so the session token can never leak to a custom origin.
+fn pin_fail_closed_without_provider_credential(entry: &mut ModelEntry, provider_id: &str) {
+    let session_bearer_unsafe = !crate::util::is_xai_api_bearer_url(&entry.info.base_url)
+        || entry
+            .api_base_url
+            .as_deref()
+            .is_some_and(|url| !crate::util::is_xai_api_bearer_url(url));
+    if entry.auth_provider.is_none() && session_bearer_unsafe {
+        entry.auth_provider = Some(xai_grok_login::AuthProviderRef::fail_closed(format!(
+            "model_provider:{provider_id} (fail-closed)"
+        )));
+    }
+}
 /// A nonempty menu counts as explicit even when the scalar equals the parser fallback `default_cw`.
 fn has_explicit_context_window(info: &ModelInfo, default_cw: u64) -> bool {
     info.context_window.get() != default_cw || !info.context_windows.is_empty()
@@ -2756,7 +2873,12 @@ fn apply_global_scalar_defaults(
 pub(crate) fn default_model_entries(endpoints: &EndpointsConfig) -> IndexMap<String, ModelEntry> {
     default_models(endpoints)
         .into_iter()
-        .map(|(key, entry)| (key, ModelEntry::from_config_entry(&entry)))
+        .map(|(key, entry)| {
+            let mut entry = ModelEntry::from_config_entry(&entry);
+            // Every default model entry carries the built-in provider id.
+            entry.info.provider_id = Some(BUILT_IN_PROVIDER_ID.to_owned());
+            (key, entry)
+        })
         .collect()
 }
 /// Resolve a model against the available model map.
@@ -3348,6 +3470,13 @@ pub struct ModelInfo {
     /// Provider family that mints this model's conversation items (e.g. "xai"); `None` means unknown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_family: Option<String>,
+    /// The `[model_providers.<id>]` provider that owns this catalog entry.
+    /// Embedded defaults and provider-scoped models always carry one; an
+    /// explicit `[model.<id>]` entry keeps its `model_provider` or inherits
+    /// the identity of the entry it overrides. Exposed to the picker as the
+    /// ACP `modelProvider` meta key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_id: Option<String>,
     /// The base URL of the model (session endpoint). e.g. "https://api.deepseek.com/v1"
     pub base_url: String,
     /// Human-readable name of the model.
@@ -3445,6 +3574,7 @@ impl ModelInfo {
             id: None,
             model: slug.to_owned(),
             model_family: None,
+            provider_id: None,
             base_url: String::new(),
             name: None,
             description: None,
@@ -3490,6 +3620,9 @@ impl ModelInfo {
             id: entry.id.clone(),
             model: entry.model.clone(),
             model_family: entry.model_family.clone(),
+            // Stamped by the catalog paths (embedded defaults / prefetched /
+            // provider-scoped models) in resolve_model_list.
+            provider_id: None,
             base_url: entry.base_url.clone(),
             name: entry.name.clone(),
             description: entry.description.clone(),
@@ -3607,6 +3740,14 @@ pub struct ModelEntry {
     pub auth_provider: Option<xai_grok_login::AuthProviderRef>,
     /// When set, `base_url` is used for session auth, `api_base_url` for API-key auth.
     pub api_base_url: Option<String>,
+    /// Whether this entry's credential came from an embedded default, a
+    /// provider-scoped model, or the base entry it overrides rather than from
+    /// the user's explicit `[model.<id>]` `api_key`/`env_key`/`auth_provider`.
+    /// Plan 09-02 uses this provenance to drop a built-in credential when the
+    /// model redirects its origin. Never persisted; old snapshots deserialize
+    /// as inherited (the fail-safe direction).
+    #[serde(default = "default_true", skip_serializing)]
+    pub credential_inherited: bool,
 }
 impl ModelEntry {
     /// Minimal fallback entry for an unknown model slug.
@@ -3620,6 +3761,7 @@ impl ModelEntry {
             env_key: None,
             auth_provider: None,
             api_base_url: None,
+            credential_inherited: true,
         }
     }
     pub fn info(&self) -> &ModelInfo {
@@ -3633,6 +3775,9 @@ impl ModelEntry {
             env_key: entry.env_key.clone(),
             auth_provider: None,
             api_base_url: entry.api_base_url.clone(),
+            // Embedded-catalog credentials are inherited by every entry that
+            // resolves through them.
+            credential_inherited: true,
         }
     }
     /// Non-empty `api_key`, else first non-empty resolved `env_key`.
@@ -4201,6 +4346,7 @@ pub(crate) fn resolve_aux_model_sampling_config(
                 user_selectable: false,
                 id: None,
                 model_family: None,
+                provider_id: Some(BUILT_IN_PROVIDER_ID.to_owned()),
                 model: catalog_entry
                     .map(|e| e.info.model)
                     .unwrap_or_else(|| model_id.to_owned()),
@@ -4247,6 +4393,7 @@ pub(crate) fn resolve_aux_model_sampling_config(
             env_key: None,
             auth_provider: None,
             api_base_url: None,
+            credential_inherited: true,
         };
         let credentials = resolve_credentials_enforced(&entry, session_key, disable_api_key_auth);
         let sampler = sampling_config_for_model(
@@ -4427,6 +4574,7 @@ fn resolve_hidden_default_web_search_sampling_config(
         info: ModelInfo {
             id: None,
             model_family: None,
+            provider_id: Some(BUILT_IN_PROVIDER_ID.to_owned()),
             model: model_id.to_owned(),
             base_url: endpoints.resolve_inference_base_url(),
             name: None,
@@ -4472,6 +4620,7 @@ fn resolve_hidden_default_web_search_sampling_config(
         env_key: None,
         auth_provider: None,
         api_base_url: None,
+        credential_inherited: true,
     };
     let credentials = resolve_credentials_enforced(&entry, session_key, disable_api_key_auth);
     sampling_config_for_model(
@@ -4561,6 +4710,14 @@ fn acp_model_meta(info: &ModelInfo) -> serde_json::Map<String, serde_json::Value
         "agentType".to_string(),
         serde_json::Value::String(info.agent_type.clone()),
     );
+    // Provider identity for the picker/status line (display metadata only —
+    // never a credential). Existing keys are unchanged.
+    if let Some(provider) = &info.provider_id {
+        map.insert(
+            "modelProvider".to_string(),
+            serde_json::Value::String(provider.clone()),
+        );
+    }
     if info.supports_reasoning_effort {
         map.insert(
             "supportsReasoningEffort".to_string(),

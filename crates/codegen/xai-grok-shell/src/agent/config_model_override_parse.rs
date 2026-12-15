@@ -501,7 +501,16 @@ mod tests {
             model.compactions_remaining,
             Some(CompactionsRemaining::Fixed(2))
         );
-        assert!(cfg.config_warnings.is_empty());
+        // The only warning allowed is the plan-09-01 default-origin notice: a
+        // plain [model.<id>] without base_url resolves to the legacy endpoint
+        // and says so. The alias itself parses silently.
+        assert!(
+            cfg.config_warnings.iter().all(|w| {
+                w.kind == ConfigWarningKind::InvalidValue && w.field() == Some("base_url")
+            }),
+            "unexpected warnings: {:?}",
+            cfg.config_warnings
+        );
     }
 
     #[test]

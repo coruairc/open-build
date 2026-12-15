@@ -1616,8 +1616,25 @@ pub(crate) async fn spawn_session_actor(
     };
     let config_load = spawn_step!("config_load");
     let mut effective_config = crate::config::load_effective_config()
+        .map_err(|error| {
+            tracing::error!(
+                %error,
+                "session spawn: effective config load failed; falling back to built-in defaults"
+            );
+            error
+        })
         .ok()
-        .and_then(|raw| crate::agent::config::Config::new_from_toml_cfg(&raw).ok())
+        .and_then(|raw| {
+            crate::agent::config::Config::new_from_toml_cfg(&raw)
+                .map_err(|error| {
+                    tracing::error!(
+                        %error,
+                        "session spawn: config parse failed; falling back to built-in defaults"
+                    );
+                    error
+                })
+                .ok()
+        })
         .unwrap_or_default();
     effective_config.remote_settings = remote_settings.clone();
     let goal_classifier_max_runs = effective_config.resolve_goal_classifier_max_runs().value;

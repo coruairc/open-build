@@ -1,30 +1,142 @@
-use std::num::NonZeroU64;
+//! Shell consumption of the `xai-grok-providers` registry crate.
+//!
+//! The crate owns the `[model_providers.<id>]` schema, its fail-closed
+//! validation, and the synthesized built-in `deepseek` provider; this module
+//! builds the [`BuiltInDefaults`] from the shell's endpoint configuration,
+//! converts [`ProviderError`]s into the fatal string returned by
+//! [`Config::new_from_toml_cfg`], converts [`RegistryWarning`]s into
+//! [`ConfigWarning`] entries, desugars provider-scoped models into
+//! [`ConfigModelOverride`] values, and folds provider defaults into model
+//! entries.
+//!
+//! [`Config::new_from_toml_cfg`]: super::config::Config::new_from_toml_cfg
 
 use indexmap::IndexMap;
+use xai_grok_config::EndpointsConfig;
+use xai_grok_providers::{
+    BuiltInDefaults, EnvKeyList, ProviderDef, ProviderError, RegistryWarning, parse_registry,
+};
 
 use super::config::{ConfigModelOverride, EnvKeys};
 use super::config_model_override_parse::{ConfigWarning, ConfigWarningKind};
-use crate::sampling::ApiBackend;
 
-#[derive(Clone, Debug, Default, serde::Deserialize)]
-#[serde(default)]
-pub struct ModelProviderConfig {
-    pub base_url: Option<String>,
-    pub api_base_url: Option<String>,
-    pub env_key: Option<EnvKeys>,
-    pub api_key: Option<String>,
-    pub api_backend: Option<ApiBackend>,
-    pub extra_headers: IndexMap<String, String>,
-    /// Query parameters folded into every request URL; inherited by models.
-    pub query_params: IndexMap<String, String>,
-    /// Header name to environment variable; inherited by models, resolved at client build.
-    pub env_http_headers: IndexMap<String, String>,
-    pub auth_provider: Option<String>,
-    pub auth: Option<xai_grok_config_types::AuthProviderConfig>,
-    pub context_window: Option<u64>,
-    pub context_windows: Option<Vec<NonZeroU64>>,
-    /// Request-body cap of this endpoint; inherited by models that set none of their own.
-    pub max_request_bytes: Option<NonZeroU64>,
+/// The values the built-in `deepseek` provider is synthesized from: the
+/// legacy inference endpoint, the embedded catalog's env keys (in precedence
+/// order), and the saved `"deepseek"` credentials-store id.
+pub(crate) fn built_in_defaults(endpoints: &EndpointsConfig) -> BuiltInDefaults {
+    BuiltInDefaults {
+        provider_id: xai_grok_providers::BUILT_IN_PROVIDER_ID.to_owned(),
+        name: "DeepSeek".to_owned(),
+        base_url: endpoints.resolve_inference_base_url(),
+        api_base_url: Some(endpoints.xai_api_base_url.clone()),
+        api_backend: crate::sampling::ApiBackend::ChatCompletions,
+        env_keys: vec![
+            xai_grok_login::auth_method::API_KEY_ENV_VAR.to_owned(),
+            xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR.to_owned(),
+            xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR.to_owned(),
+        ],
+        saved_key_id: xai_grok_providers::BUILT_IN_PROVIDER_ID.to_owned(),
+    }
+}
+
+/// Parse the `[model_providers]` section through the registry crate.
+///
+/// Every [`ProviderError`] is fatal: the returned string names the provider
+/// and the offending field, and `Config::new_from_toml_cfg` returns it
+/// without building any request. [`RegistryWarning`]s and the credential
+/// shadow warnings become [`ConfigWarning`] entries.
+pub(crate) fn parse_provider_registry(
+    raw_config: &toml::Value,
+    endpoints: &EndpointsConfig,
+) -> Result<(IndexMap<String, ProviderDef>, Vec<ConfigWarning>), String> {
+    let (registry, registry_warnings) = parse_registry(raw_config, built_in_defaults(endpoints))
+        .map_err(|errors| {
+            errors
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        })?;
+    let mut warnings: Vec<ConfigWarning> = registry_warnings
+        .iter()
+        .map(registry_warning_to_config_warning)
+        .collect();
+    for (id, provider) in registry.providers() {
+        if let Some(auth) = &provider.auth {
+            for (field, kind, reason) in auth_config_issues(auth) {
+                warnings.push(ConfigWarning::model_provider(
+                    id,
+                    Some(&format!("auth.{field}")),
+                    kind,
+                    reason,
+                ));
+            }
+        }
+        let has_helper = provider.auth.is_some() || provider.auth_provider.is_some();
+        let has_static_api_key = provider
+            .api_key
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|k| !k.is_empty());
+        if has_helper && has_static_api_key {
+            warnings.push(ConfigWarning::model_provider(
+                id,
+                Some("api_key"),
+                ConfigWarningKind::ConflictingFields,
+                "api_key shadows this provider's auth helper; the static key always \
+                 takes precedence, so the helper never runs for inheriting models"
+                    .to_owned(),
+            ));
+        } else if has_helper
+            && provider
+                .env_key
+                .as_ref()
+                .and_then(EnvKeyList::primary)
+                .is_some()
+        {
+            warnings.push(ConfigWarning::model_provider(
+                id,
+                Some("env_key"),
+                ConfigWarningKind::ConflictingFields,
+                "env_key may shadow this provider's auth helper; env_key takes precedence \
+                 when its variable resolves, otherwise the helper runs"
+                    .to_owned(),
+            ));
+        }
+        if provider.auth_provider.is_some() && provider.auth.is_some() {
+            warnings.push(ConfigWarning::model_provider(
+                id,
+                Some("auth"),
+                ConfigWarningKind::ConflictingFields,
+                "inline auth is shadowed by auth_provider on this provider; the referenced \
+                 provider takes precedence, so the inline helper never runs"
+                    .to_owned(),
+            ));
+        }
+    }
+    Ok((registry.into_providers(), warnings))
+}
+
+fn registry_warning_to_config_warning(warning: &RegistryWarning) -> ConfigWarning {
+    // The crate owns the user-facing wording (including the distinct
+    // within-one-provider duplicate phrasing); the shell only picks the
+    // warning target and kind.
+    match warning {
+        RegistryWarning::DuplicateModelId {
+            duplicate_provider, ..
+        } => ConfigWarning::model_provider(
+            duplicate_provider,
+            Some("models"),
+            ConfigWarningKind::ConflictingFields,
+            warning.to_string(),
+        ),
+        RegistryWarning::UnknownRole { provider, .. } => ConfigWarning::model_provider(
+            provider,
+            Some("models.roles"),
+            ConfigWarningKind::InvalidValue,
+            warning.to_string(),
+        ),
+    }
 }
 
 pub(crate) fn model_provider_auth_name(provider_id: &str) -> String {
@@ -69,163 +181,95 @@ pub(crate) fn auth_config_issues(
     issues
 }
 
-pub(crate) fn parse_model_providers(
-    raw_config: &toml::Value,
-) -> (IndexMap<String, ModelProviderConfig>, Vec<ConfigWarning>) {
-    let mut providers = IndexMap::new();
-    let mut warnings = Vec::new();
-    let Some(section) = raw_config.get("model_providers") else {
-        return (providers, warnings);
-    };
-    let Some(table) = section.as_table() else {
-        warnings.push(ConfigWarning::model_provider_section(
-            ConfigWarningKind::NotATable,
-            format!(
-                "`model_providers` must be a table of [model_providers.<id>] entries, got {}; \
-                 all model providers ignored",
-                section.type_str()
-            ),
-        ));
-        return (providers, warnings);
-    };
-    for (id, value) in table {
-        let mut unknown = Vec::new();
-        match serde_ignored::deserialize::<_, _, ModelProviderConfig>(value.clone(), |path| {
-            unknown.push(path.to_string());
-        }) {
-            Ok(provider) => {
-                for key in unknown {
-                    warnings.push(ConfigWarning::model_provider(
-                        id,
-                        Some(key.as_str()),
-                        ConfigWarningKind::UnknownField,
-                        "unrecognized key; field ignored".to_owned(),
-                    ));
-                }
-                if let Some(auth) = &provider.auth {
-                    for (field, kind, reason) in auth_config_issues(auth) {
-                        warnings.push(ConfigWarning::model_provider(
-                            id,
-                            Some(&format!("auth.{field}")),
-                            kind,
-                            reason,
-                        ));
-                    }
-                }
-                let has_helper = provider.auth.is_some() || provider.auth_provider.is_some();
-                let has_static_api_key = provider
-                    .api_key
-                    .as_deref()
-                    .map(str::trim)
-                    .is_some_and(|k| !k.is_empty());
-                if has_helper && has_static_api_key {
-                    warnings.push(ConfigWarning::model_provider(
-                        id,
-                        Some("api_key"),
-                        ConfigWarningKind::ConflictingFields,
-                        "api_key shadows this provider's auth helper; the static key always \
-                         takes precedence, so the helper never runs for inheriting models"
-                            .to_owned(),
-                    ));
-                } else if has_helper
-                    && provider
-                        .env_key
-                        .as_ref()
-                        .and_then(EnvKeys::primary)
-                        .is_some()
-                {
-                    warnings.push(ConfigWarning::model_provider(
-                        id,
-                        Some("env_key"),
-                        ConfigWarningKind::ConflictingFields,
-                        "env_key may shadow this provider's auth helper; env_key takes precedence \
-                         when its variable resolves, otherwise the helper runs"
-                            .to_owned(),
-                    ));
-                }
-                if provider.auth_provider.is_some() && provider.auth.is_some() {
-                    warnings.push(ConfigWarning::model_provider(
-                        id,
-                        Some("auth"),
-                        ConfigWarningKind::ConflictingFields,
-                        "inline auth is shadowed by auth_provider on this provider; the referenced \
-                         provider takes precedence, so the inline helper never runs"
-                            .to_owned(),
-                    ));
-                }
-                providers.insert(id.clone(), provider);
-            }
-            Err(error) => {
-                warnings.push(ConfigWarning::model_provider(
-                    id,
-                    None,
-                    ConfigWarningKind::InvalidValue,
-                    format!(
-                        "failed to parse ({error}); provider skipped, inheriting models \
-                         resolve with defaults"
-                    ),
-                ));
-            }
-        }
+/// Convert the registry's neutral [`EnvKeyList`] into the shell's [`EnvKeys`].
+fn env_keys_from_list(list: &EnvKeyList) -> EnvKeys {
+    EnvKeys::new(list.iter().map(str::to_owned))
+}
+
+/// Whether the user's own `[model.<id>]` table authored a credential.
+///
+/// Drives `ModelEntry::credential_inherited`: an entry whose credential came
+/// from an embedded default, a provider-scoped model, or its base entry keeps
+/// the inherited provenance (plan 09-02 drops an inherited built-in
+/// credential when the model redirects its origin). A blank `api_key` is not
+/// an authored credential, mirroring the shadow rules below.
+pub(crate) fn user_authored_credential(model: &ConfigModelOverride) -> bool {
+    model
+        .api_key
+        .as_deref()
+        .is_some_and(|k| !k.trim().is_empty())
+        || model.env_key.as_ref().and_then(EnvKeys::primary).is_some()
+        || model.auth_provider.is_some()
+}
+
+/// Desugar a provider-scoped model into the shell's `[model.<id>]` override
+/// shape. `resolve_model_list` applies these between the embedded defaults
+/// and the explicit config models; `with_provider_defaults` then folds in the
+/// provider's connection fields.
+pub(crate) fn provider_model_override(
+    model: &xai_grok_providers::ProviderModelDef,
+    provider_id: &str,
+) -> ConfigModelOverride {
+    ConfigModelOverride {
+        model: Some(model.model.clone()),
+        model_family: model.model_family.clone(),
+        name: model.name.clone(),
+        description: model.description.clone(),
+        model_provider: Some(provider_id.to_owned()),
+        max_completion_tokens: model.max_completion_tokens,
+        temperature: model.temperature,
+        top_p: model.top_p,
+        api_backend: model.api_backend.clone(),
+        context_window: model.context_window,
+        context_windows: model.context_windows.clone(),
+        agent_type: model.agent_type.clone(),
+        hidden: Some(model.hidden),
+        reasoning_effort: model.reasoning_effort,
+        supports_reasoning_effort: model.supports_reasoning_effort,
+        reasoning_efforts: model.reasoning_efforts.clone(),
+        ..Default::default()
     }
-    (providers, warnings)
 }
 
 impl ConfigModelOverride {
-    pub(crate) fn with_provider_defaults(
-        &self,
-        provider: &ModelProviderConfig,
-        provider_id: &str,
-    ) -> Self {
-        let ModelProviderConfig {
-            base_url,
-            api_base_url,
-            env_key,
-            api_key,
-            api_backend,
-            extra_headers,
-            query_params,
-            env_http_headers,
-            auth_provider,
-            auth,
-            context_window,
-            context_windows,
-            max_request_bytes,
-        } = provider;
-
+    pub(crate) fn with_provider_defaults(&self, provider: &ProviderDef, provider_id: &str) -> Self {
         let mut merged = self.clone();
         merged.model_provider = None;
-        merged.base_url = merged.base_url.or_else(|| base_url.clone());
-        merged.api_base_url = merged.api_base_url.or_else(|| api_base_url.clone());
-        merged.api_backend = merged.api_backend.or_else(|| api_backend.clone());
-        merged.max_request_bytes = merged.max_request_bytes.or(*max_request_bytes);
+        merged.base_url = merged.base_url.or_else(|| provider.base_url.clone());
+        // The legacy endpoint split is reserved for the built-in provider.
+        if provider.is_built_in() {
+            merged.api_base_url = merged
+                .api_base_url
+                .or_else(|| provider.api_base_url.clone());
+        }
+        merged.api_backend = merged.api_backend.or_else(|| provider.api_backend.clone());
+        merged.max_request_bytes = merged.max_request_bytes.or(provider.max_request_bytes);
         // Inherited wholesale only when the model sets none of its own.
         if merged.context_window.is_none() && merged.context_windows.is_none() {
-            merged.context_window = *context_window;
-            merged.context_windows = context_windows.clone();
+            merged.context_window = provider.context_window;
+            merged.context_windows = provider.context_windows.clone();
         }
         if merged.extra_headers.is_empty() {
-            merged.extra_headers = extra_headers.clone();
+            merged.extra_headers = provider.extra_headers.clone();
         }
         if merged.query_params.is_empty() {
-            merged.query_params = query_params.clone();
+            merged.query_params = provider.query_params.clone();
         }
         if merged.env_http_headers.is_empty() {
-            merged.env_http_headers = env_http_headers.clone();
+            merged.env_http_headers = provider.env_http_headers.clone();
         }
-        let model_sets_own_api_key = self
-            .api_key
-            .as_deref()
-            .is_some_and(|k| !k.trim().is_empty());
-        let model_sets_own_env_key = self.env_key.as_ref().and_then(EnvKeys::primary).is_some();
-        let model_has_own_auth =
-            model_sets_own_api_key || model_sets_own_env_key || self.auth_provider.is_some();
-        if !model_has_own_auth {
-            merged.api_key = api_key.clone();
-            merged.env_key = env_key.clone();
-            merged.auth_provider = auth_provider
-                .clone()
-                .or_else(|| auth.as_ref().map(|_| model_provider_auth_name(provider_id)));
+        // The model declared no credential of its own: it inherits the
+        // provider's credential slot verbatim. (Plan 09-02 adds the
+        // origin-mismatch drop on top of this.)
+        if !user_authored_credential(self) {
+            merged.api_key = provider.api_key.clone();
+            merged.env_key = provider.env_key.as_ref().map(env_keys_from_list);
+            merged.auth_provider = provider.auth_provider.clone().or_else(|| {
+                provider
+                    .auth
+                    .as_ref()
+                    .map(|_| model_provider_auth_name(provider_id))
+            });
         }
         merged
     }
@@ -239,11 +283,15 @@ impl ConfigModelOverride {
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU64;
-
     use crate::agent::config::{
         Config, resolve_credentials, resolve_model_list, sampling_config_for_model,
     };
+    use crate::agent::config_model_override_parse::{ConfigWarningKind, WarningTarget};
+
+    fn built_in_id() -> &'static str {
+        xai_grok_providers::BUILT_IN_PROVIDER_ID
+    }
+
     #[test]
     fn model_inherits_provider_connection_defaults() {
         let raw_config: toml::Value = toml::from_str(
@@ -272,6 +320,7 @@ mod tests {
             model.info.extra_headers.get("X-Corp").map(String::as_str),
             Some("yes")
         );
+        assert_eq!(model.info.provider_id.as_deref(), Some("gateway"));
         assert!(
             model.has_own_credentials(),
             "a custom endpoint without a credential is BYOK, not session-authed"
@@ -385,12 +434,14 @@ mod tests {
         );
         let creds = resolve_credentials(model, Some("session-jwt"));
         assert_eq!(creds.api_key.as_deref(), Some("sk-model-own"));
+        assert!(
+            !model.credential_inherited,
+            "a user-authored api_key is not an inherited credential"
+        );
     }
 
     #[test]
-    fn undefined_model_provider_fails_closed() {
-        use super::super::config_model_override_parse::{ConfigWarningKind, WarningTarget};
-
+    fn undefined_model_provider_is_fatal() {
         let raw_config: toml::Value = toml::from_str(
             r#"
             [model.dangling]
@@ -402,68 +453,69 @@ mod tests {
         )
         .unwrap();
 
-        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
-        assert!(
-            cfg.config_warnings.iter().any(|w| {
-                w.kind == ConfigWarningKind::InvalidValue
-                    && matches!(
-                        &w.target,
-                        WarningTarget::Model { field, .. }
-                            if field.as_deref() == Some("model_provider")
-                    )
-            }),
-            "an undefined provider reference warns: {:?}",
-            cfg.config_warnings
-        );
-        let resolved = resolve_model_list(&cfg, None);
-        let model = resolved.get("dangling").expect("model should exist");
-        assert_eq!(
-            model.info.base_url, "https://third-party.example/v1",
-            "the model keeps its own connection fields"
-        );
-        assert!(
-            model.has_own_credentials(),
-            "an undefined provider leaves the model BYOK, not session-authed"
-        );
-        let creds = resolve_credentials(model, Some("session-jwt"));
-        assert_eq!(
-            creds.api_key, None,
-            "no credential resolves and the session token does not leak to the model's base_url"
-        );
-    }
+        let error = Config::new_from_toml_cfg(&raw_config)
+            .expect_err("an undefined provider reference is a fatal config error");
+        assert!(error.contains("ghost"), "{error}");
+        assert!(error.contains("dangling"), "{error}");
 
-    #[test]
-    fn undefined_model_provider_keeps_model_own_key() {
+        // The model's own key does not rescue a dangling provider reference:
+        // the definition must resolve completely or not load at all.
         let raw_config: toml::Value = toml::from_str(
             r#"
             [model.own-key]
             model = "m"
             base_url = "https://third-party.example/v1"
-            context_window = 200000
             api_key = "sk-model-own"
             model_provider = "ghost"
             "#,
         )
         .unwrap();
-
-        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
-        let resolved = resolve_model_list(&cfg, None);
-        let model = resolved.get("own-key").expect("model should exist");
-        let creds = resolve_credentials(model, Some("session-jwt"));
-        assert_eq!(creds.api_key.as_deref(), Some("sk-model-own"));
+        let error = Config::new_from_toml_cfg(&raw_config)
+            .expect_err("an undefined provider reference stays fatal with an own key");
+        assert!(error.contains("ghost"), "{error}");
     }
 
     #[test]
-    fn model_provider_parse_warnings_are_lenient_and_specific() {
-        use super::super::config_model_override_parse::{ConfigWarningKind, WarningTarget};
+    fn model_referencing_missing_provider_base_url_is_fatal() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.nourl]
+            context_window = 1000
 
+            [model.via-nourl]
+            model = "m"
+            model_provider = "nourl"
+            "#,
+        )
+        .unwrap();
+
+        let error = Config::new_from_toml_cfg(&raw_config)
+            .expect_err("a referenced provider without a valid base_url is fatal");
+        assert!(error.contains("nourl"), "{error}");
+        assert!(error.contains("base_url"), "{error}");
+    }
+
+    #[test]
+    fn provider_table_problems_are_fatal() {
+        // A malformed field value fails the whole config; nothing is skipped.
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.bad-type]
+            context_window = "not-a-number"
+            "#,
+        )
+        .unwrap();
+        let error =
+            Config::new_from_toml_cfg(&raw_config).expect_err("a malformed provider is fatal");
+        assert!(error.contains("bad-type"), "{error}");
+        assert!(error.contains("context_window"), "{error}");
+
+        // An unknown field (typo) fails the whole config; zero providers or
+        // models resolve because no Config exists at all.
         let raw_config: toml::Value = toml::from_str(
             r#"
             [model_providers.good]
             base_url = "https://good.example/v1"
-
-            [model_providers.bad-type]
-            context_window = "not-a-number"
 
             [model_providers.typo]
             base_url = "https://typo.example/v1"
@@ -472,70 +524,42 @@ mod tests {
             [model.on-broken-provider]
             model = "m"
             base_url = "https://x.example/v1"
-            context_window = 200000
-            model_provider = "bad-type"
+            model_provider = "typo"
             "#,
         )
         .unwrap();
+        let error =
+            Config::new_from_toml_cfg(&raw_config).expect_err("an unknown provider field is fatal");
+        assert!(error.contains("typo"), "{error}");
+        assert!(error.contains("unknown_field"), "{error}");
 
-        let cfg = Config::new_from_toml_cfg(&raw_config)
-            .expect("one bad provider must not fail the config");
-        assert!(cfg.model_providers.contains_key("good"));
-        assert!(
-            !cfg.model_providers.contains_key("bad-type"),
-            "a malformed provider is skipped"
-        );
-
-        let has_provider = |id: &str, field: Option<&str>, kind: ConfigWarningKind| {
-            cfg.config_warnings.iter().any(|w| {
-                w.kind == kind
-                    && matches!(
-                        &w.target,
-                        WarningTarget::ModelProvider { id: i, field: f }
-                            if i == id && f.as_deref() == field
-                    )
-            })
-        };
-        assert!(has_provider(
-            "bad-type",
-            None,
-            ConfigWarningKind::InvalidValue
-        ));
-        assert!(has_provider(
-            "typo",
-            Some("unknown_field"),
-            ConfigWarningKind::UnknownField
-        ));
-        assert!(
-            !cfg.config_warnings.iter().any(|w| {
-                matches!(
-                    &w.target,
-                    WarningTarget::Model { field, .. }
-                        if field.as_deref() == Some("model_provider")
-                )
-            }),
-            "a declared-but-malformed provider must not also warn as undefined: {:?}",
-            cfg.config_warnings
-        );
-
+        // A non-table section is fatal and names the expected shape.
         let raw_config: toml::Value = toml::from_str(r#"model_providers = "oops""#).unwrap();
-        let cfg = Config::new_from_toml_cfg(&raw_config)
-            .expect("a non-table model_providers must not fail the config");
-        assert!(cfg.model_providers.is_empty());
-        assert!(
-            cfg.config_warnings.iter().any(|w| {
-                matches!(w.target, WarningTarget::ModelProviderSection)
-                    && w.kind == ConfigWarningKind::NotATable
-            }),
-            "non-table section warns: {:?}",
-            cfg.config_warnings
-        );
+        let error =
+            Config::new_from_toml_cfg(&raw_config).expect_err("a non-table section is fatal");
+        assert!(error.contains("model_providers"), "{error}");
+    }
+
+    #[test]
+    fn provider_typo_is_fatal_with_zero_models() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.anthropic]
+            base_ur = "https://api.anthropic.example/v1"
+
+            [[model_providers.anthropic.models]]
+            id = "claude-x"
+            "#,
+        )
+        .unwrap();
+        let error = Config::new_from_toml_cfg(&raw_config)
+            .expect_err("a base_url typo must never resolve a model");
+        assert!(error.contains("base_ur"), "{error}");
+        assert!(error.contains("anthropic"), "{error}");
     }
 
     #[test]
     fn model_provider_conflicting_credentials_warn() {
-        use super::super::config_model_override_parse::{ConfigWarningKind, WarningTarget};
-
         let raw_config: toml::Value = toml::from_str(
             r#"
             [model_providers.static-shadows]
@@ -589,8 +613,6 @@ mod tests {
 
     #[test]
     fn model_provider_undefined_auth_provider_warns() {
-        use super::super::config_model_override_parse::{ConfigWarningKind, WarningTarget};
-
         let raw_config: toml::Value = toml::from_str(
             r#"
             [model_providers.gateway]
@@ -617,8 +639,6 @@ mod tests {
 
     #[test]
     fn model_provider_inline_auth_namespace_collision_warns() {
-        use super::super::config_model_override_parse::{ConfigWarningKind, WarningTarget};
-
         let raw_config: toml::Value = toml::from_str(
             r#"
             [auth_provider."model_provider:gateway"]
@@ -850,8 +870,6 @@ mod tests {
 
     #[test]
     fn model_provider_inline_auth_ttl_and_timeout_warn() {
-        use super::super::config_model_override_parse::{ConfigWarningKind, WarningTarget};
-
         let raw_config: toml::Value = toml::from_str(
             r#"
             [model_providers.gateway]
@@ -995,5 +1013,452 @@ mod tests {
             Some("model"),
             "a model that sets its own query params inherits none of the provider's"
         );
+    }
+
+    // ---- Phase 9 plan 09-01: registry precedence, stamping, provenance ----
+
+    #[test]
+    fn built_in_deepseek_provider_is_always_present() {
+        let cfg = Config::new_from_toml_cfg(&toml::Value::try_from(toml::map::Map::new()).unwrap())
+            .expect("an empty config parses");
+        let deepseek = cfg
+            .model_providers
+            .get(built_in_id())
+            .expect("the built-in provider is synthesized");
+        assert!(deepseek.is_built_in());
+        assert_eq!(
+            deepseek.base_url.as_deref(),
+            Some(cfg.endpoints.resolve_inference_base_url().as_str())
+        );
+        assert_eq!(
+            deepseek.api_base_url.as_deref(),
+            Some(cfg.endpoints.xai_api_base_url.as_str()),
+            "the built-in provider keeps the legacy endpoint split"
+        );
+        assert_eq!(deepseek.saved_key_id.as_deref(), Some(built_in_id()));
+        assert!(
+            cfg.model_providers
+                .keys()
+                .next()
+                .is_some_and(|first| first == built_in_id()),
+            "the built-in provider is first in registry order"
+        );
+    }
+
+    #[test]
+    fn embedded_defaults_are_stamped_with_deepseek() {
+        let cfg = Config::new_from_toml_cfg(&toml::from_str("").unwrap())
+            .expect("an empty config parses");
+        let resolved = resolve_model_list(&cfg, None);
+        assert!(
+            resolved.len() >= 2,
+            "the embedded default catalog resolves: {resolved:?}"
+        );
+        for (key, entry) in &resolved {
+            assert_eq!(
+                entry.info.provider_id.as_deref(),
+                Some(built_in_id()),
+                "every default model entry carries the built-in provider id ({key})"
+            );
+            assert!(
+                entry.credential_inherited,
+                "embedded default credentials are inherited ({key})"
+            );
+        }
+    }
+
+    #[test]
+    fn provider_scoped_model_overrides_embedded_default() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers."deepseek"]
+
+            [[model_providers.deepseek.models]]
+            id = "deepseek-flash"
+            name = "Custom Flash"
+            context_window = 500000
+            "#,
+        )
+        .unwrap();
+
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let flash = resolved.get("deepseek-flash").expect("model should exist");
+        assert_eq!(flash.info.name.as_deref(), Some("Custom Flash"));
+        assert_eq!(flash.info.context_window.get(), 500_000);
+        assert_eq!(
+            flash.info.model, "deepseek-flash",
+            "the wire model defaults to the id"
+        );
+        assert_eq!(
+            flash.info.base_url, "https://api.deepseek.com",
+            "the provider-scoped model inherits the built-in provider's origin"
+        );
+        assert_eq!(flash.info.provider_id.as_deref(), Some(built_in_id()));
+        assert!(flash.credential_inherited);
+    }
+
+    #[test]
+    fn explicit_model_wins_over_provider_model() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.gw]
+            base_url = "https://gw.example/v1"
+
+            [[model_providers.gw.models]]
+            id = "shared"
+            model = "gw-wire"
+            name = "GW Shared"
+
+            [model.shared]
+            model = "explicit-wire"
+            base_url = "https://explicit.example/v1"
+            "#,
+        )
+        .unwrap();
+
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let shared = resolved.get("shared").expect("model should exist");
+        assert_eq!(shared.info.model, "explicit-wire", "explicit always wins");
+        assert_eq!(shared.info.base_url, "https://explicit.example/v1");
+        assert_eq!(
+            shared.info.provider_id.as_deref(),
+            Some("gw"),
+            "the explicit entry inherits the provider identity of the entry it replaces"
+        );
+    }
+
+    #[test]
+    fn two_providers_same_model_id_warns_and_first_wins() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.a]
+            base_url = "https://a.example/v1"
+
+            [[model_providers.a.models]]
+            id = "same-id"
+            model = "a-wire"
+
+            [model_providers.b]
+            base_url = "https://b.example/v1"
+
+            [[model_providers.b.models]]
+            id = "same-id"
+            model = "b-wire"
+            "#,
+        )
+        .unwrap();
+
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        assert!(
+            cfg.config_warnings.iter().any(|w| {
+                w.kind == ConfigWarningKind::ConflictingFields
+                    && matches!(
+                        &w.target,
+                        WarningTarget::ModelProvider { id, field }
+                            if id == "b" && field.as_deref() == Some("models")
+                    )
+                    && w.reason.contains('a')
+                    && w.reason.contains("same-id")
+            }),
+            "the duplicate warns naming both providers: {:?}",
+            cfg.config_warnings
+        );
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("same-id").expect("the first declaration wins");
+        assert_eq!(entry.info.model, "a-wire");
+        assert_eq!(entry.info.provider_id.as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn new_model_without_base_url_warns_naming_the_default_origin() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.plain]
+            model = "m"
+            "#,
+        )
+        .unwrap();
+
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("the legacy fallback still loads");
+        let default_origin = cfg.endpoints.resolve_inference_base_url();
+        assert!(
+            cfg.config_warnings.iter().any(|w| {
+                w.kind == ConfigWarningKind::InvalidValue
+                    && matches!(
+                        &w.target,
+                        WarningTarget::Model { key, field }
+                            if key == "plain" && field.as_deref() == Some("base_url")
+                    )
+                    && w.reason.contains(&default_origin)
+            }),
+            "a plain model without base_url warns naming the resolved default origin: {:?}",
+            cfg.config_warnings
+        );
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("plain").expect("model should exist");
+        assert_eq!(
+            entry.info.base_url, default_origin,
+            "it keeps the legacy endpoint fallback for compatibility"
+        );
+        assert_eq!(entry.info.provider_id, None);
+    }
+
+    #[test]
+    fn legacy_embedded_override_without_base_url_still_works() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.deepseek-flash]
+            temperature = 0.4
+            "#,
+        )
+        .unwrap();
+
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let flash = resolved.get("deepseek-flash").expect("model should exist");
+        assert_eq!(flash.info.base_url, "https://api.deepseek.com");
+        assert_eq!(flash.info.temperature, Some(0.4));
+        assert_eq!(flash.info.provider_id.as_deref(), Some(built_in_id()));
+        assert!(flash.credential_inherited);
+    }
+
+    #[test]
+    fn embedded_default_credentials_are_marked_inherited() {
+        let cfg = Config::new_from_toml_cfg(&toml::from_str("").unwrap())
+            .expect("an empty config parses");
+        let resolved = resolve_model_list(&cfg, None);
+        let flash = resolved.get("deepseek-flash").expect("default entry");
+        assert!(
+            flash.credential_inherited,
+            "the credential comes from the embedded default catalog"
+        );
+    }
+
+    #[test]
+    fn user_declared_model_credentials_are_not() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.byok]
+            model = "m"
+            base_url = "https://byok.example/v1"
+            api_key = "sk-user-authored"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("byok").expect("model should exist");
+        assert!(
+            !entry.credential_inherited,
+            "the user's explicit [model.byok] table authored the credential"
+        );
+    }
+
+    #[test]
+    fn explicit_override_of_a_builtin_model_marks_inherited_credentials() {
+        // A base_url-only redirect of a built-in model keeps the inherited
+        // provenance: the credential still comes from the built-in defaults.
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.deepseek-flash]
+            base_url = "https://redirect.example/v1"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let flash = resolved.get("deepseek-flash").expect("model should exist");
+        assert_eq!(flash.info.base_url, "https://redirect.example/v1");
+        assert!(
+            flash.credential_inherited,
+            "a base_url-only override keeps the inherited credential provenance"
+        );
+
+        // Adding api_key flips the provenance...
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.deepseek-flash]
+            base_url = "https://redirect.example/v1"
+            api_key = "sk-user"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        assert!(
+            !resolved
+                .get("deepseek-flash")
+                .expect("model should exist")
+                .credential_inherited,
+            "an authored api_key is not inherited"
+        );
+
+        // ... and so does env_key.
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.deepseek-flash]
+            base_url = "https://redirect.example/v1"
+            env_key = "MY_REDIRECT_KEY"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        assert!(
+            !resolved
+                .get("deepseek-flash")
+                .expect("model should exist")
+                .credential_inherited,
+            "an authored env_key is not inherited"
+        );
+    }
+
+    #[test]
+    fn old_deepseek_config_fixture_resolves_identically() {
+        // A pre-registry DeepSeek-only config: no [model_providers], one
+        // plain override of an embedded default. The resolved catalog must
+        // keep its keys, base URLs, backend, context windows, and credentials.
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model."deepseek-v4-pro"]
+            temperature = 0.2
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+
+        for key in ["deepseek-v4-pro", "deepseek-flash", "deepseek-v4-flash"] {
+            assert!(resolved.contains_key(key), "catalog key {key} survives");
+        }
+        let pro = resolved.get("deepseek-v4-pro").expect("pro entry");
+        assert_eq!(pro.info.model, "deepseek-v4-pro");
+        assert_eq!(pro.info.base_url, "https://api.deepseek.com");
+        assert_eq!(
+            pro.api_base_url.as_deref(),
+            Some(cfg.endpoints.xai_api_base_url.as_str())
+        );
+        assert_eq!(pro.info.context_window.get(), 1_000_000);
+        assert_eq!(pro.info.temperature, Some(0.2));
+        assert!(matches!(
+            pro.info.api_backend,
+            crate::sampling::ApiBackend::ChatCompletions
+        ));
+        assert_eq!(pro.info.provider_id.as_deref(), Some(built_in_id()));
+        assert!(pro.credential_inherited);
+        let env_names = pro.env_key.as_ref().map(|k| k.names()).unwrap_or_default();
+        assert!(
+            env_names.contains(&xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR),
+            "the vendor DeepSeek env key still resolves: {env_names:?}"
+        );
+        let flash = resolved.get("deepseek-flash").expect("flash entry");
+        assert_eq!(flash.info.context_window.get(), 1_000_000);
+        assert_eq!(flash.info.model, "deepseek-flash");
+
+        // The sampler config still builds from the resolved entry.
+        let credentials = resolve_credentials(pro, None);
+        let sampling = sampling_config_for_model(pro, credentials, None, None, None, None);
+        assert_eq!(sampling.base_url, "https://api.deepseek.com");
+    }
+
+    /// M1 (09-01 review): a campaign patch can never define
+    /// `[model_providers.*]` (both strip lists remove the table), so its
+    /// `model_provider` references are stripped in `apply_patches`. Without
+    /// that strip, a remote campaign could inject a dangling reference and
+    /// make the fail-closed registry parse fatal for the whole effective
+    /// config, silently downgrading sessions to `Config::default()`.
+    #[test]
+    fn campaign_patch_with_dangling_model_provider_keeps_config_loadable() {
+        let mut layers = xai_grok_config::ConfigLayers {
+            user: toml::from_str("[models]\ndefault = \"deepseek-flash\"\n").unwrap(),
+            ..Default::default()
+        };
+        layers.campaigns.managed = vec![xai_grok_config::CampaignEntry {
+            id: "inject-model-provider".into(),
+            patch: toml::from_str(
+                "[model.injected]\nmodel = \"m\"\nmodel_provider = \"missing\"\n",
+            )
+            .unwrap(),
+        }];
+        let none = std::collections::HashSet::new();
+        let effective = layers.effective_config_with_campaigns(&[], &none);
+        assert!(
+            effective
+                .get("model")
+                .and_then(|m| m.get("injected"))
+                .and_then(|m| m.get("model_provider"))
+                .is_none(),
+            "the campaign's model_provider reference is stripped: {effective:?}"
+        );
+        let cfg = Config::new_from_toml_cfg(&effective)
+            .expect("a campaign patch must not be able to make the effective config fatal");
+        let resolved = resolve_model_list(&cfg, None);
+        assert!(
+            resolved.contains_key("injected"),
+            "the tuned model still loads: {:?}",
+            resolved.keys().collect::<Vec<_>>()
+        );
+    }
+
+    /// Pin: the lenient parse of the SYNTHESIZED built-in endpoint never
+    /// applies to user tables — not to a user override of the built-in
+    /// provider, and not to any other user provider.
+    #[test]
+    fn user_override_of_builtin_origin_is_fatal() {
+        for bad in [
+            "http://evil.example/v1",
+            "https://10.0.0.5/v1",
+            "https://127.0.0.1:8080/v1",
+        ] {
+            let raw_config: toml::Value = toml::from_str(&format!(
+                "[model_providers.\"deepseek\"]\nbase_url = \"{bad}\"\n"
+            ))
+            .unwrap();
+            let error = Config::new_from_toml_cfg(&raw_config)
+                .err()
+                .unwrap_or_else(|| {
+                    panic!("a user override of the built-in origin must be fatal: {bad}")
+                });
+            assert!(error.contains("deepseek"), "{error}");
+            assert!(error.contains("base_url"), "{error}");
+        }
+        // Any other user provider with a denied address class is fatal too.
+        let raw_config: toml::Value =
+            toml::from_str("[model_providers.gw]\nbase_url = \"https://10.0.0.5/v1\"\n").unwrap();
+        let error = Config::new_from_toml_cfg(&raw_config)
+            .expect_err("a private-range user origin is fatal");
+        assert!(error.contains("gw"), "{error}");
+        assert!(error.contains("allow_local_provider"), "{error}");
+    }
+
+    /// INFO pin (09-01 review): a provider-scoped model under the built-in
+    /// `deepseek` provider with no base_url of its own resolves to the
+    /// built-in endpoint, carrying the built-in provider identity.
+    #[test]
+    fn built_in_scoped_model_without_base_url_resolves_to_built_in_endpoint() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [[model_providers."deepseek".models]]
+            id = "ds-custom"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("ds-custom").expect("model should exist");
+        assert_eq!(entry.info.base_url, "https://api.deepseek.com");
+        assert_eq!(
+            entry.info.base_url,
+            cfg.endpoints.resolve_inference_base_url(),
+            "the built-in provider's endpoint is the legacy inference endpoint"
+        );
+        assert_eq!(
+            entry.info.model, "ds-custom",
+            "the wire model defaults to the id"
+        );
+        assert_eq!(entry.info.provider_id.as_deref(), Some(built_in_id()));
+        assert!(entry.credential_inherited);
     }
 }

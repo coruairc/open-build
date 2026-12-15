@@ -217,8 +217,25 @@ impl TokenCounts {
 
 fn xai_api_base_url() -> String {
     crate::config::load_effective_config()
+        .map_err(|error| {
+            tracing::error!(
+                %error,
+                "context snapshot: effective config load failed; using endpoint defaults"
+            );
+            error
+        })
         .ok()
-        .and_then(|effective| crate::agent::config::Config::new_from_toml_cfg(&effective).ok())
+        .and_then(|effective| {
+            crate::agent::config::Config::new_from_toml_cfg(&effective)
+                .map_err(|error| {
+                    tracing::error!(
+                        %error,
+                        "context snapshot: config parse failed; using endpoint defaults"
+                    );
+                    error
+                })
+                .ok()
+        })
         .map(|cfg| cfg.endpoints.xai_api_base_url)
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| crate::agent::config::EndpointsConfig::default().xai_api_base_url)

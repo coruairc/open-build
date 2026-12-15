@@ -1017,7 +1017,7 @@ fn provider_model_fails_closed_on_prefetched_custom_base_url() {
     let mut cfg = Config::default();
     cfg.model_providers.insert(
         "gw".to_string(),
-        crate::agent::model_providers::ModelProviderConfig::default(),
+        xai_grok_providers::ProviderDef::new(xai_grok_providers::ProviderId::new("gw").unwrap()),
     );
     cfg.config_models.insert(
         "m".to_string(),
@@ -1042,6 +1042,44 @@ fn provider_model_fails_closed_on_prefetched_custom_base_url() {
         resolve_credentials(m, Some("session-jwt")).api_key,
         None,
         "a prefetched custom base_url must fail closed, not leak the session token",
+    );
+}
+/// The ACP model metadata exposes the provider id as `modelProvider` when
+/// present, and omits the key (like every other optional meta field) when not.
+#[test]
+fn acp_meta_carries_model_provider() {
+    let mut info = ModelInfo::fallback("m");
+    info.provider_id = Some("deepseek".to_string());
+    let meta = super::acp_model_meta(&info);
+    assert_eq!(
+        meta.get("modelProvider"),
+        Some(&serde_json::Value::String("deepseek".to_string()))
+    );
+    // Existing keys are untouched.
+    assert!(meta.contains_key("totalContextTokens"));
+    assert!(meta.contains_key("agentType"));
+
+    let without = ModelInfo::fallback("m");
+    let meta = super::acp_model_meta(&without);
+    assert!(
+        !meta.contains_key("modelProvider"),
+        "no provider, no key: {meta:?}"
+    );
+
+    // End to end through the ACP catalog projection: embedded defaults carry
+    // the built-in provider id into the picker metadata.
+    let cfg = Config::new_from_toml_cfg(&toml::from_str("").unwrap()).expect("empty config parses");
+    let resolved = resolve_model_list(&cfg, None);
+    let acp_models = super::to_acp_model_info(&resolved);
+    let flash = acp_models
+        .iter()
+        .find(|(id, _)| id.0.as_ref() == "deepseek-flash")
+        .map(|(_, info)| info)
+        .expect("deepseek-flash in the ACP catalog");
+    let meta = flash.meta.as_ref().expect("model meta");
+    assert_eq!(
+        meta.get("modelProvider").and_then(|v| v.as_str()),
+        Some("deepseek")
     );
 }
 /// The effective-model RE-support lookup must use the model ACTUALLY used: the resolved aux model when present, else the session model.
@@ -6229,6 +6267,7 @@ fn prefetch_model_entry(slug: &str, context_window: u64, api_backend: ApiBackend
         env_key: None,
         auth_provider: None,
         api_base_url: None,
+        credential_inherited: true,
     }
 }
 #[test]
@@ -7374,6 +7413,7 @@ fn test_model_entry(
         env_key: env_key.map(EnvKeys::single),
         auth_provider: None,
         api_base_url: api_base_url.map(|s| s.to_string()),
+        credential_inherited: true,
     }
 }
 
