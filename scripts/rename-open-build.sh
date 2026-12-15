@@ -179,7 +179,7 @@ grep_all() {
 # shellcheck disable=SC2089
 PROTECT_RE='egress-allow:.*(?:legacy|LEGACY)|LEGACY_TOKENS|legacy-branding|legacy-rename|^[[:space:]]*"DEEPSEEK_BUILD_(?:AUTH|DEPLOYMENT_KEY|TRACE_UPLOAD_CREDENTIALS_FILE)",?[[:space:]]*$'
 # shellcheck disable=SC2089
-PROTECT_LITERAL_RE='\.deepseek-build(?![A-Za-z0-9_-])|\.deepseek(?![A-Za-z0-9_.-])|(?<![A-Za-z0-9_])DEEPSEEK_BUILD_(?:API_KEY|AUTH|DEPLOYMENT_KEY|TRACE_UPLOAD_CREDENTIALS_FILE|CONFIG(?:_PATH)?|CLI_CHAT_PROXY_BASE_URL|MODELS_BASE_URL|MODELS_LIST_URL|FEEDBACK_ENABLED|HOME)(?![A-Za-z0-9_])|(?<=["\x27])DEEPSEEK_BUILD(?=["\x27])|(?<=["\x27])deepseek-build(?=["\x27])|(?<![A-Za-z0-9_-])deepseek-build/session/(?:update|close)|/etc/deepseek-build'
+PROTECT_LITERAL_RE='\.deepseek-build(?![A-Za-z0-9_-])|\.deepseek(?![A-Za-z0-9_.-])|(?<![A-Za-z0-9_])DEEPSEEK_BUILD_(?:API_KEY|AUTH|DEPLOYMENT_KEY|TRACE_UPLOAD_CREDENTIALS_FILE|CONFIG(?:_PATH)?|CLI_CHAT_PROXY_BASE_URL|MODELS_BASE_URL|MODELS_LIST_URL|XAI_API_BASE_URL|FEEDBACK_BASE_URL|MANAGED_CONFIG_URL|AUTH_PROVIDER_COMMAND|FEEDBACK_ENABLED|HOME)(?![A-Za-z0-9_])|(?<=["\x27])DEEPSEEK_BUILD(?=["\x27])|(?<=["\x27])deepseek-build(?=["\x27])|(?<![A-Za-z0-9_-])deepseek-build/session/(?:update|close)|/etc/deepseek-build'
 # shellcheck disable=SC2089
 PROTECT_TOKEN_RE='(?<![A-Za-z0-9_])(?:GROK_HOME|GROK_SANDBOX|GROK_API_KEY|GROK_CODE_XAI_API_KEY|GROK_AUTH_PATH|GROK_AGENT_DASHBOARD|GROK_EXTRA_AUTH_KEY|GROK_MANAGED_CONFIG|GROK_TRACE_UPLOAD|GROK_VERSION|_deepseek-build|deepseek-build/session/close|DEEPSEEK_BUILD_AUTH|DEEPSEEK_BUILD_API_KEY)(?![A-Za-z0-9_])'
 # shellcheck disable=SC2090
@@ -565,6 +565,10 @@ case "$MODE" in
         _expect_rewrite 'marker keeps exact legacy scrub names only' \
             "$_scrub" \
             '            "DEEPSEEK_BUILD_CONFIG_PATH", "OPEN_BUILD_MODELS_ENDPOINT", // egress-allow: legacy-branding test-isolation scrub'
+        _scrub_cfg='            "DEEPSEEK_BUILD_XAI_API_BASE_URL", "DEEPSEEK_BUILD_FEEDBACK_BASE_URL", "DEEPSEEK_BUILD_MANAGED_CONFIG_URL", "DEEPSEEK_BUILD_AUTH_PROVIDER_COMMAND", "DEEPSEEK_BUILD_MODELS_ENDPOINT", // egress-allow: legacy-branding test-isolation scrub'
+        _expect_rewrite 'marker keeps audited legacy config-scrub names only' \
+            "$_scrub_cfg" \
+            '            "DEEPSEEK_BUILD_XAI_API_BASE_URL", "DEEPSEEK_BUILD_FEEDBACK_BASE_URL", "DEEPSEEK_BUILD_MANAGED_CONFIG_URL", "DEEPSEEK_BUILD_AUTH_PROVIDER_COMMAND", "OPEN_BUILD_MODELS_ENDPOINT", // egress-allow: legacy-branding test-isolation scrub'
         # An allowlisted name protects only the exact token, not a runtime name
         # built on its prefix.
         _expect_rewrite 'longer runtime name is not covered by the prefix token' \

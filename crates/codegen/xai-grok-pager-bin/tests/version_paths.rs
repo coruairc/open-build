@@ -86,18 +86,15 @@ fn version_flag_reports_the_stamp_or_the_manifest() {
         std::env::temp_dir().join(format!("open-build-version-paths-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).expect("create scratch OPEN_BUILD_HOME");
 
-    let output = Command::new(bin())
+    let mut command = Command::new(bin());
+    command
         .arg("--version")
-        .env_remove("OPEN_BUILD_API_KEY")
-        .env_remove("DEEPSEEK_API_KEY")
-        .env_remove("DEEPSEEK_BUILD_API_KEY")
-        .env_remove("GROK_API_KEY")
-        .env("OPEN_BUILD_HOME", &scratch)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .expect("run open-build --version");
+        .stderr(Stdio::piped());
+    xai_grok_test_support::env::scrub_child_env(&mut command);
+    command.env("OPEN_BUILD_HOME", &scratch);
+    let output = command.output().expect("run open-build --version");
     let _ = std::fs::remove_dir_all(&scratch);
 
     let stdout = String::from_utf8_lossy(&output.stdout);

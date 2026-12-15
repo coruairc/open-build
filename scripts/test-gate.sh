@@ -31,9 +31,10 @@
 #                        dir, removed only when the run is green; a red run
 #                        keeps it and prints the path).
 #
-# The API-key variables (new primary, legacy branded, vendor and legacy xAI)
-# are unset for every cargo step, so an exported developer key can neither
-# change results nor reach a log.
+# First-party credential variables (new primary, legacy branded, vendor and
+# legacy xAI), config-steering endpoint variables (both name prefixes) and the
+# legacy home alias are unset for every cargo step, so an exported developer
+# key or endpoint override can neither change results nor reach a log.
 #
 # This is a bash script (see the shebang); pipefail is intentional. The repo
 # also lints scripts with `shellcheck --shell=sh` for consistency, so declare
@@ -142,12 +143,18 @@ LOG_STEP2="$LOG_DIR/step2-config-docs.log"
 
 fail=0
 
+# First-party credentials, config-steering endpoint overrides (both prefixes)
+# and the legacy home alias unset at every cargo step below. One string
+# because backslash continuation lines cannot carry the rename marker.
+# egress-allow: legacy-branding test-isolation scrub
+ENV_SCRUB="-u OPEN_BUILD_API_KEY -u DEEPSEEK_BUILD_API_KEY -u DEEPSEEK_API_KEY -u XAI_API_KEY -u GROK_API_KEY -u OPEN_BUILD_AUTH -u DEEPSEEK_BUILD_AUTH -u GROK_AUTH_PATH -u OPEN_BUILD_DEPLOYMENT_KEY -u DEEPSEEK_BUILD_DEPLOYMENT_KEY -u OPEN_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE -u DEEPSEEK_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE -u GROK_CODE_XAI_API_KEY -u GROK_EXTRA_AUTH_KEY -u OTEL_EXPORTER_OTLP_HEADERS -u OPEN_BUILD_CONFIG -u DEEPSEEK_BUILD_CONFIG -u OPEN_BUILD_CONFIG_PATH -u DEEPSEEK_BUILD_CONFIG_PATH -u OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL -u DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL -u OPEN_BUILD_XAI_API_BASE_URL -u DEEPSEEK_BUILD_XAI_API_BASE_URL -u OPEN_BUILD_MODELS_BASE_URL -u DEEPSEEK_BUILD_MODELS_BASE_URL -u OPEN_BUILD_MODELS_LIST_URL -u DEEPSEEK_BUILD_MODELS_LIST_URL -u OPEN_BUILD_FEEDBACK_BASE_URL -u DEEPSEEK_BUILD_FEEDBACK_BASE_URL -u OPEN_BUILD_MANAGED_CONFIG_URL -u DEEPSEEK_BUILD_MANAGED_CONFIG_URL -u OPEN_BUILD_AUTH_PROVIDER_COMMAND -u DEEPSEEK_BUILD_AUTH_PROVIDER_COMMAND -u DEEPSEEK_BUILD_HOME" # egress-allow: legacy-branding test-isolation scrub
+
 # 3. Step 1: the workspace run. Capture the status; never pipe through tee.
 echo "gate step 1: cargo test $SELECTION --no-fail-fast -- --test-threads=4"
 set +e
 # shellcheck disable=SC2086
 # egress-allow: legacy-branding test-isolation scrub
-env -u OPEN_BUILD_API_KEY -u DEEPSEEK_BUILD_API_KEY -u DEEPSEEK_API_KEY -u XAI_API_KEY -u GROK_API_KEY \
+env $ENV_SCRUB \
     cargo test $SELECTION --no-fail-fast -- --test-threads=4 \
     >"$LOG_STEP1" 2>&1
 rc1=$?
@@ -162,8 +169,9 @@ fi
 # 4. Step 2: the config-docs feature step.
 echo "gate step 2: cargo test -p xai-grok-shell --lib --features config-docs -j 1"
 set +e
+# shellcheck disable=SC2086
 # egress-allow: legacy-branding test-isolation scrub
-env -u OPEN_BUILD_API_KEY -u DEEPSEEK_BUILD_API_KEY -u DEEPSEEK_API_KEY -u XAI_API_KEY -u GROK_API_KEY \
+env $ENV_SCRUB \
     cargo test -p xai-grok-shell --lib --features config-docs -j 1 \
     >"$LOG_STEP2" 2>&1
 rc2=$?
@@ -204,8 +212,9 @@ doctests=$(awk '/^   Doc-tests / { n++ } END { print n + 0 }' "$LOG_STEP1")
 set +e
 # shellcheck disable=SC2086
 binaries=$(
+    # shellcheck disable=SC2086
     # egress-allow: legacy-branding test-isolation scrub
-    env -u OPEN_BUILD_API_KEY -u DEEPSEEK_BUILD_API_KEY -u DEEPSEEK_API_KEY -u XAI_API_KEY -u GROK_API_KEY \
+    env $ENV_SCRUB \
         cargo test $SELECTION --no-run --message-format=json 2>/dev/null \
         | jq -r 'select(.reason=="compiler-artifact" and .profile.test==true and .executable!=null) | .executable' \
         | sort -u \

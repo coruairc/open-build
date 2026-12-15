@@ -23,6 +23,24 @@ fn use_temp_grok_home(dir: &Path) {
     // environment is spawned.
     unsafe {
         std::env::set_var("OPEN_BUILD_HOME", dir);
+        // Test isolation: clear every first-party credential the ambient shell
+        // could export so only the configured provider can mint a credential.
+        std::env::remove_var("DEEPSEEK_API_KEY");
+        std::env::remove_var("OPEN_BUILD_API_KEY");
+        std::env::remove_var("XAI_API_KEY");
+        std::env::remove_var("GROK_API_KEY");
+        std::env::remove_var("OPEN_BUILD_AUTH");
+        std::env::remove_var("DEEPSEEK_BUILD_AUTH"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("GROK_AUTH_PATH");
+        std::env::remove_var("OPEN_BUILD_AUTH_PROVIDER_COMMAND");
+        std::env::remove_var("DEEPSEEK_BUILD_API_KEY"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("DEEPSEEK_BUILD_DEPLOYMENT_KEY"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("OPEN_BUILD_DEPLOYMENT_KEY");
+        std::env::remove_var("DEEPSEEK_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("OPEN_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE");
+        std::env::remove_var("GROK_CODE_XAI_API_KEY");
+        std::env::remove_var("GROK_EXTRA_AUTH_KEY");
+        std::env::remove_var("OTEL_EXPORTER_OTLP_HEADERS");
     }
 }
 

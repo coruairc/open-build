@@ -96,8 +96,24 @@ async fn a_provider_that_declines_the_headless_run_can_still_sign_the_user_in() 
         std::env::set_var("OPEN_BUILD_HOME", home.path());
         std::env::set_var("OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL", &dead);
         std::env::set_var("OPEN_BUILD_XAI_API_BASE_URL", &dead);
+        // Test isolation: clear every first-party credential the ambient shell
+        // could export so the only auth input is the seeded external provider.
         std::env::remove_var("DEEPSEEK_API_KEY");
-        std::env::remove_var("DEEPSEEK_BUILD_API_KEY");
+        std::env::remove_var("OPEN_BUILD_API_KEY");
+        std::env::remove_var("XAI_API_KEY");
+        std::env::remove_var("GROK_API_KEY");
+        std::env::remove_var("OPEN_BUILD_AUTH");
+        std::env::remove_var("DEEPSEEK_BUILD_AUTH"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("GROK_AUTH_PATH");
+        std::env::remove_var("OPEN_BUILD_AUTH_PROVIDER_COMMAND");
+        std::env::remove_var("DEEPSEEK_BUILD_API_KEY"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("DEEPSEEK_BUILD_DEPLOYMENT_KEY"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("OPEN_BUILD_DEPLOYMENT_KEY");
+        std::env::remove_var("DEEPSEEK_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE"); // egress-allow: legacy-branding test-isolation scrub
+        std::env::remove_var("OPEN_BUILD_TRACE_UPLOAD_CREDENTIALS_FILE");
+        std::env::remove_var("GROK_CODE_XAI_API_KEY");
+        std::env::remove_var("GROK_EXTRA_AUTH_KEY");
+        std::env::remove_var("OTEL_EXPORTER_OTLP_HEADERS");
         std::env::set_var("OPEN_BUILD_FEEDBACK_ENABLED", "false");
         std::env::set_var("GROK_TRACE_UPLOAD", "false");
     }

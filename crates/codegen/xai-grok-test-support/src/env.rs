@@ -83,6 +83,10 @@ pub(crate) const SCRUBBED_ENV_VARS: &[&str] = &[
     "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
     "OPEN_BUILD_MODELS_BASE_URL",
     "OPEN_BUILD_MODELS_LIST_URL",
+    "OPEN_BUILD_XAI_API_BASE_URL",
+    "OPEN_BUILD_FEEDBACK_BASE_URL",
+    "OPEN_BUILD_MANAGED_CONFIG_URL",
+    "OPEN_BUILD_AUTH_PROVIDER_COMMAND",
     "OPEN_BUILD_FEEDBACK_ENABLED",
     // Legacy branded names, read as fallbacks.
     "DEEPSEEK_BUILD_AUTH", // egress-allow: legacy-branding test-isolation scrub
@@ -93,6 +97,10 @@ pub(crate) const SCRUBBED_ENV_VARS: &[&str] = &[
     "DEEPSEEK_BUILD_CLI_CHAT_PROXY_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
     "DEEPSEEK_BUILD_MODELS_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
     "DEEPSEEK_BUILD_MODELS_LIST_URL", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_XAI_API_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_FEEDBACK_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_MANAGED_CONFIG_URL", // egress-allow: legacy-branding test-isolation scrub
+    "DEEPSEEK_BUILD_AUTH_PROVIDER_COMMAND", // egress-allow: legacy-branding test-isolation scrub
     "DEEPSEEK_BUILD_API_KEY", // egress-allow: legacy-branding test-isolation scrub
     // Pre-rename xAI names.
     "GROK_AUTH_PATH",
@@ -111,6 +119,24 @@ pub(crate) const SCRUBBED_ENV_VARS: &[&str] = &[
     "https_proxy",
     "all_proxy",
 ];
+
+/// Scrub credentials and config-steering overrides from a child process before
+/// spawning it. Removes every [`SCRUBBED_ENV_VARS`] entry plus the current and
+/// legacy home aliases, `GROK_API_KEY` (the legacy key alias), `GROK_HOME`,
+/// and `GROK_AGENT_DASHBOARD`. The credential names mirror
+/// `FIRST_PARTY_CREDENTIAL_ENV_VARS` in `xai-grok-env`'s registry, so a
+/// developer's exported credentials or endpoint overrides cannot reach a test
+/// child.
+pub fn scrub_child_env(cmd: &mut Command) -> &mut Command {
+    for var in SCRUBBED_ENV_VARS {
+        cmd.env_remove(var);
+    }
+    cmd.env_remove("OPEN_BUILD_HOME")
+        .env_remove("DEEPSEEK_BUILD_HOME") // egress-allow: legacy-branding test-isolation home alias
+        .env_remove("GROK_API_KEY")
+        .env_remove("GROK_HOME")
+        .env_remove("GROK_AGENT_DASHBOARD")
+}
 
 /// # Safety
 /// No other thread may access the environment concurrently; call before any other thread exists.
@@ -391,11 +417,19 @@ mod tests {
             "OPEN_BUILD_CLI_CHAT_PROXY_BASE_URL",
             "OPEN_BUILD_MODELS_BASE_URL",
             "OPEN_BUILD_MODELS_LIST_URL",
+            "OPEN_BUILD_XAI_API_BASE_URL",
+            "OPEN_BUILD_FEEDBACK_BASE_URL",
+            "OPEN_BUILD_MANAGED_CONFIG_URL",
+            "OPEN_BUILD_AUTH_PROVIDER_COMMAND",
             "OPEN_BUILD_FEEDBACK_ENABLED",
             "DEEPSEEK_BUILD_CONFIG", // egress-allow: legacy-branding test-isolation scrub
             "DEEPSEEK_BUILD_CONFIG_PATH", // egress-allow: legacy-branding test-isolation scrub
             "DEEPSEEK_BUILD_MODELS_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
             "DEEPSEEK_BUILD_MODELS_LIST_URL", // egress-allow: legacy-branding test-isolation scrub
+            "DEEPSEEK_BUILD_XAI_API_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
+            "DEEPSEEK_BUILD_FEEDBACK_BASE_URL", // egress-allow: legacy-branding test-isolation scrub
+            "DEEPSEEK_BUILD_MANAGED_CONFIG_URL", // egress-allow: legacy-branding test-isolation scrub
+            "DEEPSEEK_BUILD_AUTH_PROVIDER_COMMAND", // egress-allow: legacy-branding test-isolation scrub
             // Proxy variables.
             "HTTP_PROXY",
             "HTTPS_PROXY",
