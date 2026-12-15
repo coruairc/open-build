@@ -5,11 +5,11 @@ milestone_name: Open Build
 current_phase: 9
 current_phase_name: Provider Registry + Per-Provider Credentials + Key-to-Host Binding
 status: in progress
-stopped_at: "Phase 8 verified passed (13/13) and closed 2026-12-15; Phase 9 execution starting at 09-01"
-last_updated: "2026-12-15T16:33:22Z"
+stopped_at: "Paused 2026-12-15T22:28Z mid-09-02: executor WIP uncommitted (6 files, login credentials + shell config); assess per phase 09 .continue-here.md"
+last_updated: "2026-12-15T22:28:57.401Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 8 complete — gate green, cleanup wave committed, verified 13/13; Phase 9 next
-state_head: 2be9e12d
+last_activity_desc: Phase 8 closed and verified; 09-01 landed (3 review rounds); 09-02 paused mid-executor; Phase 10-14 research staged
+state_head: 493cd4ba
 progress:
   total_phases: 8
   completed_phases: 2
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 9 (Provider Registry + Per-Provider Credentials + Key-to-Host Binding) — STARTING
-Plan: 09-01 (registry crate + origin validation + synthesized deepseek provider) next; 09-01..09-05 strictly sequential
-Status: Phase 8 closed 2026-12-15 (verified passed 13/13, RENAME-01..11 satisfied, full gate green at ebabcd4a, cleanup wave 28728a7d..ebabcd4a)
-Last activity: 2026-12-15 — Phase 8 verification + closeout
+Phase: 9 (Provider Registry + Per-Provider Credentials + Key-to-Host Binding) — IN PROGRESS
+Plan: 09-01 complete (2f997df2/73cc0d7a/f2aeffd8, summary 493cd4ba); 09-02 PAUSED mid-executor with 6 uncommitted files; 09-03..05 queued
+Status: paused 2026-12-15T22:28Z — resume via the phase 09 .continue-here.md; assess the executor WIP before continuing
+Last activity: 2026-12-15 — 09-01 landed through 3 review rounds; Phase 10-14 research committed to staging
 
 Progress: [████░░░░░░] 2/8 phases; 10/15 planned plans
 
@@ -125,12 +125,12 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-15T16:33:22Z
-Stopped at: Phase 8 closed (verification passed 13/13); dispatching Phase 9 09-01 executor
-Resume file: None (all pause artifacts consumed/removed)
+Last session: 2026-12-15T22:28:57.401Z
+Stopped at: paused mid-09-02 (executor WIP uncommitted)
+Resume file: .planning/phases/09-provider-registry-per-provider-credentials-key-to-host-binding/.continue-here.md + .planning/HANDOFF.json
 
 ## Operator Next Steps
 
-- Phase 9 execution: 09-01 → 09-05 strictly sequential (single writer; executor implements, reviewer gates, orchestrator commits by name).
-- Research staged for Phases 10-13 in /tmp/opencode/research-staging/ (move into each phase dir at its plan time; Phase 10/11 gray-area decisions recorded alongside).
+- Resume 09-02: assess the executor WIP (6 files) against the plan, finish, review, commit, summarize; then 09-03 → 09-05 (single writer; executor implements, reviewer gates, orchestrator commits by name).
+- Research for Phases 10-14 committed at .planning/research/staging-2026-12-15/ (move into each phase dir at its plan time; re-verify line anchors — they predate Phase 9 execution).
 - Phase 14 will need: an equipped host for actionlint/shellcheck/dash/cargo-deny, a live-key egress session, a Windows host for install.ps1, and author approval for any tag/release/push.
