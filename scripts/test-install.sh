@@ -664,6 +664,55 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# Case 8c: a suffix-impostor `ob` symlink is never treated as owned
+# ---------------------------------------------------------------------------
+
+new_sandbox suffiximpostor
+mkdir -p "$SB_BIN"
+ln -s /usr/bin/not-open-build "$SB_BIN/ob"
+OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
+    PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || true
+assert_contains "$OUT" "points to" "suffix-impostor: warns and skips"
+assert_not_contains "$OUT" "Run it as: ob" "suffix-impostor: no ob shortcut claim"
+if [ -x "$SB_BIN/open-build" ] && [ -L "$SB_BIN/ob" ] \
+    && [ "$(readlink "$SB_BIN/ob")" = "/usr/bin/not-open-build" ]; then
+    pass "suffix-impostor: binary installed, impostor symlink preserved"
+else
+    fail "suffix-impostor: binary installed, impostor symlink preserved" "ob was replaced"
+fi
+HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" sh "$INSTALL_SH" --uninstall >/dev/null 2>&1 || true
+if [ -L "$SB_BIN/ob" ] && [ "$(readlink "$SB_BIN/ob")" = "/usr/bin/not-open-build" ]; then
+    pass "suffix-impostor: uninstall preserves impostor symlink"
+else
+    fail "suffix-impostor: uninstall preserves impostor symlink" "impostor symlink was removed"
+fi
+
+# ---------------------------------------------------------------------------
+# Case 8d: an `ob` symlink to a directory is never followed or clobbered
+# ---------------------------------------------------------------------------
+
+new_sandbox symlinkdir
+mkdir -p "$SB_BIN" "$SB_HOME/elsewhere/open-build"
+ln -s "$SB_HOME/elsewhere/open-build" "$SB_BIN/ob"
+OUT=$(HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" VERSION="$FAKE_VERSION" \
+    PATH="$SB_BIN:/usr/bin:/bin" DSB_INSTALL_BASE_URL="$BASE" sh "$INSTALL_SH" 2>&1) || true
+assert_contains "$OUT" "points to" "symlink-to-dir: warns and skips"
+assert_not_contains "$OUT" "Run it as: ob" "symlink-to-dir: no ob shortcut claim"
+if [ -x "$SB_BIN/open-build" ] && [ -L "$SB_BIN/ob" ] \
+    && [ "$(readlink "$SB_BIN/ob")" = "$SB_HOME/elsewhere/open-build" ] \
+    && [ ! -e "$SB_HOME/elsewhere/open-build/open-build" ]; then
+    pass "symlink-to-dir: binary installed, symlink preserved, nothing created inside"
+else
+    fail "symlink-to-dir: binary installed, symlink preserved, nothing created inside" "ob was replaced or followed"
+fi
+HOME="$SB_HOME" INSTALL_DIR="$SB_BIN" sh "$INSTALL_SH" --uninstall >/dev/null 2>&1 || true
+if [ -L "$SB_BIN/ob" ] && [ "$(readlink "$SB_BIN/ob")" = "$SB_HOME/elsewhere/open-build" ]; then
+    pass "symlink-to-dir: uninstall preserves symlink"
+else
+    fail "symlink-to-dir: uninstall preserves symlink" "symlink was removed"
+fi
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 

@@ -228,7 +228,7 @@ if [ "$MODE" = "uninstall" ]; then
         if [ -L "$SHORTCUT" ]; then
             _dest=$(readlink "$SHORTCUT" 2>/dev/null || true)
             case "$_dest" in
-                *open-build|*"$LEGACY_BIN_NAME"|"")
+                open-build|"$INSTALL_DIR/open-build"|"$LEGACY_BIN_NAME"|"$INSTALL_DIR/$LEGACY_BIN_NAME"|"")
                     rm -f "$SHORTCUT"
                     log "Removed $SHORTCUT"
                     ;;
@@ -344,8 +344,8 @@ install_shortcut() {
     elif [ -L "$SHORTCUT" ]; then
         _dest=$(readlink "$SHORTCUT" 2>/dev/null || true)
         case "$_dest" in
-            *open-build|*"$LEGACY_BIN_NAME"|"")
-                if ln -sf open-build "$SHORTCUT" 2>/dev/null; then
+            open-build|"$INSTALL_DIR/open-build"|"$LEGACY_BIN_NAME"|"$INSTALL_DIR/$LEGACY_BIN_NAME"|"")
+                if ln -sfn open-build "$SHORTCUT" 2>/dev/null; then
                     SHORTCUT_STATUS=ok
                 else
                     SHORTCUT_STATUS=failed
