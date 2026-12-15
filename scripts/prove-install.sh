@@ -525,7 +525,7 @@ if [ "$MODE" = latest ]; then
     else
         fail "installer failure is a 404" "$(tail -n 3 "$LATEST_INSTALLER_LOG" 2>/dev/null)"
     fi
-    if grep -qF "404  $LATEST_SUMS" "$PROBE_LOG"; then
+    if grep -qF "$LATEST_SUMS 404" "$PROBE_LOG"; then
         pass "probe.log names the SHA256SUMS URL and its 404"
     else
         fail "probe.log names the SHA256SUMS URL and its 404"

@@ -6,18 +6,20 @@ What it proves
 Run against a real GitHub pre-release tag, this harness turns the release's own
 payloads into assertions instead of prose:
 
-  * the release run concluded `success`, its job set is exactly the five-job
-    split (`version`, two `build-linux`, two `build-macos`, `publish`,
-    `container`), the container job ran, the guard step approved a prerelease
-    name list, and no `:latest` was created or moved;
+  * the release run concluded `success`, its job set is exactly the six-job
+    split (`version`, the two `build-linux` and two `build-macos` legs,
+    `build-windows`, `publish`, `container`), the container job ran, the guard
+    step approved a prerelease name list, and no `:latest` was created or
+    moved;
   * both macOS legs finished inside the 240-minute budget and their
     `Ad-hoc sign the macOS binary` / `Verify the packaged macOS artifact` steps
     succeeded;
-  * the release is a pre-release with exactly the four target tarballs plus
-    `SHA256SUMS` and `install.sh`, every downloaded byte agrees with both the
-    release's `SHA256SUMS` and GitHub's own asset `digest`, each tarball holds
-    exactly the five top-level entries and no debug artifact, and the extracted
-    linux-x86_64 binary reports the tag's version;
+  * the release is a pre-release with exactly 8 assets: the four target
+    tarballs, the Windows `.zip`, `SHA256SUMS`, `install.sh` and `install.ps1`;
+    every SHA256SUMS-covered byte agrees with both the release's `SHA256SUMS`
+    and GitHub's own asset `digest`, each tarball holds exactly the five
+    top-level entries and no debug artifact, and the extracted linux-x86_64
+    binary reports the tag's version;
   * a `v0.1.0` release does not exist and `releases/latest` does not resolve to
     the proof tag.
 
@@ -108,6 +110,7 @@ EXPECTED_JOB_NAMES = frozenset(
         "build-linux (aarch64-unknown-linux-gnu)",
         "build-macos (aarch64-apple-darwin)",
         "build-macos (x86_64-apple-darwin)",
+        "build-windows (x86_64-pc-windows-msvc)",
         "Build and push container image",
         "Publish GitHub release",
     }
@@ -155,7 +158,8 @@ def version_of(tag):
 
 def expected_asset_names(version):
     names = {f"open-build-{version}-{target}.tar.gz" for target in TARGETS}
-    names.update({"SHA256SUMS", "install.sh"})
+    names.add(f"open-build-{version}-x86_64-pc-windows-msvc.zip")
+    names.update({"SHA256SUMS", "install.sh", "install.ps1"})
     return names
 
 
@@ -220,11 +224,12 @@ def parse_sums(text):
 
 def assert_sums_digests(release, sums, version):
     """Every SHA256SUMS line must name a real asset whose GitHub digest matches."""
-    tarballs = {f"open-build-{version}-{target}.tar.gz" for target in TARGETS}
+    hashed_assets = {f"open-build-{version}-{target}.tar.gz" for target in TARGETS}
+    hashed_assets.add(f"open-build-{version}-x86_64-pc-windows-msvc.zip")
     assets = {asset["name"]: asset for asset in release.get("assets", [])}
-    missing = sorted(tarballs - set(sums))
-    require(not missing, f"SHA256SUMS is missing tarball line(s): {', '.join(missing)}")
-    unknown = sorted(set(sums) - tarballs)
+    missing = sorted(hashed_assets - set(sums))
+    require(not missing, f"SHA256SUMS is missing asset line(s): {', '.join(missing)}")
+    unknown = sorted(set(sums) - hashed_assets)
     require(not unknown, f"SHA256SUMS lists unknown asset(s): {', '.join(unknown)}")
     mismatches = []
     for name, digest in sorted(sums.items()):
@@ -557,15 +562,23 @@ def _fixture_release():
                 "digest": "sha256:" + hashlib.sha256(target.encode()).hexdigest(),
             }
         )
+    assets.append(
+        {
+            "name": f"open-build-{VALID_VERSION}-x86_64-pc-windows-msvc.zip",
+            "size": 50_000_000,
+            "digest": "sha256:" + hashlib.sha256(b"x86_64-pc-windows-msvc").hexdigest(),
+        }
+    )
     assets.append({"name": "SHA256SUMS", "size": 496, "digest": "sha256:" + "1" * 64})
     assets.append({"name": "install.sh", "size": 14552, "digest": "sha256:" + "2" * 64})
+    assets.append({"name": "install.ps1", "size": 9644, "digest": "sha256:" + "4" * 64})
     return {
         "tag": VALID_TAG,
         "prerelease": True,
         "draft": False,
         "url": f"https://github.com/{REPO}/releases/tag/{VALID_TAG}",
         "published_at": "2026-11-26T00:56:19Z",
-        "asset_count": 6,
+        "asset_count": 8,
         "assets": assets,
         "v0_1_0_status": 404,
         "latest_tag": None,
@@ -577,7 +590,7 @@ def _fixture_sums(release):
     return {
         asset["name"]: asset["digest"].split(":", 1)[1]
         for asset in release["assets"]
-        if asset["name"].endswith(".tar.gz")
+        if asset["name"].endswith((".tar.gz", ".zip"))
     }
 
 
@@ -735,7 +748,19 @@ def _fixture_cases():
              _mutate(release, "assets", release["assets"] + [{"name": "EXTRA", "size": 1, "digest": "sha256:" + "7" * 64}]),
              VALID_VERSION), "fail", "extra asset"),
         ("release: a missing tarball is rejected",
-         lambda: assert_release_asset_set(_mutate(release, "assets", release["assets"][:-2]), VALID_VERSION),
+         lambda: assert_release_asset_set(_mutate(release, "assets", release["assets"][1:]), VALID_VERSION),
+         "fail", "missing asset"),
+        ("release: a missing Windows zip is rejected",
+         lambda: assert_release_asset_set(
+             _mutate(release, "assets",
+                     [a for a in release["assets"] if not a["name"].endswith(".zip")]),
+             VALID_VERSION),
+         "fail", "missing asset"),
+        ("release: a Windows zip absent from SHA256SUMS is rejected",
+         lambda: assert_sums_digests(
+             release,
+             {name: digest for name, digest in sums.items() if not name.endswith(".zip")},
+             VALID_VERSION),
          "fail", "missing asset"),
         ("release: prerelease false is rejected",
          lambda: assert_release_classification(_mutate(release, "prerelease", False), VALID_TAG),

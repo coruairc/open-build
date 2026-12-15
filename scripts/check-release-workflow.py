@@ -831,6 +831,26 @@ def a21_publish_zip_wiring(doc: Workflow) -> list[str]:
     return problems
 
 
+def a22_no_grok_version_env(doc: Workflow) -> list[str]:
+    """CI stamps only OPEN_BUILD_VERSION; GROK_VERSION is a source fallback, not a workflow env."""
+    problems: list[str] = []
+    root_env = doc.get("env")
+    if isinstance(root_env, dict) and "GROK_VERSION" in root_env:
+        problems.append("workflow-level env sets GROK_VERSION")
+    for job_name, job in jobs_of(doc).items():
+        if not isinstance(job, dict):
+            continue
+        job_env = job.get("env")
+        if isinstance(job_env, dict) and "GROK_VERSION" in job_env:
+            problems.append(f"{job_name} job-level env sets GROK_VERSION")
+        for index, step in enumerate(steps_of(job), start=1):
+            if "GROK_VERSION" in env_of(step):
+                problems.append(
+                    f"{job_name} step {index} ({step.get('name', '?')!r}) env sets GROK_VERSION"
+                )
+    return problems
+
+
 CODESIGN_STUB = """#!/bin/sh
 # Linux fixture stand-in for macOS codesign: claim an ad-hoc signature, pass.
 printf 'Executable=%s\\nSignature=adhoc\\n' "$*" >&2
@@ -1051,6 +1071,11 @@ ASSERTIONS: list[Assertion] = [
         "A21",
         "publish hashes the zip and attaches it (plus install.ps1) to the release",
         a21_publish_zip_wiring,
+    ),
+    (
+        "A22",
+        "no workflow step env sets GROK_VERSION (CI stamps only OPEN_BUILD_VERSION)",
+        a22_no_grok_version_env,
     ),
 ]
 
