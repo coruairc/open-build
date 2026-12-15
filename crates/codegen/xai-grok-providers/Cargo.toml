@@ -1,0 +1,18 @@
+[package]
+license = "Apache-2.0"
+name = "xai-grok-providers"
+version.workspace = true
+edition.workspace = true
+description = "Provider registry definitions: schema, validation, and origin rules for [model_providers.<id>]. Leaf crate — no shell, login, or sampler runtime dependency, no network."
+
+[dependencies]
+indexmap = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true, features = ["preserve_order"] }
+url = { workspace = true }
+xai-grok-config-types = { workspace = true }
+xai-grok-sampling-types = { path = "../xai-grok-sampling-types" }
+
+[lints]
+workspace = true

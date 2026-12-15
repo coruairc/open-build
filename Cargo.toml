@@ -55,6 +55,7 @@ members = [
     "crates/codegen/xai-grok-paths",
     "crates/codegen/xai-grok-permission-rules",
     "crates/codegen/xai-grok-plugin-marketplace",
+    "crates/codegen/xai-grok-providers",
     "crates/codegen/xai-grok-sampler",
     "crates/codegen/xai-grok-sampling-types",
     "crates/codegen/xai-grok-sandbox",
@@ -335,6 +336,7 @@ xai-grok-memory = { path = "crates/codegen/xai-grok-memory" }
 xai-grok-mermaid = { path = "crates/codegen/xai-grok-mermaid" }
 xai-grok-models = { path = "crates/codegen/xai-grok-models" }
 xai-grok-permission-rules = { path = "crates/codegen/xai-grok-permission-rules" }
+xai-grok-providers = { path = "crates/codegen/xai-grok-providers" }
 xai-grok-sampler = { path = "crates/codegen/xai-grok-sampler" }
 xai-grok-secrets = { path = "crates/codegen/xai-grok-secrets" }
 xai-grok-session-events = { path = "crates/codegen/xai-grok-session-events" }

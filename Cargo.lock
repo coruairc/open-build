@@ -12989,6 +12989,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "xai-grok-providers"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "serde",
+ "thiserror 2.0.18",
+ "toml",
+ "url",
+ "xai-grok-config-types",
+ "xai-grok-sampling-types",
+]
+
+[[package]]
 name = "xai-grok-sampler"
 version = "0.1.0"
 dependencies = [
@@ -13250,6 +13263,7 @@ dependencies = [
  "xai-grok-models",
  "xai-grok-paths",
  "xai-grok-plugin-marketplace",
+ "xai-grok-providers",
  "xai-grok-sampler",
  "xai-grok-sampling-types",
  "xai-grok-sandbox",

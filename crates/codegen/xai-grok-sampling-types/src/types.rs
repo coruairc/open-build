@@ -1139,6 +1139,22 @@ pub fn context_window_meta_value(window: NonZeroU64) -> Value {
     Value::Number(window.get().into())
 }
 
+/// The HTTP header that carries the model credential.
+///
+/// `Bearer` sends `Authorization: Bearer <credential>`; `XApiKey` sends
+/// `x-api-key: <credential>` (the Anthropic Messages convention). Lives here
+/// (next to [`ApiBackend`]) so leaf crates such as `xai-grok-providers` share
+/// one vocabulary without depending on the sampler; `xai_grok_sampler`
+/// re-exports it so every existing `xai_grok_sampler::AuthScheme` path keeps
+/// compiling.
+#[derive(Clone, Debug, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthScheme {
+    #[default]
+    Bearer,
+    XApiKey,
+}
+
 /// The wire protocol used to talk to the model provider.
 ///
 /// The backend names the wire protocol, not the provider: which provider

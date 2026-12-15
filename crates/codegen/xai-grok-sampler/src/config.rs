@@ -16,13 +16,11 @@ use crate::attribution::SharedAttributionCallback;
 use crate::model_routing::ModelRoutingPolicy;
 use crate::retry::{DEFAULT_MAX_RETRIES, RATE_LIMIT_RETRY_THRESHOLD};
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum AuthScheme {
-    #[default]
-    Bearer,
-    XApiKey,
-}
+/// Re-exported from `xai-grok-sampling-types` (the shared wire vocabulary) so
+/// the leaf `xai-grok-providers` crate and the sampler agree on one type.
+/// Every existing `xai_grok_sampler::AuthScheme` /
+/// `xai_grok_sampler::config::AuthScheme` path keeps resolving.
+pub use xai_grok_sampling_types::AuthScheme;
 
 /// Set by the shell: `Zstd` only toward the model-proxy that advertised it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -280,6 +278,34 @@ pub struct OriginClientInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `AuthScheme` moved to `xai-grok-sampling-types`; both import paths must
+    /// resolve to the same type and the serde names must not change.
+    #[test]
+    fn auth_scheme_paths_still_resolve() {
+        fn assert_same_type(a: &crate::AuthScheme, b: &xai_grok_sampling_types::AuthScheme) {
+            assert_eq!(a, b);
+        }
+        assert_same_type(
+            &crate::AuthScheme::XApiKey,
+            &xai_grok_sampling_types::AuthScheme::XApiKey,
+        );
+        assert_same_type(
+            &crate::config::AuthScheme::default(),
+            &xai_grok_sampling_types::AuthScheme::Bearer,
+        );
+        assert_eq!(
+            serde_json::to_string(&crate::AuthScheme::Bearer).unwrap(),
+            "\"bearer\""
+        );
+        assert_eq!(
+            serde_json::to_string(&crate::AuthScheme::XApiKey).unwrap(),
+            "\"x_api_key\""
+        );
+        let parsed: xai_grok_sampling_types::AuthScheme =
+            serde_json::from_str("\"x_api_key\"").unwrap();
+        assert_eq!(parsed, crate::AuthScheme::XApiKey);
+    }
 
     /// The config is dumped into debug logs; its `Debug` must never print the API key.
     #[test]
