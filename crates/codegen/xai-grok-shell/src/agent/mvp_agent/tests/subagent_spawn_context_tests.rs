@@ -324,6 +324,7 @@ fn model_entry_with_rate_limit(
         auth_provider: None,
         api_base_url: None,
         credential_inherited: true,
+        provider_ctx: None,
     }
 }
 #[tokio::test]

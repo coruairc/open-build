@@ -1134,12 +1134,12 @@ fn sampling_config_uses_fallback_when_no_model_api_key() {
     let model = test_model_entry("test-model", "https://test.api/v1", None, None, None);
     let sampling_config = sampling_config_for_model(
         &model,
-        ResolvedCredentials {
-            api_key: Some("fallback-key".to_string()),
-            base_url: model.info().base_url.clone(),
-            auth_type: xai_chat_state::AuthType::ApiKey,
-            auth_scheme: AuthScheme::Bearer,
-        },
+        ResolvedCredentials::new(
+            Some("fallback-key".to_string()),
+            model.info().base_url.clone(),
+            xai_chat_state::AuthType::ApiKey,
+            AuthScheme::Bearer,
+        ),
         None,
         None,
         None,
@@ -1160,15 +1160,15 @@ fn default_models_dual_endpoint_routing() {
             endpoints.proxy_url(),
             "{model_id}: SessionToken must route to api.deepseek.com"
         );
-        let api_key_creds = ResolvedCredentials {
-            api_key: Some("key".into()),
-            base_url: entry
+        let api_key_creds = ResolvedCredentials::new(
+            Some("key".into()),
+            entry
                 .api_base_url
                 .clone()
                 .unwrap_or(entry.info().base_url.clone()),
-            auth_type: xai_chat_state::AuthType::ApiKey,
-            auth_scheme: AuthScheme::Bearer,
-        };
+            xai_chat_state::AuthType::ApiKey,
+            AuthScheme::Bearer,
+        );
         assert_eq!(
             api_key_creds.base_url, endpoints.xai_api_base_url,
             "{model_id}: ExternalApiKey must route to api.deepseek.com"
@@ -1423,12 +1423,12 @@ fn resolve_credentials_no_session_key_returns_api_key() {
     assert_eq!(creds.auth_type, xai_chat_state::AuthType::ApiKey);
 }
 fn api_key_creds(base_url: &str) -> ResolvedCredentials {
-    ResolvedCredentials {
-        api_key: Some("xai-secret".to_string()),
-        base_url: base_url.to_string(),
-        auth_type: xai_chat_state::AuthType::ApiKey,
-        auth_scheme: Default::default(),
-    }
+    ResolvedCredentials::new(
+        Some("xai-secret".to_string()),
+        base_url.to_string(),
+        xai_chat_state::AuthType::ApiKey,
+        Default::default(),
+    )
 }
 /// `disable_api_key_auth` kill switch (Claude `forceLoginMethod` parity).
 #[test]
@@ -6268,6 +6268,7 @@ fn prefetch_model_entry(slug: &str, context_window: u64, api_backend: ApiBackend
         auth_provider: None,
         api_base_url: None,
         credential_inherited: true,
+        provider_ctx: None,
     }
 }
 #[test]
@@ -7414,6 +7415,7 @@ fn test_model_entry(
         auth_provider: None,
         api_base_url: api_base_url.map(|s| s.to_string()),
         credential_inherited: true,
+        provider_ctx: None,
     }
 }
 

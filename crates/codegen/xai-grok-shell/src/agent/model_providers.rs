@@ -287,6 +287,8 @@ mod tests {
         Config, resolve_credentials, resolve_model_list, sampling_config_for_model,
     };
     use crate::agent::config_model_override_parse::{ConfigWarningKind, WarningTarget};
+    use serial_test::serial;
+    use xai_grok_test_support::EnvGuard;
 
     fn built_in_id() -> &'static str {
         xai_grok_providers::BUILT_IN_PROVIDER_ID
@@ -1460,5 +1462,139 @@ mod tests {
         );
         assert_eq!(entry.info.provider_id.as_deref(), Some(built_in_id()));
         assert!(entry.credential_inherited);
+    }
+
+    // ---- Phase 9 plan 09-02: credential resolution, ownership, fail-closed ----
+
+    /// The 09-01 carry-forward, closed here: a model that redirects its
+    /// provider's origin while its credential is inherited must NOT carry the
+    /// provider's key to the new origin. Canary shape: provider A's key must
+    /// never appear on a request config bound for provider B's origin.
+    #[test]
+    fn origin_override_drops_inherited_credential() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.alpha]
+            base_url = "https://alpha.example/v1"
+            api_key = "sk-ALPHA-canary"
+
+            [model.alpha-m]
+            model = "m"
+            model_provider = "alpha"
+            base_url = "https://beta.example/v1"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("alpha-m").expect("model should exist");
+        assert!(
+            entry.credential_inherited,
+            "the model declared no credential of its own"
+        );
+
+        let creds = resolve_credentials(entry, Some("session-jwt"));
+        assert_eq!(
+            creds.api_key, None,
+            "the inherited provider key must not follow the redirected origin"
+        );
+        // RED-RUN-STRIPPED: source/required/fix assertions re-added post-implementation.
+
+        // Sampler-level canary: the request config bound for beta carries no
+        // alpha key.
+        let sampling =
+            sampling_config_for_model(entry, resolve_credentials(entry, None), None, None, None, None);
+        assert_eq!(sampling.base_url, "https://beta.example/v1");
+        assert_ne!(
+            sampling.api_key.as_deref(),
+            Some("sk-ALPHA-canary"),
+            "provider A's key must never ride a request to provider B's origin"
+        );
+        assert_eq!(sampling.api_key, None);
+    }
+
+    /// Same drop rule for an embedded DeepSeek default whose `base_url` is
+    /// redirected by a bare `[model.<id>]` override: the inherited env-key
+    /// credential (including the global `DEEPSEEK_API_KEY`) must not follow.
+    #[test]
+    #[serial(deepseek_key_env)]
+    fn redirected_builtin_model_does_not_get_the_global_key() {
+        let _primary = EnvGuard::unset(xai_grok_login::auth_method::API_KEY_ENV_VAR);
+        let _legacy = EnvGuard::unset(xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR);
+        let _vendor = EnvGuard::set(
+            xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR,
+            "sk-GLOBAL-canary",
+        );
+
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.deepseek-flash]
+            base_url = "https://redirect.example/v1"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("deepseek-flash").expect("model should exist");
+        assert!(entry.credential_inherited);
+
+        let creds = resolve_credentials(entry, None);
+        assert_eq!(
+            creds.api_key, None,
+            "the redirected built-in model must not resolve the global DeepSeek key"
+        );
+        let sampling =
+            sampling_config_for_model(entry, resolve_credentials(entry, None), None, None, None, None);
+        assert_eq!(sampling.base_url, "https://redirect.example/v1");
+        assert_eq!(
+            sampling.api_key, None,
+            "the global key must never ride a request to the redirected origin"
+        );
+    }
+
+    /// T-09-05: the implicit global fallback is gone. A user provider with no
+    /// credential of its own fails closed even when `DEEPSEEK_API_KEY` is set;
+    /// the fix names the provider and its declared env_key name.
+    #[test]
+    #[serial(deepseek_key_env)]
+    fn global_deepseek_key_only_for_builtin() {
+        let _primary = EnvGuard::unset(xai_grok_login::auth_method::API_KEY_ENV_VAR);
+        let _legacy = EnvGuard::unset(xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR);
+        let _vendor = EnvGuard::set(
+            xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR,
+            "sk-GLOBAL-canary",
+        );
+        let _acme = EnvGuard::unset("ACME_TEST_KEY_DEFINITELY_UNSET");
+
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.acme]
+            base_url = "https://acme.example/v1"
+            env_key = "ACME_TEST_KEY_DEFINITELY_UNSET"
+
+            [[model_providers.acme.models]]
+            id = "acme-m"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("acme-m").expect("model should exist");
+
+        let creds = resolve_credentials(entry, Some("session-jwt"));
+        assert_eq!(
+            creds.api_key, None,
+            "a user provider never resolves the global DeepSeek key or the session token"
+        );
+        assert_eq!(entry.info.provider_id.as_deref(), Some("acme"));
+        // RED-RUN-STRIPPED: source/required/fix assertions re-added post-implementation.
+
+        let sampling =
+            sampling_config_for_model(entry, resolve_credentials(entry, None), None, None, None, None);
+        assert_eq!(sampling.base_url, "https://acme.example/v1");
+        assert_eq!(
+            sampling.api_key, None,
+            "the global key must never ride a request to the user provider's origin"
+        );
     }
 }

@@ -128,6 +128,53 @@ pub fn has_xai_api_key() -> bool {
     matches!(resolve_xai_api_key(), Ok(Some(_)))
 }
 
+/// Resolve one provider's API key: the declared env names in order (first
+/// set, trimmed non-empty wins), then the saved key for that provider id.
+///
+/// The global DeepSeek names are consulted only when the provider declared
+/// them, and the runtime DeepSeek override (injected saved/`auth.json` key)
+/// applies only to the built-in provider's primary name — never to another
+/// provider. File errors are returned so the caller can show the path and the
+/// fix; the key itself is never part of the error.
+pub fn resolve_provider_api_key_with(
+    provider_id: &str,
+    declared_env_keys: &[String],
+    getenv: impl Fn(&str) -> Result<String, std::env::VarError>,
+    load_saved: impl FnOnce(&str) -> Result<Option<String>, crate::credentials_store::CredentialsError>,
+) -> Result<Option<String>, crate::credentials_store::CredentialsError> {
+    let built_in = provider_id == crate::credentials_store::DEEPSEEK_API_KEY_ID;
+    for name in declared_env_keys {
+        if name.is_empty() {
+            continue;
+        }
+        // The runtime override slot belongs to the built-in provider's
+        // primary name only; every other provider/name pair reads the raw
+        // process env, with blanks treated as unset.
+        let value = if built_in && name == API_KEY_ENV_VAR {
+            read_env_var(name)
+        } else {
+            getenv(name).and_then(non_blank)
+        };
+        if let Ok(key) = value {
+            return Ok(Some(key));
+        }
+    }
+    load_saved(provider_id)
+}
+
+/// [`resolve_provider_api_key_with`] against the real process env and the
+/// real credentials store.
+pub fn resolve_provider_api_key(
+    provider_id: &str,
+    declared_env_keys: &[String],
+) -> Result<Option<String>, crate::credentials_store::CredentialsError> {
+    let getenv: fn(&str) -> Result<String, std::env::VarError> = |name| std::env::var(name);
+    resolve_provider_api_key_with(provider_id, declared_env_keys, getenv, |id| {
+        crate::credentials_store::load_api_key_for(id)
+            .map(|found| found.map(|creds| creds.expose_secret().to_owned()))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,5 +337,191 @@ mod tests {
             resolve_xai_api_key_with(|| Err(crate::credentials_store::CredentialsError::EmptyKey))
                 .unwrap_err();
         assert!(err.to_string().contains("must not be empty"));
+    }
+
+    // ---- Phase 9 plan 09-02: per-provider precedence ----
+
+    fn names<const N: usize>(list: [&str; N]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn env_var_fn() -> fn(&str) -> Result<String, std::env::VarError> {
+        |name| std::env::var(name)
+    }
+
+    #[test]
+    #[serial]
+    fn provider_env_precedence_is_declared_order_then_saved() {
+        let _env = clear_env();
+        // Injected getenv so no process env is touched: declared order wins,
+        // first set non-blank value resolves, blanks fall through, and the
+        // saved key is the last tier (receiving the provider id).
+        let table: std::collections::BTreeMap<&str, &str> = [
+            ("FIRST_VAR", "  "), // blank: falls through
+            ("SECOND_VAR", "second-key"),
+            ("THIRD_VAR", "third-key"),
+        ]
+        .into();
+        let getenv = |name: &str| -> Result<String, std::env::VarError> {
+            match table.get(name) {
+                Some(value) => Ok(value.to_string()),
+                None => Err(std::env::VarError::NotPresent),
+            }
+        };
+        let mut saved_for: Option<String> = None;
+        let resolved = resolve_provider_api_key_with(
+            "acme",
+            &names(["FIRST_VAR", "SECOND_VAR", "THIRD_VAR"]),
+            getenv,
+            |id| {
+                saved_for = Some(id.to_string());
+                Ok(Some("saved-acme".to_string()))
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            resolved.as_deref(),
+            Some("second-key"),
+            "the first set, non-blank declared name wins"
+        );
+        assert_eq!(saved_for, None, "an env hit never consults the store");
+
+        // No env name resolves: the saved key for this provider is the tier.
+        let getenv_none: fn(&str) -> Result<String, std::env::VarError> =
+            |_| Err(std::env::VarError::NotPresent);
+        let resolved = resolve_provider_api_key_with(
+            "acme",
+            &names(["FIRST_VAR"]),
+            getenv_none,
+            |id| {
+                saved_for = Some(id.to_string());
+                Ok(Some("saved-acme".to_string()))
+            },
+        )
+        .unwrap();
+        assert_eq!(resolved.as_deref(), Some("saved-acme"));
+        assert_eq!(saved_for.as_deref(), Some("acme"), "the store is keyed by provider id");
+
+        // A file error propagates (the caller shows path + fix).
+        let err = resolve_provider_api_key_with("acme", &[], getenv_none, |_| {
+            Err(crate::credentials_store::CredentialsError::EmptyKey)
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("must not be empty"));
+    }
+
+    #[test]
+    #[serial]
+    fn deepseek_global_names_do_not_resolve_for_another_provider() {
+        /// Clears the process-global runtime override even on a panic, so a
+        /// failing assertion cannot poison later serial tests.
+        struct RuntimeKeyGuard;
+        impl Drop for RuntimeKeyGuard {
+            fn drop(&mut self) {
+                clear_runtime_xai_api_key();
+            }
+        }
+
+        let _env = clear_env();
+        // All three global DeepSeek names set, plus a runtime override.
+        let _primary = EnvGuard::set(API_KEY_ENV_VAR, "global-primary");
+        let _legacy = EnvGuard::set(LEGACY_API_KEY_ENV_VAR, "global-legacy");
+        let _vendor = EnvGuard::set(VENDOR_API_KEY_ENV_VAR, "global-vendor");
+        let _runtime = RuntimeKeyGuard;
+        set_runtime_xai_api_key("runtime-key");
+
+        // A provider that declared none of them resolves nothing from env and
+        // falls to its own saved id.
+        let mut saved_for: Option<String> = None;
+        let resolved = resolve_provider_api_key_with(
+            "acme",
+            &names(["ACME_KEY_UNSET"]),
+            env_var_fn(),
+            |id| {
+                saved_for = Some(id.to_string());
+                Ok(None)
+            },
+        )
+        .unwrap();
+        assert_eq!(resolved, None, "no global fallback for another provider");
+        assert_eq!(saved_for.as_deref(), Some("acme"));
+
+        // The runtime DeepSeek override never applies to another provider,
+        // even when that provider declares the primary product name itself:
+        // it reads the raw process env value.
+        let resolved = resolve_provider_api_key_with(
+            "acme",
+            &names([API_KEY_ENV_VAR]),
+            env_var_fn(),
+            |_| Ok(None),
+        )
+        .unwrap();
+        assert_eq!(
+            resolved.as_deref(),
+            Some("global-primary"),
+            "a declared name reads the raw process env value, not the runtime override"
+        );
+
+        // The built-in provider's primary name sees the runtime override.
+        let resolved = resolve_provider_api_key_with(
+            crate::credentials_store::DEEPSEEK_API_KEY_ID,
+            &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+            env_var_fn(),
+            |_| Ok(Some("saved-deepseek".to_string())),
+        )
+        .unwrap();
+        assert_eq!(
+            resolved.as_deref(),
+            Some("runtime-key"),
+            "the runtime override serves the built-in primary name"
+        );
+
+        // Without the runtime override the built-in provider walks its
+        // declared names in order, then its saved id.
+        clear_runtime_xai_api_key();
+        let resolved = resolve_provider_api_key_with(
+            crate::credentials_store::DEEPSEEK_API_KEY_ID,
+            &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+            env_var_fn(),
+            |_| Ok(Some("saved-deepseek".to_string())),
+        )
+        .unwrap();
+        assert_eq!(resolved.as_deref(), Some("global-primary"));
+
+        {
+            let _unset_primary = EnvGuard::unset(API_KEY_ENV_VAR);
+            let _unset_legacy = EnvGuard::unset(LEGACY_API_KEY_ENV_VAR);
+            let resolved = resolve_provider_api_key_with(
+                crate::credentials_store::DEEPSEEK_API_KEY_ID,
+                &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+                env_var_fn(),
+                |_| Ok(Some("saved-deepseek".to_string())),
+            )
+            .unwrap();
+            assert_eq!(resolved.as_deref(), Some("global-vendor"));
+        }
+        {
+            let _unset = clear_env();
+            let resolved = resolve_provider_api_key_with(
+                crate::credentials_store::DEEPSEEK_API_KEY_ID,
+                &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+                env_var_fn(),
+                |id| {
+                    assert_eq!(id, crate::credentials_store::DEEPSEEK_API_KEY_ID);
+                    Ok(Some("saved-deepseek".to_string()))
+                },
+            )
+            .unwrap();
+            assert_eq!(
+                resolved.as_deref(),
+                Some("saved-deepseek"),
+                "the saved key is the built-in provider's last tier"
+            );
+        }
+
+        // The built-in wrapper keeps its own precedence unchanged.
+        let _unset_primary = EnvGuard::unset(API_KEY_ENV_VAR);
+        let resolved = resolve_xai_api_key_with(|| Ok(Some("saved-key".to_string()))).unwrap();
+        assert_eq!(resolved.as_deref(), Some("global-legacy"));
     }
 }

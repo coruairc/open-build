@@ -14,7 +14,7 @@ use std::sync::Arc;
 use xai_grok_agent::prompt::skills::SkillsConfig;
 use xai_grok_config::{Capability, Distribution};
 use xai_grok_login::{AuthManager, GrokComConfig};
-use xai_grok_providers::{BUILT_IN_PROVIDER_ID, ProviderDef};
+use xai_grok_providers::{BUILT_IN_PROVIDER_ID, CredentialSource, HostBinding, Origin, ProviderDef};
 use xai_grok_sampler::{AuthScheme, SamplerConfig};
 use xai_grok_sampling_types::{
     CONTEXT_WINDOWS_META_KEY, CompactionAtTokens, CompactionsRemaining, MODEL_NOTICE_META_KEY,
@@ -2764,6 +2764,27 @@ pub(crate) fn resolve_model_list(
     for entry in resolved.values_mut() {
         entry.info.derive_reasoning_effort_fields();
     }
+    // Plan 09-02: stamp the owner provider's credential context on every
+    // entry, so the pure resolver (`resolve_credentials_with`) sees the
+    // provider policy, env tier, origins, and saved id without `Config`.
+    let session_origin =
+        ModelProviderContext::login_authority(&cfg.model_providers, &cfg.endpoints);
+    for entry in resolved.values_mut() {
+        entry.provider_ctx = match entry
+            .info
+            .provider_id
+            .as_deref()
+            .and_then(|pid| cfg.model_providers.get(pid))
+        {
+            Some(def) => Some(ModelProviderContext::from_provider(def, session_origin.clone())),
+            // A standalone legacy entry (or a provider id the registry does
+            // not carry, which config parsing already makes impossible).
+            None => Some(ModelProviderContext::standalone_from(
+                &cfg.endpoints,
+                session_origin.clone(),
+            )),
+        };
+    }
     resolved
 }
 /// Records the model-level fields that suppress slug-donor inheritance. A
@@ -2871,12 +2892,17 @@ fn apply_global_scalar_defaults(
 }
 /// Built-in default models. Prefer `resolve_model_list()`.
 pub(crate) fn default_model_entries(endpoints: &EndpointsConfig) -> IndexMap<String, ModelEntry> {
+    let built_in_ctx = ModelProviderContext::built_in_from(endpoints);
     default_models(endpoints)
         .into_iter()
         .map(|(key, entry)| {
             let mut entry = ModelEntry::from_config_entry(&entry);
             // Every default model entry carries the built-in provider id.
             entry.info.provider_id = Some(BUILT_IN_PROVIDER_ID.to_owned());
+            // Standalone consumers of this fn (tests, aux paths) get the
+            // synthesized built-in context; `resolve_model_list` re-stamps
+            // from the real registry definition.
+            entry.provider_ctx = Some(built_in_ctx.clone());
             (key, entry)
         })
         .collect()
@@ -3724,6 +3750,144 @@ impl ModelInfo {
         self.user_selectable && self.visible_for_auth(is_session_auth)
     }
 }
+/// Provider-derived credential context, stamped on every catalog entry by
+/// `resolve_model_list` (and by the standalone constructors below). In-memory
+/// only: never persisted, never serialized, and it carries no key values —
+/// only names, normalized origins, and policy. It gives the pure credential
+/// resolver the owner provider's facts without threading `Config` through
+/// every `resolve_credentials` call site.
+#[derive(Clone, Debug)]
+pub(crate) struct ModelProviderContext {
+    /// Owner provider id; `None` for a standalone legacy `[model.<id>]` entry.
+    pub provider_id: Option<String>,
+    /// Provider display name for picker/ACP meta labels.
+    pub provider_name: Option<String>,
+    /// Whether the owner is the synthesized built-in `deepseek` provider —
+    /// the only provider the global DeepSeek credential names and the login
+    /// session token may serve.
+    pub is_built_in: bool,
+    /// The provider's `credential` policy; `None` means no credential is
+    /// required, every other value requires one (D-09-07).
+    pub credential: CredentialSource,
+    /// Provider-level `env_key` names, consulted after the model's own.
+    pub env_keys: Option<EnvKeys>,
+    /// The provider's validated origin; `None` for standalone entries and for
+    /// the lenient built-in fallback whose legacy endpoint did not parse.
+    pub provider_origin: Option<Origin>,
+    /// Credentials-store id of the owner's saved key. `None` for standalone
+    /// entries: a standalone model never reads the built-in saved key.
+    pub saved_key_id: Option<String>,
+    /// Whether local address classes are allowed when parsing this entry's
+    /// URLs: the built-in provider keeps its confined synthesis leniency,
+    /// standalone entries keep the legacy behavior, user providers carry
+    /// their own `allow_local_provider` flag.
+    pub allow_local: bool,
+    /// The login authority: the only origin a session token may be offered to.
+    pub session_origin: Option<Origin>,
+}
+
+impl ModelProviderContext {
+    /// The login-authority origin: the built-in provider's validated origin,
+    /// falling back to a lenient parse of the legacy inference endpoint.
+    fn login_authority(
+        providers: &indexmap::IndexMap<String, ProviderDef>,
+        endpoints: &EndpointsConfig,
+    ) -> Option<Origin> {
+        providers
+            .get(BUILT_IN_PROVIDER_ID)
+            .and_then(|def| def.host.as_ref())
+            .map(|binding| binding.origin.clone())
+            .or_else(|| {
+                HostBinding::parse(&endpoints.resolve_inference_base_url(), true)
+                    .ok()
+                    .map(|binding| binding.origin)
+            })
+    }
+
+    /// Context for the built-in provider, synthesized from endpoints alone.
+    /// Used by entry constructors that run outside `resolve_model_list`
+    /// (default entries, aux/web-search entries, fallbacks); the registry
+    /// stamping pass re-stamps catalog entries from the real `ProviderDef`.
+    pub(crate) fn built_in_from(endpoints: &EndpointsConfig) -> Self {
+        let origin = HostBinding::parse(&endpoints.resolve_inference_base_url(), true)
+            .ok()
+            .map(|binding| binding.origin);
+        Self {
+            provider_id: Some(BUILT_IN_PROVIDER_ID.to_owned()),
+            provider_name: Some("DeepSeek".to_owned()),
+            is_built_in: true,
+            credential: CredentialSource::Auto,
+            env_keys: None,
+            provider_origin: origin.clone(),
+            saved_key_id: Some(BUILT_IN_PROVIDER_ID.to_owned()),
+            allow_local: true,
+            session_origin: origin,
+        }
+    }
+
+    /// Context for a standalone legacy entry (no owner provider): its
+    /// credential binds to its own effective origin, it never reads the
+    /// built-in env names or saved key, but a session token may still reach
+    /// it when its origin is the login authority.
+    pub(crate) fn standalone_from(endpoints: &EndpointsConfig, session_origin: Option<Origin>) -> Self {
+        let _ = endpoints;
+        Self {
+            provider_id: None,
+            provider_name: None,
+            is_built_in: false,
+            credential: CredentialSource::Auto,
+            env_keys: None,
+            provider_origin: None,
+            saved_key_id: None,
+            allow_local: true,
+            session_origin,
+        }
+    }
+
+    /// Context from a validated registry definition.
+    fn from_provider(def: &ProviderDef, session_origin: Option<Origin>) -> Self {
+        Self {
+            provider_id: Some(def.id.as_str().to_owned()),
+            provider_name: def.name.clone(),
+            is_built_in: def.is_built_in(),
+            credential: def.credential,
+            env_keys: def
+                .env_key
+                .as_ref()
+                .map(|list| EnvKeys::new(list.iter().map(str::to_owned))),
+            provider_origin: def.host.as_ref().map(|binding| binding.origin.clone()),
+            saved_key_id: Some(
+                def.saved_key_id
+                    .clone()
+                    .unwrap_or_else(|| def.id.as_str().to_owned()),
+            ),
+            // The built-in provider keeps its confined synthesis leniency;
+            // user providers carry their explicit flag.
+            allow_local: def.is_built_in() || def.allow_local_provider,
+            session_origin,
+        }
+    }
+}
+
+/// Which tier produced a resolved credential. Metadata only: it never carries
+/// a key value, and its `Debug` is safe to log.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum CredentialSourceId {
+    /// Nothing resolved.
+    #[default]
+    None,
+    /// A non-blank `api_key` on the model (own or folded-in provider inline).
+    Inline,
+    /// An `env_key` name resolved (model tier first, then the provider tier).
+    Env,
+    /// A cached auth-provider token (never a freshly executed command).
+    AuthProvider,
+    /// The owner provider's saved `credentials.json` key.
+    Saved,
+    /// The login session token, origin-gated to the built-in provider.
+    SessionToken,
+}
+
 /// Flat struct so credential and endpoint fields coexist after deep-merge.
 /// Routing reads fields, not provenance.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -3748,6 +3912,12 @@ pub struct ModelEntry {
     /// as inherited (the fail-safe direction).
     #[serde(default = "default_true", skip_serializing)]
     pub credential_inherited: bool,
+    /// The owner provider's credential context (plan 09-02). Stamped by
+    /// `resolve_model_list` and the standalone constructors; `None` on entries
+    /// built by hand (tests, snapshots), which the resolver treats as
+    /// standalone with no verifiable login authority. Never persisted.
+    #[serde(skip)]
+    pub provider_ctx: Option<ModelProviderContext>,
 }
 impl ModelEntry {
     /// Minimal fallback entry for an unknown model slug.
@@ -3762,6 +3932,13 @@ impl ModelEntry {
             auth_provider: None,
             api_base_url: None,
             credential_inherited: true,
+            provider_ctx: Some(ModelProviderContext::standalone_from(
+                endpoints,
+                ModelProviderContext::login_authority(
+                    &indexmap::IndexMap::new(),
+                    endpoints,
+                ),
+            )),
         }
     }
     pub fn info(&self) -> &ModelInfo {
@@ -3778,6 +3955,8 @@ impl ModelEntry {
             // Embedded-catalog credentials are inherited by every entry that
             // resolves through them.
             credential_inherited: true,
+            // Stamped by `default_model_entries`/`resolve_model_list`.
+            provider_ctx: None,
         }
     }
     /// Non-empty `api_key`, else first non-empty resolved `env_key`.
@@ -3799,6 +3978,48 @@ impl ModelEntry {
     /// Never executes a provider command.
     pub(crate) fn has_own_credentials(&self) -> bool {
         self.own_credential().is_some() || self.auth_provider.is_some()
+    }
+    /// Whether a credential resolves for this model through the full
+    /// provider-aware precedence — for picker visibility (plan 09-02).
+    ///
+    /// Never executes an auth-provider command: only a cached token counts.
+    /// A provider whose policy is `credential = "none"` is always resolvable
+    /// (it requires no credential). The login session token is deliberately
+    /// NOT counted here (no session context at this seam); `available_models`
+    /// ORs this with [`Self::session_origin_eligible`] for session users.
+    pub(crate) fn credentials_resolvable(&self) -> bool {
+        if self
+            .provider_ctx
+            .as_ref()
+            .is_some_and(|ctx| ctx.credential == CredentialSource::None)
+        {
+            return true;
+        }
+        // The quiet resolver: the fail-closed warnings belong to the request
+        // path, not to every picker rebuild.
+        resolve_credentials_inner(self, None, production_env_lookup, production_saved_lookup, |provider| {
+            provider.cached_token()
+        }, false)
+        .api_key
+        .is_some()
+    }
+    /// Whether a login session token may be offered to this model: its
+    /// provider is the built-in one (or a standalone legacy entry) AND its
+    /// effective origin is the login authority. The session gate of
+    /// `resolve_credentials` applies the same rule with the live session key.
+    pub(crate) fn session_origin_eligible(&self) -> bool {
+        let Some(ctx) = self.provider_ctx.as_ref() else {
+            return false;
+        };
+        if ctx.provider_id.is_some() && !ctx.is_built_in {
+            return false;
+        }
+        let Some(session_origin) = ctx.session_origin.as_ref() else {
+            return false;
+        };
+        HostBinding::parse(&self.info.base_url, ctx.allow_local)
+            .ok()
+            .is_some_and(|binding| &binding.origin == session_origin)
     }
 }
 impl std::ops::Deref for ModelEntry {
@@ -4094,11 +4315,54 @@ impl<'de> Deserialize<'de> for FeatureEntries {
     }
 }
 /// Resolved credentials for a model session.
+///
+/// Plan 09-02 enrichment: the resolved credential carries its owner provider,
+/// the tier that produced it, the normalized origin it is bound to, and —
+/// when nothing resolved — whether a credential is required plus a fail-closed
+/// fix message. The struct never carries a display string of the key, a raw
+/// URL in `fix`, or anything but normalized origins.
 pub(crate) struct ResolvedCredentials {
     pub api_key: Option<String>,
     pub base_url: String,
     pub auth_type: xai_chat_state::AuthType,
     pub auth_scheme: AuthScheme,
+    /// The owner provider id of the entry (`None` for standalone models).
+    pub provider_id: Option<String>,
+    /// Which tier produced the credential; `None` when nothing resolved.
+    pub credential_source: CredentialSourceId,
+    /// The normalized origin (scheme + lowercase host + port — never a path)
+    /// the credential may be presented to. Plan 09-03 enforces it at the
+    /// sampler choke point.
+    pub bound_origin: Option<Origin>,
+    /// A credential is required but missing: the request must fail closed.
+    pub credential_required: bool,
+    /// Fail-closed remediation text: names the provider and the configured
+    /// `env_key` name(s) or the credentials-file path. Never a key value,
+    /// never a raw user-typed URL.
+    pub fix: Option<String>,
+}
+
+impl ResolvedCredentials {
+    /// Minimal literal for tests and auxiliary paths; the provider fields stay
+    /// inert (`credential_required = false`).
+    pub(crate) fn new(
+        api_key: Option<String>,
+        base_url: String,
+        auth_type: xai_chat_state::AuthType,
+        auth_scheme: AuthScheme,
+    ) -> Self {
+        Self {
+            api_key,
+            base_url,
+            auth_type,
+            auth_scheme,
+            provider_id: None,
+            credential_source: CredentialSourceId::None,
+            bound_origin: None,
+            credential_required: false,
+            fix: None,
+        }
+    }
 }
 /// First usable BYOK credential: a non-empty (trimmed) api_key, else the first set, non-empty env_key value.
 /// Single source of truth for has_own_credentials, resolve_credentials, and the JWT-reload path.
@@ -4111,43 +4375,358 @@ pub(crate) fn first_own_credential(
         .map(str::to_owned)
         .or_else(|| env_key.and_then(EnvKeys::resolve_value))
 }
-/// Priority: model api_key/env_key > cached auth-provider token > session token > XAI_API_KEY.
+
+/// Production env lookup for the pure resolver: `(owner provider id, env var
+/// name) -> value`. The runtime override slot (injected saved/`auth.json`
+/// key) belongs to the built-in provider's primary name only; another
+/// provider reads the raw process env, blanks treated as unset.
+fn production_env_lookup(owner: Option<&str>, name: &str) -> Option<String> {
+    let built_in_or_standalone = owner.is_none() || owner == Some(BUILT_IN_PROVIDER_ID);
+    if built_in_or_standalone {
+        xai_grok_login::auth_method::read_env_var(name).ok()
+    } else {
+        std::env::var(name).ok().filter(|value| !value.trim().is_empty())
+    }
+}
+
+/// Production credentials-store lookup for the pure resolver: the saved key
+/// for one provider id, errors propagated so the fix text can name the file
+/// problem. Never touches another provider's entry.
+fn production_saved_lookup(
+    provider_id: &str,
+) -> Result<Option<String>, xai_grok_login::credentials_store::CredentialsError> {
+    xai_grok_login::credentials_store::load_api_key_for(provider_id)
+        .map(|found| found.map(|creds| creds.expose_secret().to_owned()))
+}
+
+/// Log a credentials-file read failure once per process. The error Display
+/// carries the path and the fix (e.g. `chmod 600`) and never a key value.
+fn log_saved_error_once(error: &xai_grok_login::credentials_store::CredentialsError) {
+    static LOGGED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    LOGGED.get_or_init(|| {
+        tracing::warn!(
+            "credentials file could not be read while resolving a saved provider key: {error}"
+        );
+    });
+}
+
+/// Priority (D-09-07 precedence matrix, per owner provider):
+/// model inline `api_key` > model `env_key` first set > provider `env_key`
+/// first set > cached auth-provider token > origin-gated session token >
+/// saved key for the owner provider. There is no implicit global fallback:
+/// the global DeepSeek names are the built-in provider's declared env keys,
+/// and the saved `"deepseek"` key is its saved id.
+///
+/// A model that overrides its provider's origin while its credential is
+/// inherited (`credential_inherited`) drops that credential with a warning
+/// naming both origins (D-09-05) and fails closed.
 pub(crate) fn resolve_credentials(
     model: &ModelEntry,
     session_key: Option<&str>,
 ) -> ResolvedCredentials {
+    resolve_credentials_inner(
+        model,
+        session_key,
+        production_env_lookup,
+        production_saved_lookup,
+        |provider| provider.cached_token(),
+        true,
+    )
+}
+
+/// The pure resolver behind [`resolve_credentials`]: every side channel (env,
+/// credentials store, auth-provider cache) is injected, so the precedence
+/// matrix, the origin-override drop, and the fail-closed fix text are
+/// testable without touching the process env or the real store.
+///
+/// `env` receives `(owner provider id, env var name)`; `saved` receives the
+/// owner's credentials-store id. `warn` silences the request-path warnings
+/// for inspective callers (the picker).
+pub(crate) fn resolve_credentials_with(
+    model: &ModelEntry,
+    session_key: Option<&str>,
+    env: impl Fn(Option<&str>, &str) -> Option<String>,
+    saved: impl Fn(&str) -> Result<Option<String>, xai_grok_login::credentials_store::CredentialsError>,
+    auth_token: impl Fn(&xai_grok_login::AuthProviderRef) -> Option<String>,
+) -> ResolvedCredentials {
+    resolve_credentials_inner(model, session_key, env, saved, auth_token, true)
+}
+
+fn resolve_credentials_inner(
+    model: &ModelEntry,
+    session_key: Option<&str>,
+    env: impl Fn(Option<&str>, &str) -> Option<String>,
+    saved: impl Fn(&str) -> Result<Option<String>, xai_grok_login::credentials_store::CredentialsError>,
+    auth_token: impl Fn(&xai_grok_login::AuthProviderRef) -> Option<String>,
+    warn: bool,
+) -> ResolvedCredentials {
     let info = model.info();
-    let (api_key, base_url, auth_type) = if let Some(key) = model.own_credential() {
-        (
-            Some(key),
+    let ctx = model.provider_ctx.as_ref();
+    // The owner is the stamped context first; an unstamped entry with a
+    // provider id (hand-built) is treated as standalone — it gets no provider
+    // env/saved tiers, which is the fail-safe direction.
+    let owner = ctx.and_then(|ctx| ctx.provider_id.as_deref());
+    let credential_required = ctx
+        .map(|ctx| ctx.credential != CredentialSource::None)
+        .unwrap_or(true);
+    let auth_scheme = info.auth_scheme;
+    let allow_local = ctx.map(|ctx| ctx.allow_local).unwrap_or(true);
+
+    let fail_closed = |fix: String| ResolvedCredentials {
+        api_key: None,
+        base_url: info.base_url.clone(),
+        auth_type: xai_chat_state::AuthType::ApiKey,
+        auth_scheme,
+        provider_id: owner.map(str::to_owned),
+        credential_source: CredentialSourceId::None,
+        bound_origin: None,
+        credential_required,
+        fix: Some(fix),
+    };
+    let resolved = |api_key: String,
+                    base_url: String,
+                    auth_type: xai_chat_state::AuthType,
+                    credential_source: CredentialSourceId,
+                    bound_origin: Option<Origin>| {
+        ResolvedCredentials {
+            api_key: Some(api_key),
+            base_url,
+            auth_type,
+            auth_scheme,
+            provider_id: owner.map(str::to_owned),
+            credential_source,
+            bound_origin,
+            credential_required: false,
+            fix: None,
+        }
+    };
+
+    // The model's effective origin. A URL that cannot be normalized yields no
+    // credential and a fix naming the provider and the URL field; the error
+    // text carries the field name and (at most) the normalized host, never
+    // the raw URL.
+    let model_binding = match HostBinding::parse_named("base_url", &info.base_url, allow_local) {
+        Ok(binding) => binding,
+        Err(error) => {
+            return fail_closed(match owner {
+                Some(provider) => format!("provider `{provider}`: {error}"),
+                None => format!("model `{}`: {error}", info.model),
+            });
+        }
+    };
+    // The legacy endpoint split is reserved for the built-in provider: its
+    // key-path tiers (provider env, saved key) target `api_base_url` when set.
+    let key_path_url = || match ctx {
+        Some(ctx) if ctx.is_built_in => model
+            .api_base_url
+            .clone()
+            .unwrap_or_else(|| info.base_url.clone()),
+        _ => info.base_url.clone(),
+    };
+    let key_path_binding = |url: &str| {
+        if url == info.base_url {
+            Ok(model_binding.clone())
+        } else {
+            HostBinding::parse_named("api_base_url", url, allow_local)
+        }
+    };
+
+    // D-09-05: a model that overrides its provider's origin while its
+    // credential is inherited drops that credential. This closes the 09-01
+    // carry-forward: neither a provider key, nor an embedded default's env
+    // key, nor the built-in saved key ever follows a redirected origin.
+    if model.credential_inherited
+        && let Some(provider_origin) = ctx.and_then(|ctx| ctx.provider_origin.as_ref())
+        && *provider_origin != model_binding.origin
+    {
+        let fix = format!(
+            "model `{}` redirects provider `{}` from {} to {} with an inherited credential; \
+             the credential was dropped — declare api_key, env_key, or auth_provider on the \
+             model, or restore the provider's base_url",
+            info.model,
+            owner.unwrap_or(BUILT_IN_PROVIDER_ID),
+            provider_origin.authority(),
+            model_binding.origin.authority(),
+        );
+        if warn {
+            tracing::warn!(
+                model = %info.model,
+                provider = %owner.unwrap_or(BUILT_IN_PROVIDER_ID),
+                provider_origin = %provider_origin.authority(),
+                model_origin = %model_binding.origin.authority(),
+                "model overrides its provider's origin with an inherited credential; \
+                 the credential was dropped"
+            );
+        }
+        return ResolvedCredentials {
+            api_key: None,
+            base_url: info.base_url.clone(),
+            auth_type: xai_chat_state::AuthType::ApiKey,
+            auth_scheme,
+            provider_id: owner.map(str::to_owned),
+            credential_source: CredentialSourceId::None,
+            bound_origin: None,
+            credential_required,
+            fix: Some(fix),
+        };
+    }
+
+    // Tier 1: model inline api_key (own or folded-in provider inline).
+    if let Some(key) = model.api_key.as_ref().filter(|k| !k.trim().is_empty()) {
+        return resolved(
+            key.clone(),
             info.base_url.clone(),
             xai_chat_state::AuthType::ApiKey,
-        )
-    } else if let Some(provider) = model.auth_provider.as_ref() {
-        debug_assert!(model.effective_auth_provider().is_some());
-        (
-            provider.cached_token(),
+            CredentialSourceId::Inline,
+            Some(model_binding.origin),
+        );
+    }
+    // Tier 2: the model's own env_key names, first set non-blank wins.
+    if let Some(key) = model
+        .env_key
+        .as_ref()
+        .and_then(|keys| keys.resolve_value_with(|name| env(owner, name)))
+    {
+        return resolved(
+            key,
             info.base_url.clone(),
             xai_chat_state::AuthType::ApiKey,
-        )
-    } else if let Some(key) = session_key
+            CredentialSourceId::Env,
+            Some(model_binding.origin),
+        );
+    }
+    // Tier 3: the provider's env_key names (the built-in provider's are the
+    // global DeepSeek names; a user provider's are whatever it declared).
+    if let Some(key) = ctx
+        .and_then(|ctx| ctx.env_keys.as_ref())
+        .and_then(|keys| keys.resolve_value_with(|name| env(owner, name)))
+    {
+        let url = key_path_url();
+        let bound_origin = match key_path_binding(&url) {
+            Ok(binding) => Some(binding.origin),
+            Err(error) => {
+                return fail_closed(format!(
+                    "provider `{}`: {error}",
+                    owner.unwrap_or(BUILT_IN_PROVIDER_ID)
+                ));
+            }
+        };
+        return resolved(
+            key,
+            url,
+            xai_chat_state::AuthType::ApiKey,
+            CredentialSourceId::Env,
+            bound_origin,
+        );
+    }
+    // Tier 4: a cached auth-provider token. The command never runs here.
+    if let Some(provider) = model.auth_provider.as_ref()
+        && let Some(token) = auth_token(provider)
+    {
+        return resolved(
+            token,
+            info.base_url.clone(),
+            xai_chat_state::AuthType::ApiKey,
+            CredentialSourceId::AuthProvider,
+            Some(model_binding.origin),
+        );
+    }
+    // Tier 5: the login session token — only for the built-in provider's
+    // origin (the login authority) or a standalone legacy entry at that
+    // origin. A user provider never receives it; an unstamped entry has no
+    // verifiable authority and fails closed.
+    if let Some(key) = session_key
+        && let Some(ctx) = ctx
+        && (ctx.provider_id.is_none() || ctx.is_built_in)
+        && ctx.session_origin.as_ref() == Some(&model_binding.origin)
         && xai_grok_login::backend::AuthBackend::may_receive_session(
             &xai_grok_login::backend::ActiveAuthBackend::default(),
             &info.base_url,
+            // Same normalized comparison the gate has always meant; passing
+            // the authority's canonical form keeps the backend the single
+            // comparison implementation.
+            &ctx.session_origin.as_ref().map(Origin::authority).unwrap_or_default(),
         )
     {
-        (
-            Some(key.to_owned()),
+        return resolved(
+            key.to_owned(),
             info.base_url.clone(),
             xai_chat_state::AuthType::SessionToken,
+            CredentialSourceId::SessionToken,
+            Some(model_binding.origin),
+        );
+    }
+    // Tier 6: the owner provider's saved key. A standalone entry has no
+    // saved id and never reads the built-in one.
+    let mut saved_fix: Option<String> = None;
+    if let Some(saved_id) = ctx.and_then(|ctx| ctx.saved_key_id.as_deref()) {
+        match saved(saved_id) {
+            Ok(Some(key)) => {
+                let url = key_path_url();
+                let bound_origin = match key_path_binding(&url) {
+                    Ok(binding) => Some(binding.origin),
+                    Err(error) => {
+                        return fail_closed(format!(
+                            "provider `{}`: {error}",
+                            owner.unwrap_or(BUILT_IN_PROVIDER_ID)
+                        ));
+                    }
+                };
+                return resolved(
+                    key,
+                    url,
+                    xai_chat_state::AuthType::ApiKey,
+                    CredentialSourceId::Saved,
+                    bound_origin,
+                );
+            }
+            Ok(None) => {}
+            Err(error) => {
+                log_saved_error_once(&error);
+                // The error Display names the path and the fix, never a key.
+                saved_fix = Some(error.to_string());
+            }
+        }
+    }
+
+    // Fail closed: no global fallback exists any more. The fix names the
+    // provider and either the configured env_key name(s) or the
+    // credentials-file path (D-09-07).
+    let env_names: Vec<&str> = model
+        .env_key
+        .as_ref()
+        .map(|keys| keys.names())
+        .unwrap_or_default()
+        .into_iter()
+        .chain(
+            ctx.and_then(|ctx| ctx.env_keys.as_ref())
+                .map(|keys| keys.names())
+                .unwrap_or_default(),
         )
-    } else if let Ok(key) = crate::agent::auth_method::read_xai_api_key_env() {
-        let url = model
-            .api_base_url
-            .clone()
-            .unwrap_or_else(|| info.base_url.clone());
-        (Some(key), url, xai_chat_state::AuthType::ApiKey)
-    } else {
+        .collect();
+    let mut fix = match owner {
+        Some(provider) => format!("provider `{provider}` has no credential for model `{}`", info.model),
+        None => format!("model `{}` has no credential", info.model),
+    };
+    if let Some(first) = env_names.first() {
+        fix.push_str(&format!("; set `{first}`"));
+        if env_names.len() > 1 {
+            fix.push_str(" (or one of the other configured env_key variables)");
+        }
+    }
+    if let Some(saved_id) = ctx.and_then(|ctx| ctx.saved_key_id.as_deref()) {
+        fix.push_str(&format!(
+            ", or save a key for `{saved_id}` in `{}`",
+            xai_grok_login::credentials_store::credentials_path().display()
+        ));
+    } else if env_names.is_empty() {
+        fix.push_str("; add api_key or env_key to the model's config");
+    }
+    fix.push('.');
+    if let Some(saved_error) = saved_fix {
+        fix.push_str(&format!(" The credentials file could not be read: {saved_error}"));
+    }
+    if warn {
         if let Some(ref env_keys) = model.env_key
             && !env_keys.is_empty()
         {
@@ -4157,25 +4736,15 @@ pub(crate) fn resolve_credentials(
                 "model has env_key configured but none of the environment variables are set — \
                  requests will have no API key",
             );
+        } else {
+            tracing::warn!(
+                model = %info.model,
+                provider = %owner.unwrap_or("<standalone>"),
+                "no credential resolved for this model; failing closed"
+            );
         }
-        (
-            None,
-            info.base_url.clone(),
-            xai_chat_state::AuthType::ApiKey,
-        )
-    };
-    let auth_scheme = info.auth_scheme;
-    tracing::debug!(
-        model = %info.model,
-        auth_type = ?auth_type,
-        "resolved credentials"
-    );
-    ResolvedCredentials {
-        api_key,
-        base_url,
-        auth_type,
-        auth_scheme,
     }
+    fail_closed(fix)
 }
 /// `disable_api_key_auth` at the credential seam: swap a first-party xAI API key for the IdP session.
 /// When no session is available the request fails and forces a login.
@@ -4191,6 +4760,13 @@ pub(crate) fn enforce_disable_api_key_auth(
     {
         creds.auth_type = xai_chat_state::AuthType::SessionToken;
         creds.api_key = session_key.map(str::to_owned);
+        // The swap replaces the resolved tier with the session token (or
+        // nothing); the metadata must not claim a tier that did not fire.
+        creds.credential_source = if session_key.is_some() {
+            CredentialSourceId::SessionToken
+        } else {
+            CredentialSourceId::None
+        };
         xai_grok_telemetry::unified_log::debug(
             "auth: kill switch blocked a first-party API key at the credential seam",
             None,
@@ -4394,6 +4970,7 @@ pub(crate) fn resolve_aux_model_sampling_config(
             auth_provider: None,
             api_base_url: None,
             credential_inherited: true,
+            provider_ctx: Some(ModelProviderContext::built_in_from(endpoints)),
         };
         let credentials = resolve_credentials_enforced(&entry, session_key, disable_api_key_auth);
         let sampler = sampling_config_for_model(
@@ -4621,6 +5198,7 @@ fn resolve_hidden_default_web_search_sampling_config(
         auth_provider: None,
         api_base_url: None,
         credential_inherited: true,
+        provider_ctx: Some(ModelProviderContext::built_in_from(endpoints)),
     };
     let credentials = resolve_credentials_enforced(&entry, session_key, disable_api_key_auth);
     sampling_config_for_model(

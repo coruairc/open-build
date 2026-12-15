@@ -28,10 +28,20 @@ impl AuthBackend for GrokAuthBackend {
         true
     }
 
-    /// Some customers run their own gateway and sign in there with the session xAI issued them, so a list of allowed hosts would lock them out.
-    /// The models cache stops one backend's models from being used by another: it remembers the URL each entry came from and ignores the rest.
-    fn may_receive_session(&self, _url: &str) -> bool {
-        true
+    /// The session token may only reach the login authority. The caller passes
+    /// the built-in provider's origin as `allowed_origin`; this compares the
+    /// parsed origins (scheme, lowercase host, normalized port) and fails
+    /// closed on any parse error, so a lookalike host, a port shift, or a
+    /// scheme downgrade never receives the bearer.
+    fn may_receive_session(&self, url: &str, allowed_origin: &str) -> bool {
+        match (
+            super::session_origin_parts(url),
+            super::session_origin_parts(allowed_origin),
+        ) {
+            (Some(actual), Some(allowed)) => actual == allowed,
+            // A candidate or authority that cannot be normalized never matches.
+            _ => false,
+        }
     }
 
     fn login_host(&self, config: &GrokComConfig) -> String {

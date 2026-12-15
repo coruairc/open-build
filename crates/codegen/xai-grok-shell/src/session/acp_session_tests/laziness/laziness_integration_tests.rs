@@ -35,6 +35,7 @@ fn detector_entry(
         auth_provider: None,
         api_base_url: None,
         credential_inherited: true,
+        provider_ctx: None,
     }
 }
 
