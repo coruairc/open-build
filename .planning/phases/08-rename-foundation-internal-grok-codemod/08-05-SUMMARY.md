@@ -199,7 +199,7 @@ None - no external service configuration required.
 1. Pause/resume: Task 3 spanned two sessions (2026-12-14 pause at the gate, 2026-12-15 resume). Handoff consumed at resume (472e2bc7).
 2. Seventh stale assertion (`auth_cleared`, same test) fixed proactively — it was masked by the first assertion's panic.
 3. `PROTECT_TOKEN_RE` gained `GROK_AGENT_DASHBOARD` (negative-test category) + one self-test case; the plan did not anticipate the codemod over-renaming a retired-name negative test.
-4. Cleanup warnings from the 08-02/08-03 independent reviews land as separate commits after the gate commits (recorded checkpoint decision). TBD list.
+4. Cleanup warnings from the 08-02/08-03 independent reviews land as separate commits after the gate commits (recorded checkpoint decision). Delivered post-summary in `28728a7d..ebabcd4a` (8 commits): exact symlink ownership + harness 80/80; shared child-env scrub + gate credential isolation; per-token SOFT allowlist + self-test (R1/R4 review rounds included); truthful Homebrew/README caveats; prove-install grep order + distribution-proof Windows assets + A22 GROK_VERSION negative; wl-copy KNOWN-ISSUES note + stale handoff removal; DECISIONS.md D1/D14 v0.2.0 amendments. Re-reviewed PASS_WITH_NOTES → R4 fixed; final full gate GATE PASS at ebabcd4a (314 == 225 + 89, tree clean).
 
 ## Next phase readiness
 
