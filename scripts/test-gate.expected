@@ -1,7 +1,7 @@
 # refreshed by: scripts/test-gate.sh --refresh-expected
-# commit: f06e6bb0689e9f20eccf8acf3b9a09e11532e601
+# commit: ebabcd4a6cae606d0836c8833c47f5d207ffb98d
 # tree: clean
-# date: 2026-12-15T14:28:17Z
+# date: 2026-12-15T16:17:31Z
 # a green full run: results == binaries + doctests
 results=314
 binaries=225
