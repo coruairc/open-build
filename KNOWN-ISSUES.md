@@ -158,6 +158,12 @@ the distribution, container and Windows notes were refreshed 2026-12-11.
   non-triggering tag; it must not move either ref. The `v0.1.0-proof1` tag push
   left `origin/main` (`6e9d8d88…`) and both of those refs where they were
   (`docs/evidence/04-distribution-proof/tag-push/`).
+- **A daemonized `wl-copy` can hold the team build lock after a wrapped build
+  exits (observed 2026-12-15).** A `wl-copy` process spawned during a build run
+  under `flock -w 900 /tmp/team-build.lock` can inherit the lock fd and keep it
+  open. Symptom: the next `flock -w 900` times out with no output. Diagnose
+  with `fuser -v /tmp/team-build.lock`; kill only the `wl-copy` holder (never
+  an unrelated lock holder).
 
 ## Network / egress
 
