@@ -355,7 +355,7 @@ impl AuthManager {
                 );
             }
             tracing::warn!(
-                "DEEPSEEK_BUILD_AUTH set but failed to parse as JSON, falling back to file"
+                "DEEPSEEK_BUILD_AUTH set but failed to parse as JSON, falling back to file" // egress-allow: legacy-branding legacy-auth-name mention
             );
         }
         let (auth, auth_read_detail, initial_disk_state) = match read_auth_json(&path) {
@@ -439,7 +439,7 @@ impl AuthManager {
         let _ = write_auth_json(path, &cleaned);
         tracing::debug!("auth: removed stale WebLogin scope from auth.json");
     }
-    /// Single field-assembly point for [`Self::new`]'s two construction paths (inline `DEEPSEEK_BUILD_AUTH` vs. on-disk `auth.json`), which differ only in the threaded fields. One literal means a newly added field can't be silently dropped from one branch.
+    /// Single field-assembly point for [`Self::new`]'s two construction paths (inline `DEEPSEEK_BUILD_AUTH` vs. on-disk `auth.json`), which differ only in the threaded fields. One literal means a newly added field can't be silently dropped from one branch. // egress-allow: legacy-branding legacy-auth-name mention
     fn assemble(
         inner: Option<GrokAuth>,
         path: PathBuf,

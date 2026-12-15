@@ -44,7 +44,7 @@ fn bin() -> std::path::PathBuf {
 }
 
 /// Case-insensitive legacy branding tokens that must not reach users.
-const LEGACY_TOKENS: &[&str] = &["grok", "xai", "x.ai", "deepseek-build"];
+const LEGACY_TOKENS: &[&str] = &["grok", "xai", "x.ai", "deepseek-build"]; // egress-allow: legacy-branding branding-gate token list
 
 /// Legacy substrings permitted on user-visible lines: the legacy config-dir
 /// warning and the legacy key alias.
@@ -209,13 +209,10 @@ fn help_version_completions_and_headless_output_avoid_old_branding() {
 fn keyless_headless_run_avoids_old_branding() {
     let mut cmd = Command::new(bin());
     cmd.args(["-p", "branding gate", "--output-format", "json"])
-        .env_remove("OPEN_BUILD_API_KEY")
-        .env_remove("DEEPSEEK_API_KEY")
-        .env_remove("DEEPSEEK_BUILD_API_KEY") // egress-allow: legacy-branding legacy key alias
-        .env_remove("GROK_API_KEY") // egress-allow: legacy-branding legacy key alias
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    xai_grok_test_support::env::scrub_child_env(&mut cmd);
     let scratch =
         std::env::temp_dir().join(format!("open-build-branding-gate-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&scratch);

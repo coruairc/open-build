@@ -268,7 +268,7 @@ pub(crate) fn submit_api_key_with(
 pub(super) fn dispatch_cancel_api_key_prompt(app: &mut AppView) -> Vec<Effect> {
     app.api_key_modal = None;
     app.trust_quit_error = Some(
-        "Not signed in: set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) to authenticate."
+        "Not signed in: set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) to authenticate." // egress-allow: legacy-branding legacy-auth-name mention
             .to_string(),
     );
     super::router::confirmed_quit(app)

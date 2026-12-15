@@ -259,7 +259,7 @@ pub fn run_cli_logout(grok_com_config: &xai_grok_login::GrokComConfig) -> anyhow
         eprintln!("No cached session to log out of.");
         if result.api_key_still_set {
             eprintln!(
-                "You are authenticated via DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) (environment variable)."
+                "You are authenticated via DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) (environment variable)." // egress-allow: legacy-branding legacy-auth-name mention
             );
         }
         return Ok(());
@@ -271,7 +271,7 @@ pub fn run_cli_logout(grok_com_config: &xai_grok_login::GrokComConfig) -> anyhow
     }
     if result.api_key_still_set {
         eprintln!(
-            "DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) is still set and will be used for authentication."
+            "DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) is still set and will be used for authentication." // egress-allow: legacy-branding legacy-auth-name mention
         );
     }
     Ok(())

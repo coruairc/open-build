@@ -471,7 +471,7 @@ fn auto_respond_to_permissions(
 }
 /// Clear one-line auth error naming the accepted environment variables.
 fn auth_required_message() -> String {
-    "Not signed in: set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) to authenticate.".to_string()
+    "Not signed in: set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY) to authenticate.".to_string() // egress-allow: legacy-branding legacy-auth-name mention
 }
 /// Shared flags sentence for both headless denial lines. `--permission-mode` does not
 /// accept `always-approve`; that bypass is the separate `--always-approve` flag.

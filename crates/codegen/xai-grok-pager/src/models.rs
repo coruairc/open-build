@@ -10,7 +10,7 @@ use crate::client_identity::{PAGER_CLIENT_TYPE, PAGER_CLIENT_VERSION};
 pub async fn list_available_models(agent_config: &AgentConfig) -> Result<()> {
     match AuthStatus::resolve(agent_config) {
         AuthStatus::ApiKey => {
-            println!("You are using DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY).")
+            println!("You are using DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY).") // egress-allow: legacy-branding legacy-auth-name mention
         }
         AuthStatus::LoggedIn(host) => println!("You are logged in with {}.", host),
         AuthStatus::ModelCredentials(model) => {

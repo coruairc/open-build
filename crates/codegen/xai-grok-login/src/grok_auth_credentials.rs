@@ -56,9 +56,9 @@ impl GrokAuthCredentials {
         if self.deployment_key.is_some() {
             "Your OPEN_BUILD_DEPLOYMENT_KEY is invalid or expired. Please contact a team admin."
         } else if self.user_token.is_some() {
-            "Your auth token is invalid or expired. Set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY)."
+            "Your auth token is invalid or expired. Set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY)." // egress-allow: legacy-branding legacy-auth-name mention
         } else {
-            "Not authenticated. Set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY)."
+            "Not authenticated. Set DEEPSEEK_API_KEY (or DEEPSEEK_BUILD_API_KEY)." // egress-allow: legacy-branding legacy-auth-name mention
         }
     }
     /// Return a snapshot with the live token from the internal `AuthManager` if available, falling back to the static `user_token`.
