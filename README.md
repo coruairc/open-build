@@ -37,6 +37,10 @@ brew trust coruairc/open-build
 brew install open-build
 ```
 
+The tap is not published yet: `brew install open-build` becomes available after the first
+`open-build` release and the formula is repinned from its `SHA256SUMS` (see
+[packaging/homebrew/README.md](packaging/homebrew/README.md)).
+
 **Windows** — the `.zip` was published on the previous-name
 [`v0.1.0-proof2`](https://github.com/coruairc/open-build/releases/tag/v0.1.0-proof2)
 pre-release; the first `open-build` Windows zip ships with the next release. The
@@ -85,7 +89,10 @@ A public multi-arch image (linux/amd64, linux/arm64) is published under the
 previous product name; `open-build` images begin with the next release. The
 image is **headless only** — one `-p` prompt per invocation. It ships no sandbox
 (no `bubblewrap`), so do not pass `--sandbox`; the container boundary is the
-isolation. Mount the repo at `/work` and state at `/home/app/.open-build`:
+isolation. The digest shown is the proof image's index digest, recorded under the previous
+package name in `docs/evidence/04-distribution-proof/image-registry/`; substitute the next
+release's image reference and digest. Mount the repo at `/work` and state at
+`/home/app/.open-build`:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -e OPEN_BUILD_API_KEY \

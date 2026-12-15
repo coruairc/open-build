@@ -1,10 +1,12 @@
-# Pinned to the throwaway proof pre-release, `v0.1.0-proof1`: both `url`s and
-# both `sha256`s are the two macOS tarballs exactly as the release publishes
-# them. When `v0.1.0` is published, take the two new darwin hashes from that
-# release's `SHA256SUMS`, bump `version`, both `url`s and both `sha256`s, then
-# re-run `scripts/check-homebrew-formula.py` against the new sums before
-# updating any tap. The formula installs the prebuilt, ad-hoc-signed tarball --
-# there is no source build, no `head` and no `patch`.
+# IN-TREE STRUCTURAL PROOF ONLY -- do not publish this formula to a tap yet.
+# Both `url`s and both `sha256`s were mechanically renamed from the previous
+# product name's `v0.1.0-proof1` release, and NO published release carries
+# `open-build-*` macOS assets yet. Before any tap publish, update `version`,
+# both `url`s and both `sha256`s together from the first real `open-build`
+# release's `SHA256SUMS` (re-run `scripts/check-homebrew-formula.py` to
+# cross-check them against the new sums and release metadata). The formula
+# installs the prebuilt, ad-hoc-signed tarball -- there is no source build, no
+# `head` and no `patch`.
 class OpenBuild < Formula
   desc "DeepSeek-first terminal coding agent"
   homepage "https://github.com/coruairc/open-build"

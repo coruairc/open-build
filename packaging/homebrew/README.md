@@ -10,6 +10,15 @@ The formula is **in-tree and not published**. The tap repository
 `coruairc/homebrew-open-build` does **not** exist; creating it is the author step below,
 and this phase deliberately does not create a public repository.
 
+**Caveat — the evidence below is pre-rename.** The recorded brew fetch/checksum
+evidence applies to the PRE-RENAME formula fetching the previous-name
+`v0.1.0-proof1` assets. The current in-tree formula's URLs and `sha256`s were
+mechanically renamed to `open-build-*` asset names that NO published release
+carries yet, so it is an in-tree structural proof only: do not copy it to a tap
+until `version`, both URLs and both `sha256`s are repinned together from the
+first real `open-build` release's `SHA256SUMS`
+(`scripts/check-homebrew-formula.py` cross-checks them).
+
 No `brew install` has been executed against this formula: the tarballs contain macOS
 binaries and the build host is Linux, so an install here would copy a Mach-O file into a
 Linux prefix and prove nothing. What *has* run, on this host, with Homebrew 7.0.16
@@ -40,7 +49,9 @@ check).
 ## Activate (author step, once)
 
 Nothing in this repository publishes the tap. To make the formula installable, the author
-creates the public tap repository and copies the formula into it:
+creates the public tap repository and copies the formula into it. Do not run this with the
+current formula: repin it from a real `open-build` release first (see State), otherwise the
+tap's `open-build-*` macOS URLs do not exist and `brew install` fetches 404s.
 
 ```sh
 gh repo create coruairc/homebrew-open-build --public \
