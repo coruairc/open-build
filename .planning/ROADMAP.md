@@ -46,7 +46,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 </details>
 
 - [x] **Phase 7: Backend Restoration (Messages + Responses)** - Restore native Anthropic Messages and OpenAI Responses behind the adapter seam with zero behavior change for existing DeepSeek users. (verified 2026-12-14: 5/5 success criteria, 8/8 requirements; full gate deferred to Phase 14)
-- [ ] **Phase 8: Rename Foundation + Internal GROK_* Codemod** - Rename the product to `open-build` with readable old state and retire the internal `GROK_*` environment names.
+- [x] **Phase 8: Rename Foundation + Internal GROK_* Codemod** - Rename the product to `open-build` with readable old state and retire the internal `GROK_*` environment names. (verified 2026-12-15: 13/13 must-haves, RENAME-01..11; full gate green 314==225+89 at ebabcd4a; actionlint/shellcheck/dash/cargo-deny NOT RUN — absent on host, deferred to Phase 14)
 - [ ] **Phase 9: Provider Registry + Per-Provider Credentials + Key-to-Host Binding** - Users define providers and per-provider keys; a key can only ever reach its own origin.
 - [ ] **Phase 10: Provider-Neutral Model Layer + Reasoning Replay** - One neutral conversation model with per-provider opaque reasoning payloads and a per-model capability table.
 - [ ] **Phase 11: Routing, Pins, `/route`, `Route`, Per-Model Cost** - Opt-in routing that is visible, reversible and honestly priced per model.
@@ -94,7 +94,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Old `GROK_*` names are absent from product code outside an allowlist, each codemod area builds, the negative egress tests are intact, and `GROK_VERSION` release stamping still works.
   5. README, user guide, config reference and examples use the new names, `check-egress.sh --strict`, `test-install.sh`, `actionlint` and `shellcheck` are green, and installer/README/Homebrew use the canonical `coruairc/open-build` URLs.
 **Pitfalls to embed**: E1 branding gate learns the new legacy tokens; E2 `DEEPSEEK_API_KEY` stays a provider key; E3 config-home/project/session migration; E4 release-pipeline coupling; E5 build-time vs runtime vs test `GROK_*`; E6 evidence/repo URL; F3 expected counts.
-**Plans**: TBD
+**Plans**: 5/5 plans executed (sequential waves 1-5)
 
 ### Phase 9: Provider Registry + Per-Provider Credentials + Key-to-Host Binding
 **Goal**: A user can define a provider, give it a key, and that key can only ever reach that provider's origin — the security invariant of the milestone, shipped together with the registry that would be exploitable without it.
@@ -182,7 +182,7 @@ Phases execute in numeric order: 7 → 8 → 9 → 10 → 11 → 12 → 13 → 1
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 7. Backend Restoration (Messages + Responses) | 5/5 | Complete | 2026-12-14 |
-| 8. Rename Foundation + Internal GROK_* Codemod | 0/TBD | Not started | - |
+| 8. Rename Foundation + Internal GROK_* Codemod | 5/5 | Complete (verified 13/13) | 2026-12-15 |
 | 9. Provider Registry + Per-Provider Credentials + Key-to-Host Binding | 0/TBD | Not started | - |
 | 10. Provider-Neutral Model Layer + Reasoning Replay | 0/TBD | Not started | - |
 | 11. Routing, Pins, /route, Route, Per-Model Cost | 0/TBD | Not started | - |

@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v0.2.0
 milestone_name: Open Build
-current_phase: 8
-current_phase_name: Rename Foundation + Internal GROK_* Codemod
+current_phase: 9
+current_phase_name: Provider Registry + Per-Provider Credentials + Key-to-Host Binding
 status: in progress
-stopped_at: "Resumed 2026-12-15; finishing 08-05 Task 3: fix ~6 stale gate expectations, green full gate, refresh expected, summary, then 08-02/08-03 cleanup warnings"
-last_updated: "2026-12-15T11:43:30Z"
+stopped_at: "Phase 8 verified passed (13/13) and closed 2026-12-15; Phase 9 execution starting at 09-01"
+last_updated: "2026-12-15T16:33:22Z"
 last_activity: 2026-12-15
-last_activity_desc: Resumed Phase 8 from checkpoint; full-gate enumeration running for 08-05 Task 3
-state_head: 472e2bc7a53f9facb15eafabc89b6a3bf601c332
+last_activity_desc: Phase 8 complete — gate green, cleanup wave committed, verified 13/13; Phase 9 next
+state_head: 2be9e12d
 progress:
   total_phases: 8
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 15
-  completed_plans: 9
+  completed_plans: 10
 ---
 
 # Project State
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** One key in, a trustworthy daily coding agent out: the right model on every turn, zero traffic to any host you did not configure, and a release you can install with confidence.
-**Current focus:** Phase 8 — Rename Foundation + Internal GROK_* Codemod
+**Current focus:** Phase 9 — Provider Registry + Per-Provider Credentials + Key-to-Host Binding
 
 ## Current Position
 
-Phase: 8 (Rename Foundation + Internal GROK_* Codemod) — IN PROGRESS
-Plan: 08-01..08-04 complete; 08-05 tasks 1-2 committed (0ba57efb, d43a4673, f71c58bb, 42e45c87); Task 3 (final gate) in progress
-Status: Paused 2026-12-14 mid-gate (step 1 rc=101, ~6 stale rename expectations); resumed 2026-12-15, gate enumeration running
-Last activity: 2026-12-15 — resumed from checkpoint; handoff consumed (472e2bc7)
+Phase: 9 (Provider Registry + Per-Provider Credentials + Key-to-Host Binding) — STARTING
+Plan: 09-01 (registry crate + origin validation + synthesized deepseek provider) next; 09-01..09-05 strictly sequential
+Status: Phase 8 closed 2026-12-15 (verified passed 13/13, RENAME-01..11 satisfied, full gate green at ebabcd4a, cleanup wave 28728a7d..ebabcd4a)
+Last activity: 2026-12-15 — Phase 8 verification + closeout
 
-Progress: [██████░░░░] 9/15 plans; 08-05 Task 3 gate fix next
+Progress: [████░░░░░░] 2/8 phases; 10/15 planned plans
 
 ## Performance Metrics
 
@@ -95,6 +95,12 @@ Full log in PROJECT.md Key Decisions. Locked for v0.2.0:
 - [Phase 07]: A Responses incomplete content_filter is CompactFailure::Deterministic; max_output_tokens stays truncation-class
 - [Phase 07]: The session tool-loop proof scripts two tool-call rounds plus a text round and asserts both tool results reach the next request
 - [Phase 07]: scripts/test-gate.sh and the expected-count refresh are deferred to the Phase 14 final gate per the orchestrator's time-budget instruction; targeted suites are green
+- [Phase 08]: Stale outbound `_deepseek-build/...` assertions were updated to the producer's `_open-build/...` spelling only after verifying the producer; inbound dual-read fixtures stay legacy
+- [Phase 08]: check-egress SOFT allowlist is per-token with an offline --self-test (14 cases); whole-line exemption is only the reasoned egress-allow marker; incidental migration/deprecated words are not exemptions
+- [Phase 08]: GROK_AGENT_DASHBOARD joined PROTECT_TOKEN_RE (negative-test category); the dashboard negative test keeps the exact retired name
+- [Phase 08]: install.sh shortcut ownership is exact-target (no suffix globs); refresh uses ln -sfn; harness 80/80
+- [Phase 08]: DECISIONS.md D1/D14 carry dated v0.2.0 amendments (open-build rename; unpriced-no-estimate keyed by served catalog id)
+- [Phase 08]: Host gotcha — a daemonized wl-copy can inherit the /tmp/team-build.lock fd and hold it after builds end; diagnose with fuser, kill only the wl-copy holder (KNOWN-ISSUES.md)
 
 ### Pending Todos
 
@@ -119,10 +125,12 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-15T11:43:30Z
-Stopped at: Session resumed; enumerating full-gate failures for 08-05 Task 3 (log dir /tmp/opencode/gate-0805-enum)
-Resume file: None (pause handoff consumed 2026-12-15; remaining work tracked in 08-05-PLAN.md Task 3 and the 08-02/08-03 review cleanup list)
+Last session: 2026-12-15T16:33:22Z
+Stopped at: Phase 8 closed (verification passed 13/13); dispatching Phase 9 09-01 executor
+Resume file: None (all pause artifacts consumed/removed)
 
 ## Operator Next Steps
 
-- `/gsd-execute-phase 8` — Rename Foundation + Internal GROK_* Codemod (08-01..08-05 planned).
+- Phase 9 execution: 09-01 → 09-05 strictly sequential (single writer; executor implements, reviewer gates, orchestrator commits by name).
+- Research staged for Phases 10-13 in /tmp/opencode/research-staging/ (move into each phase dir at its plan time; Phase 10/11 gray-area decisions recorded alongside).
+- Phase 14 will need: an equipped host for actionlint/shellcheck/dash/cargo-deny, a live-key egress session, a Windows host for install.ps1, and author approval for any tag/release/push.
