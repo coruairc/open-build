@@ -25,8 +25,9 @@
 #   persisted-session seam, the bare quoted DEEPSEEK_BUILD_API_KEY /
 #   DEEPSEEK_BUILD_AUTH names, exact env-scrub calls `EnvGuard::unset(
 #   "DEEPSEEK_BUILD_*")` / `env_remove("DEEPSEEK_BUILD_*")` /
-#   `remove_var("DEEPSEEK_BUILD_*")`, the two-token pairs
-#   `env -u DEEPSEEK_BUILD_*` / `unset DEEPSEEK_BUILD_*`, and whole-line
+#   `remove_var("DEEPSEEK_BUILD_*")`, the two-token contexts
+#   `env -u DEEPSEEK_BUILD` / `unset DEEPSEEK_BUILD` (only that literal prefix
+#   is stripped; any trailing characters are re-scanned), and whole-line
 #   scrub-array rows with no trailing comment. The residue is re-scanned with
 #   the SOFT pattern; the line is reported if any SOFT token survives.
 #   Incidental words such as `migration` or `deprecated` are NOT exemptions.
@@ -67,8 +68,8 @@ soft_filter() {
     $body =~ s/EnvGuard::unset\("DEEPSEEK_BUILD_[A-Z0-9_]*"\)//g;
     $body =~ s/env_remove\("DEEPSEEK_BUILD_[A-Z0-9_]*"\)//g;
     $body =~ s/remove_var\("DEEPSEEK_BUILD_[A-Z0-9_]*"\)//g;
-    $body =~ s/env -u DEEPSEEK_BUILD_[A-Z0-9_]*//g;
-    $body =~ s/unset DEEPSEEK_BUILD_[A-Z0-9_]*//g;
+    $body =~ s/(?<=env -u )DEEPSEEK_BUILD//g;
+    $body =~ s/(?<=unset )DEEPSEEK_BUILD//g;
     $body =~ s/"(?:DEEPSEEK_BUILD_API_KEY|DEEPSEEK_BUILD_AUTH)"//g;
     $body =~ s/LEGACY_TOKENS|legacy-branding|legacy-rename//g;
     $body =~ s/_deepseek-build//g;
@@ -111,6 +112,11 @@ exempt|crates/x.rs:1:EnvGuard::unset("DEEPSEEK_BUILD_AUTH");
 exempt|crates/x.rs:1:            "DEEPSEEK_BUILD_AUTH", // egress-allow: legacy-branding test-isolation scrub
 exempt|crates/x.rs:1:            "DEEPSEEK_BUILD_CONFIG_PATH",
 exempt|crates/x.rs:1:env -u DEEPSEEK_BUILD_AUTH cargo test
+flagged|crates/x.rs:1:unset DEEPSEEK_BUILD_SPACEXAI
+flagged|crates/x.rs:1:env -u DEEPSEEK_BUILD_SUPERGROK cmd
+flagged|crates/x.rs:1:unset DEEPSEEK_BUILD_X.ai/
+exempt|crates/x.rs:1:unset DEEPSEEK_BUILD_AUTH;
+exempt|crates/x.rs:1:env -u DEEPSEEK_BUILD_API_KEY
 CASES
   if [ "$fail" -ne 0 ]; then
     echo "SOFT-SELFTEST FAILED ($ok/$n)" >&2
