@@ -5,11 +5,11 @@ milestone_name: Open Build
 current_phase: 9
 current_phase_name: Provider Registry + Per-Provider Credentials + Key-to-Host Binding
 status: in progress
-stopped_at: Session resumed, proceeding to resume
-last_updated: "2026-12-16T19:41:24.529Z"
+stopped_at: "Paused at 09-02/3: verify green; reviewer gate in flight (B1/B2/I1/I2 fixed, Task 3 landed); release build + key-leak-check pending; commit stage-by-name after reviewer PASS"
+last_updated: "2026-12-16T21:13:43.830Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 8 closed and verified; 09-01 landed (3 review rounds); 09-02 paused mid-executor; Phase 10-14 research staged
-state_head: df8a185c65be18861b649e442d19450da0ca033f
+state_head: 784940f721b4dcc4a889130daf3ded035430d3f8
 progress:
   total_phases: 8
   completed_phases: 2
@@ -125,8 +125,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-16T19:41:24.318Z
-Stopped at: Session resumed, proceeding to resume
+Last session: 2026-12-16T21:13:42.630Z
+Stopped at: Paused at 09-02/3: verify green; reviewer gate in flight (B1/B2/I1/I2 fixed, Task 3 landed); release build + key-leak-check pending; commit stage-by-name after reviewer PASS
 Resume file: .planning/phases/09-provider-registry-per-provider-credentials-key-to-host-binding/.continue-here.md + .planning/HANDOFF.json
 
 ## Operator Next Steps

@@ -1,0 +1,198 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-16T21:12:41.093Z",
+  "session_id": "fb6ed879-1726-4e06-a40a-a2d14c32b8ad",
+  "role": null,
+  "role_id": null,
+  "phase": "9",
+  "phase_name": "Provider Registry + Per-Provider Credentials + Key-to-Host Binding",
+  "phase_dir": ".planning/phases/09-provider-registry-per-provider-credentials-key-to-host-binding",
+  "plan": 2,
+  "task": 3,
+  "total_tasks": 3,
+  "status": "paused",
+  "completed_tasks": [
+    {
+      "id": "08-resume",
+      "name": "Prior session: Phase 8 closed and verified, 09-01 landed (3 review rounds), Phase 10-14 research staged",
+      "status": "done",
+      "commit": "83594600, 493cd4ba, 19f2efb5"
+    },
+    {
+      "id": "09-02-tasks-1-2",
+      "name": "Task 1 per-provider store + origin-checked session gate and Task 2 provider-aware credential resolution (committed by the still-running OpenCode session in df8a185c; verified green with the working-tree fixes on top)",
+      "status": "done",
+      "commit": "df8a185c"
+    },
+    {
+      "id": "09-02-resume-handoff",
+      "name": "Consumed the old HANDOFF.json + phase 09 .continue-here.md; recorded session resume in STATE.md",
+      "status": "done",
+      "commit": "784940f7"
+    },
+    {
+      "id": "09-02-security-fixes",
+      "name": "Fixed review blockers B1/B2 and importants I1/I2: per-field authored_* provenance in ModelProviderContext; provider_key_origin from built-in api_base_url; per-tier drop_if_redirected guard; CredentialsError::Malformed line/column only (no serde_json::Error/source); enforce_disable_api_key_auth takes &ModelEntry and gates session swap on built-in/standalone + login-authority origin, ineligible user providers fail closed. Added non-vacuous canaries/positive controls and updated two picker-test fixtures with api_key='test-key'.",
+      "status": "done",
+      "progress": "UNCOMMITTED; all targeted suites green"
+    },
+    {
+      "id": "09-02-task-3",
+      "name": "Task 3 qualified identity: resolve_qualified_catalog_key (exact key then provider/remainder on catalog key/wire model/display name, unique only; bare ids unique, unique-selectable beats hidden aliases, ambiguity hard failure), resolve_default_model + validate_selectable qualified support, available_models credential filter with session-origin OR, ACP meta modelProviderName, pager provider_for/provider_name_for + qualified case-insensitive resolve_by_name_or_id + bare ambiguity rejection, Provider · Name labels + qualified insert text for duplicate display names + longest_chained_prefix qualified keys, persisted-key resume + session_setup fallback restricted to the named provider for qualified ids, 12 resolution tests + pager tests + acp meta tests + CLI/command dispatch tests. Based on WIP written by the terminated OpenCode session, finished by this session.",
+      "status": "done",
+      "progress": "UNCOMMITTED; all targeted suites green"
+    },
+    {
+      "id": "09-02-verify",
+      "name": "09-02 plan verify commands run under flock (logs /tmp/open-build-verify/v2/*.log + v4-summary.log, ephemeral): login 421 passed/0 failed/1 ignored; shell check --tests OK; model_providers 51 passed; config 1081 passed; model_catalog 11 passed; pager model_state 20 passed; pager slash::commands::model 21 passed; pager-bin check OK; cargo fmt --all --check OK; scripts/check-egress.sh --strict exit 0 (HARD OK, SOFT 0); Cargo.toml/Cargo.lock unchanged.",
+      "status": "done",
+      "commit": null
+    },
+    {
+      "id": "09-02-review",
+      "name": "Independent review gate: two read-only reviewer subagents dispatched in parallel (plan-conformance/correctness + security re-review of B1/B2/I1/I2 and Task 3). No verdict received before pause.",
+      "status": "in_progress",
+      "progress": "in flight at pause; results not received"
+    },
+    {
+      "id": "09-02-release-build",
+      "name": "cargo build --release -p xai-grok-pager-bin launched in background under flock so key-leak-check.sh can run; in flight at pause (log /tmp/open-build-verify/release-build.log).",
+      "status": "in_progress",
+      "progress": "running at pause"
+    },
+    {
+      "id": "open-code-stop",
+      "name": "Concurrent OpenCode TUI session (ses_d867f03e8ffeMChbtBVdxIFovh + serve/pty/flock/cargo) that had resumed Task 3 in the shared tree was terminated with explicit user approval; edits already on disk were preserved.",
+      "status": "done",
+      "commit": null
+    }
+  ],
+  "remaining_tasks": [
+    {
+      "id": "09-02-review-gate",
+      "name": "Collect the two reviewer verdicts (if lost with pause, re-dispatch read-only plan-conformance and security reviewers over `git diff 493cd4ba -- crates/codegen/` + working tree). Fix every blocker/important finding; re-run verify suites under flock after any edit.",
+      "status": "in_progress"
+    },
+    {
+      "id": "09-02-key-leak",
+      "name": "After the release build completes, run scripts/key-leak-check.sh against target/release/open-build and record the result. At pause it was NOT RUN because the release binary was absent (stale debug binary only).",
+      "status": "not_started"
+    },
+    {
+      "id": "09-02-commit",
+      "name": "After reviewer PASS/PASS_WITH_NOTES: commit the 15 uncommitted files stage-by-name (never git add -A), write 09-02-SUMMARY.md (record deviations: built-in env order primary->legacy->vendor; pretty JSON empty map; per-field provenance guard; modelProviderName via provider_ctx.provider_name; Task 3 WIP from terminated OpenCode session + completion; fixture api_key additions; restore fallback provider restriction), update STATE.md/ROADMAP.md.",
+      "status": "not_started"
+    },
+    {
+      "id": "09-03",
+      "name": "Key-to-host binding at the request choke point, redirects disabled, rebinding defense; carries: campaign base_url + [endpoints] strip; connect-time address classes (multicast/reserved/broadcast/Teredo/operator-NAT64).",
+      "status": "not_started"
+    },
+    {
+      "id": "09-04",
+      "name": "Per-provider header policy, status-line/headless provider identity, inspect; carries: extra_headers Debug redaction + serde type-mismatch echo residual.",
+      "status": "not_started"
+    },
+    {
+      "id": "09-05",
+      "name": "Per-provider leak canaries, gate scrub extension, phase gate; full workspace gate refreshes test-gate.expected (count rises above 314).",
+      "status": "not_started"
+    },
+    {
+      "id": "phases-10-14",
+      "name": "Plan each phase from .planning/research/staging-2026-12-15/ (re-verify line anchors) then execute sequentially; Phase 12 needs the user gateway-key/spend decision; Phase 14 repairs release.yml SC2337s + check-release-pipeline.sh actionlint step before the dry run.",
+      "status": "not_started"
+    }
+  ],
+  "blockers": [
+    {
+      "description": "No independent reviewer verdict yet on the 09-02 diff (df8a185c + 15 uncommitted files). Uncommitted changes must NOT be committed until reviewer returns PASS or PASS_WITH_NOTES.",
+      "type": "technical",
+      "workaround": "If the reviewers did not survive the pause, re-dispatch them read-only; the prior security review had returned FAIL (B1/B2 blockers, I1/I2 important) and all four were fixed with tests in the working tree, needing re-review."
+    },
+    {
+      "description": "Release build and key-leak-check pending; scripts/key-leak-check.sh exits 1 without a release binary.",
+      "type": "technical",
+      "workaround": "Check background build log /tmp/open-build-verify/release-build.log; else rebuild under flock -w 900 /tmp/team-build.lock cargo build --release -p xai-grok-pager-bin, then scripts/key-leak-check.sh."
+    },
+    {
+      "description": "A concurrent OpenCode session (TUI ses_d867f03e8ffeMChbtBVdxIFovh) was actively editing Task 2/3 files in the shared tree when this session resumed; it was terminated with explicit user approval. It must not be relaunched against this tree while this work is completed.",
+      "type": "technical",
+      "workaround": "Single-writer rule; check ps for opencode processes before editing (none at pause)."
+    },
+    {
+      "description": "actionlint exits 1 on 12 pre-existing release.yml SC2337 warnings; check-release-pipeline.sh red at step 1 until Phase 14 plan 1 repairs it.",
+      "type": "technical",
+      "workaround": "Phase 14 owns the repair; do not weaken."
+    },
+    {
+      "description": "dash absent (NOT RUN; substituted by shellcheck --shell=sh). Author/user-gated externals unchanged: publish v0.1.0/v0.2.0, Windows host WIN-03/05/06, GHCR open-build package, live-key egress session, Phase 12 gateway keys + spend.",
+      "type": "external",
+      "workaround": "Record NOT RUN/deferred with reasons; agents never push, tag, publish, or spend."
+    }
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {
+      "action": "Phase 12 decision: which provider gateways/keys to fund for Anthropic- and OpenAI-family matrix arms (est. $25-500/arm; DeepSeek arms $5-50; calibration run first) + egress allowlist amendment approval",
+      "context": "staged in .planning/research/staging-2026-12-15/12/GRAY-AREAS.md Q3",
+      "blocking": false
+    },
+    {
+      "action": "Author: publish v0.1.0 (frozen tree 75246e38) and eventually v0.2.0; GHCR package visibility for open-build",
+      "context": "milestone does not publish; the author does",
+      "blocking": false
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Keep the Task 3 WIP written by the terminated OpenCode session and finish it rather than discard.",
+      "rationale": "It matched the plan's qualified-identity design; after completing missing restore guard, meta name test, case-insensitive provider compare, validate_selectable qualified path and CLI/command tests it verified green.",
+      "phase": "9"
+    },
+    {
+      "decision": "B1/B2 guard uses per-field authored_api_key/authored_env_key/authored_auth_provider provenance stamped only from cfg.config_models, plus provider_key_origin (built-in from endpoints.xai_api_base_url / def.api_base_url; user from def.host); tiers 1/2/4 compare destination to provider_origin, tiers 3/6 compare destination to provider_key_origin; drop is per-tier.",
+      "rationale": "An authored-but-unresolving field previously disabled the entry-wide drop; provider inline key inherited from a base entry also leaked; built-in api_base_url redirect bypassed a base_url-only comparison.",
+      "phase": "9"
+    },
+    {
+      "decision": "CredentialsError::Malformed carries path + line/column + static message only (no serde_json::Error or #[source]).",
+      "rationale": "serde JSON type errors render raw parsed strings (e.g. a secret mistyped into a non-string field) into WARN logs and fix text; D13 forbids key text in logs/errors.",
+      "phase": "9"
+    },
+    {
+      "decision": "enforce_disable_api_key_auth takes &ModelEntry and gates the ApiKey->SessionToken swap on built-in/standalone provider + session_origin == creds.base_url origin + may_receive_session; ineligible user providers (first-party or loopback) fail closed with api_key None, auth_type SessionToken, credential_required true, and a static fix naming only the provider id.",
+      "rationale": "The kill switch bypassed the 09-02 session origin gate; a user provider at loopback or api.deepseek.com could receive the session token.",
+      "phase": "9"
+    },
+    {
+      "decision": "Two picker tests got api_key='test-key' fixtures (config_tests supported_in_api_false_hides_from_api_key_users; mvp_agent session_config_options_resolves_routing_slug_to_catalog_model).",
+      "rationale": "Credential-aware available_models hid their keyless fixtures; adding a resolving credential preserves each test's original intent without weakening assertions.",
+      "phase": "9"
+    },
+    {
+      "decision": "Qualified `/model`, `--model`, and persisted resolution: exact catalog key first; provider/remainder matches catalog key, wire model id, or display name with a unique match required; bare ids resolve only when unique (a unique selectable match beats hidden aliases); ambiguity is a hard failure; qualified persisted ids restrict session restore fallbacks to the named provider; no new persisted field.",
+      "rationale": "D-09-04 / T-09-08: two providers can expose the same wire id or display name without silent cross-provider picks.",
+      "phase": "9"
+    }
+  ],
+  "uncommitted_files": [
+    " M crates/codegen/xai-grok-login/src/auth_method.rs",
+    " M crates/codegen/xai-grok-login/src/backend/mod.rs",
+    " M crates/codegen/xai-grok-login/src/credentials_store.rs",
+    " M crates/codegen/xai-grok-pager/src/acp/model_state.rs",
+    " M crates/codegen/xai-grok-pager/src/slash/commands/model.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/config.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/config_tests.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/model_catalog/mod.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/model_catalog/resolution.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/model_providers.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/mvp_agent/agent_ops.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/mvp_agent/mod.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/mvp_agent/session_setup.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/mvp_agent/tests.rs",
+    " M crates/codegen/xai-grok-shell/src/agent/subagent/tests/rest.rs"
+  ],
+  "next_action": "1) Check for the two reviewer results; if lost with the pause, re-dispatch read-only plan-conformance and security reviewers over `git diff 493cd4ba -- crates/codegen/` + working tree (plan 09-02 as requirement source). 2) Fix every blocker/important finding and re-run verify suites under `flock -w 900 /tmp/team-build.lock`: login; shell check --tests; model_providers; config; model_catalog; pager model_state; pager `commands::model`; pager-bin check; fmt --all --check. 3) Ensure release binary is built and run scripts/key-leak-check.sh. 4) After PASS/PASS_WITH_NOTES commit the 15 files stage-by-name, write 09-02-SUMMARY.md, update STATE.md/ROADMAP.md, then start 09-03.",
+  "context_notes": "HEAD 784940f7 on branch open-build. 09-02 product diff from base 493cd4ba spans 20 files (df8a185c committed by the pre-pause OpenCode session, plus 15 uncommitted modified files; no untracked files; no Cargo.toml/Cargo.lock changes). Verified green in the working tree at pause: login 421/0/1 ignored, shell check --tests OK, model_providers 51, config 1081, model_catalog 11, pager model_state 20, pager commands::model 21, pager-bin check OK, fmt --all --check OK, egress --strict exit 0. Although df8a185c is committed, it was never reviewed; review the full 09-02 diff. A prior security review returned FAIL with B1/B2/I1/I2; the working tree now fixes all four and extends canaries (authored-unresolving env_key, cold auth_provider + saved key, inherited inline key, built-in api_base_url env + saved arms, positive controls, malformed JSON echo, loopback/user-provider kill switch), but a re-review has not returned. The OpenCode session was killed mid-Task-3 after user approval; its edits are on disk and were completed here. Two reviewer subagents and one release build were still running at pause; if this session is cleared they may be lost - re-dispatch/rebuild as needed. Verification logs live under /tmp/open-build-verify/ (ephemeral)."
+}
