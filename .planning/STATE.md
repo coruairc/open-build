@@ -5,11 +5,11 @@ milestone_name: Open Build
 current_phase: 9
 current_phase_name: Provider Registry + Per-Provider Credentials + Key-to-Host Binding
 status: in progress
-stopped_at: "Paused at 09-02/3: verify green; reviewer gate in flight (B1/B2/I1/I2 fixed, Task 3 landed); release build + key-leak-check pending; commit stage-by-name after reviewer PASS"
-last_updated: "2026-12-16T21:13:43.830Z"
+stopped_at: "09-02 review round 1 returned FAIL×2 (plan: 1 blocker fail-open origin guard + 4 important; security: B1/B2 residual provider-rebind leak + session-token gate leak) — reports in phase dir 09-02-{PLAN,SECURITY}-REVIEW files; fix executor running (single writer, RED-first, no commits); wl-copy lock trap cleared; release build + key-leak deferred until fixes land; re-review both dimensions before commit"
+last_updated: "2026-12-16T22:40:00.000Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 8 closed and verified; 09-01 landed (3 review rounds); 09-02 paused mid-executor; Phase 10-14 research staged
-state_head: 784940f721b4dcc4a889130daf3ded035430d3f8
+state_head: 8bf5ed3e99d3c682bae2454e2e5e00827ab3be3f
 progress:
   total_phases: 8
   completed_phases: 2
@@ -125,9 +125,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-16T21:13:42.630Z
-Stopped at: Paused at 09-02/3: verify green; reviewer gate in flight (B1/B2/I1/I2 fixed, Task 3 landed); release build + key-leak-check pending; commit stage-by-name after reviewer PASS
-Resume file: .planning/phases/09-provider-registry-per-provider-credentials-key-to-host-binding/.continue-here.md + .planning/HANDOFF.json
+Last session: 2026-12-16T22:40:00.000Z
+Stopped at: Resumed via /gsd-resume-work (checkpoint-only); user stopped the revived OpenCode session — sole writer restored; 09-02 review gate in flight: plan-conformance + security reviewers dispatched read-only, release build → key-leak-check queued under flock, 09-03 prep mapper running
+Resume file: .planning/phases/09-provider-registry-per-provider-credentials-key-to-host-binding/.continue-here.md
 
 ## Operator Next Steps
 
