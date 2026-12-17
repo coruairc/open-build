@@ -52,6 +52,8 @@ enum BlockType {
     Text,
     ToolUse,
     Thinking,
+    /// Opaque `redacted_thinking` blob, stored in `BlockState::signature` for replay.
+    RedactedThinking,
 }
 
 /// Transform a raw Anthropic Messages API stream into a stream of [`SamplingEvent`]s.
@@ -256,10 +258,23 @@ pub fn stream_messages<'a>(
                             arguments_delta: None,
                         };
                     }
-                    // Encrypted reasoning the model chose to redact
-                    // The `RedactedThinking` wire variant exists so a stream containing one deserializes instead of failing the whole event parse
-                    // Its opaque `data` blob is not forwarded as a `SamplingEvent`; no consumer claims redacted_thinking support
-                    ContentBlock::RedactedThinking { .. } => {}
+                    // Encrypted reasoning the model chose to redact. The blob is not shown,
+                    // but the next Messages turn must echo it unchanged.
+                    ContentBlock::RedactedThinking { data } => {
+                        blocks.insert(
+                            index,
+                            BlockState {
+                                block_type: BlockType::RedactedThinking,
+                                text_acc: String::new(),
+                                tool_name: String::new(),
+                                tool_id: String::new(),
+                                args_acc: String::new(),
+                                thinking_acc: String::new(),
+                                signature: data,
+                                signature_delta_seen: false,
+                            },
+                        );
+                    }
                     // Image / ToolResult are not expected in assistant streams.
                     _ => {}
                 },
@@ -389,6 +404,16 @@ pub fn stream_messages<'a>(
                                         status: None,
                                     });
                                 }
+                            }
+                            BlockType::RedactedThinking => {
+                                assistant_reasoning.push(rs::ReasoningItem {
+                                    id: xai_grok_sampling_types::REDACTED_THINKING_ITEM_ID
+                                        .to_owned(),
+                                    summary: vec![],
+                                    content: None,
+                                    encrypted_content: Some(state.signature),
+                                    status: None,
+                                });
                             }
                             BlockType::ToolUse => {
                                 // The finished arguments are authoritative: an unparseable payload must

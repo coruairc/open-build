@@ -283,6 +283,52 @@ fn reasoning_stripped_without_thinking_config() {
     }
 }
 
+/// A redacted thinking blob must be echoed as `redacted_thinking`, not dropped for
+/// lack of a signature and not rewritten as a signed thinking block.
+#[test]
+fn redacted_thinking_replays_without_a_signature() {
+    let req = ConversationRequest {
+        items: vec![
+            ConversationItem::user("Fix the bug"),
+            ConversationItem::Reasoning(crate::rs::ReasoningItem {
+                id: REDACTED_THINKING_ITEM_ID.to_owned(),
+                summary: vec![],
+                content: None,
+                encrypted_content: Some("EvwBCkgY...opaque".to_owned()),
+                status: None,
+            }),
+            ConversationItem::assistant("I can't share that."),
+        ],
+        model: Some("messages-compatible-model".to_string()),
+        reasoning_effort: Some(crate::ReasoningEffort::High),
+        ..Default::default()
+    };
+    let json = serde_json::to_value(build_messages_request(&req)).unwrap();
+    let blocks: Vec<&serde_json::Value> = json
+        .get("messages")
+        .and_then(|m| m.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|message| message.get("content").and_then(|c| c.as_array()))
+        .flatten()
+        .filter(|block| block.get("type").and_then(|t| t.as_str()) == Some("redacted_thinking"))
+        .collect();
+    let redacted = blocks
+        .first()
+        .copied()
+        .expect("redacted thinking must be replayed");
+    assert_eq!(blocks.len(), 1, "{json:#}");
+    assert_eq!(
+        redacted.get("data").and_then(|v| v.as_str()),
+        Some("EvwBCkgY...opaque"),
+        "{json:#}"
+    );
+    assert!(
+        thinking_blocks(&json).is_empty(),
+        "a redaction is not a signed thinking block: {json:#}"
+    );
+}
+
 /// With thinking active, a Messages-shaped reasoning item replays as a signed
 /// thinking block carrying its text and encrypted signature.
 #[test]

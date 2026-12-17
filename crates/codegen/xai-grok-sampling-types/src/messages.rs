@@ -149,7 +149,8 @@ pub enum ContentBlock {
         signature: String,
     },
     /// Encrypted reasoning the model chose to redact: an opaque `data` blob, never plaintext.
-    /// Parsed so a stream carrying one deserializes instead of failing the whole event parse; request-building and the sampler never construct one.
+    /// Parsed so a stream carrying one deserializes instead of failing the whole event parse.
+    /// The sampler retains the blob and the Messages request builder echoes it unchanged.
     RedactedThinking {
         data: String,
     },

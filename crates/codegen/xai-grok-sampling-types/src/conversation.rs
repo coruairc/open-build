@@ -12,7 +12,7 @@ pub use chat_completions::{
     conversation_item_to_chat_message, conversation_to_chat_messages,
     ensure_reasoning_content_for_tool_calls,
 };
-pub use messages::build_messages_request;
+pub use messages::{REDACTED_THINKING_ITEM_ID, build_messages_request};
 pub use responses::{
     build_responses_input_json, extra_tool_entries, patch_reasoning_text_types,
     response_to_conversation_items, response_to_conversation_items_indexed,

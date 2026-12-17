@@ -1,5 +1,12 @@
 use super::*;
 
+/// Id stamped on a `Reasoning` sibling that carries an Anthropic `redacted_thinking` blob.
+///
+/// The Messages converter emits `ContentBlock::RedactedThinking` for this id and does not
+/// require a thinking signature. It is not a provider id, so it cannot collide with a
+/// Responses `rs_*` item that must be dropped on a backend switch.
+pub const REDACTED_THINKING_ITEM_ID: &str = "msg_redacted_thinking";
+
 /// Marks the last block that can carry one, scanning back past `Thinking`, which the API rejects a breakpoint on.
 fn mark_message_cache_breakpoint(msg: &mut crate::messages::Message) -> bool {
     use crate::messages::{CacheControl, ContentBlock, MessageContent};
@@ -271,6 +278,14 @@ pub fn build_messages_request(req: &ConversationRequest) -> crate::messages::Mes
             // active; without one the API rejects the replayed history.
             ConversationItem::Reasoning(r) => {
                 if !thinking_enabled {
+                    continue;
+                }
+                // A safety redaction has no signature and no plaintext. Echo the blob
+                // as `redacted_thinking`; do not require a non-empty signature.
+                if r.id == REDACTED_THINKING_ITEM_ID {
+                    let data = r.encrypted_content.clone().unwrap_or_default();
+                    flush_tool_results(&mut pending_tool_results, &mut messages);
+                    pending_assistant.push(ContentBlock::RedactedThinking { data });
                     continue;
                 }
                 // `Reasoning` carries no producing-backend tag. The Messages producer

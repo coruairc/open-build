@@ -246,6 +246,39 @@ async fn thinking_block_emits_reasoning_channel_and_preserved_in_response() {
     }
 }
 
+/// A `redacted_thinking` block must survive onto a reasoning sibling the next Messages
+/// request can echo. Dropping the blob makes the following turn fail or continue
+/// without the block the provider asked to be sent back.
+#[tokio::test]
+async fn redacted_thinking_is_retained_for_replay() {
+    let events: Vec<Result<MessageStreamEvent, SamplingError>> = vec![
+        Ok(message_start()),
+        Ok(MessageStreamEvent::ContentBlockStart {
+            index: 0,
+            content_block: ContentBlock::RedactedThinking {
+                data: "EvwBCkgY...opaque".into(),
+            },
+        }),
+        Ok(block_stop(0)),
+        Ok(MessageStreamEvent::MessageStop),
+    ];
+    let raw = stream::iter(events).boxed();
+    let evs = collect(stream_messages(raw, None, rid(), Duration::from_secs(60))).await;
+
+    match evs.last().unwrap() {
+        SamplingEvent::Completed { response, .. } => {
+            let r = response
+                .reasoning_items()
+                .next()
+                .expect("redacted thinking must be retained");
+            assert_eq!(r.id, xai_grok_sampling_types::REDACTED_THINKING_ITEM_ID);
+            assert_eq!(r.encrypted_content.as_deref(), Some("EvwBCkgY...opaque"));
+            assert!(r.summary.is_empty(), "a redaction has no plaintext summary");
+        }
+        other => panic!("expected Completed, got {other:?}"),
+    }
+}
+
 /// `thinking(sig1) → text → thinking(sig2)` must emit each thinking block's own signature, in order, on its own `ReasoningCompleted`.
 /// The event fires at the block's stop, so per-index signatures reach the headless reducer instead of collapsing to one.
 #[tokio::test]
