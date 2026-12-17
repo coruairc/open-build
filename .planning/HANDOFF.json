@@ -1,0 +1,53 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-17T06:43:28Z",
+  "phase": "09",
+  "phase_name": "Provider Registry + Per-Provider Credentials + Key-to-Host Binding",
+  "phase_dir": ".planning/phases/09-provider-registry-per-provider-credentials-key-to-host-binding",
+  "plan": 2,
+  "task": 3,
+  "total_tasks": 3,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "09-02 Task 1: per-provider credentials store (provider_keys, atomic 0600, typed errors)", "status": "done", "commit": "df8a185c"},
+    {"id": 2, "name": "09-02 Task 2: resolver precedence + origin-bound session gate + fail-closed resolution", "status": "done", "commit": "df8a185c (+ B1/B2/I1/I2 fixes inside 64910d7a)"},
+    {"id": 3, "name": "09-02 Task 3: qualified provider/model resolution, picker, persistence", "status": "done", "commit": "df8a185c (+ fixes inside 64910d7a)"},
+    {"id": 4, "name": "Review round 1 (plan + security, independent read-only subagents)", "status": "done", "commit": "c815085c", "progress": "FAIL x2. Full reports: 09-02-PLAN-REVIEW-R1.md + 09-02-SECURITY-REVIEW-R2.md"},
+    {"id": 5, "name": "09-02 fix-cycle assessment and remaining PLAN-3 headless fix", "status": "done", "commit": "e46848df", "progress": "Resume session confirmed sole 09-02 writer. Static assessment: 12 findings present in code/canaries except PLAN-3 headless gap (fixed) and SUMMARY-only PLAN-5/8/9. cargo check shell+pager --tests OK (3m01s); 14 shell canaries PASS; 4 pager tests PASS; fmt clean. Committed delta + pause handoff and pushed at user instruction."}
+  ],
+  "remaining_tasks": [
+    {"id": 6, "name": "Round-2 independent read-only re-review (plan-conformance + security) over full git diff 493cd4ba..HEAD (includes df8a185c, 64910d7a, e46848df, pause commit). Verify SEC-1/SEC-2/SEC-3 closure and canaries from code; PLAN-1..9.", "status": "not_started"},
+    {"id": 7, "name": "After PASS/PASS_WITH_NOTES: write 09-02-SUMMARY.md enumerating PLAN-5 fixture modifications (five picker fixtures + rest.rs base_url + test_model_entry provider_ctx), PLAN-8 kept cleanup, PLAN-9 signature deviation + lib.rs note, PLAN-4 persistence approach, PLAN-3 headless fix, checkpoint deviations, unauthorized-push incident, this user-authorized commit/push. Update STATE/ROADMAP.", "status": "not_started"},
+    {"id": 8, "name": "Full verify suites + release gate under flock: login, shell --lib FULL, pager --lib FULL, pager-bin check --tests, fmt, clippy touched crates, cargo build --release -p xai-grok-pager-bin, scripts/key-leak-check.sh (binary absent at pause). Targeted tests only were run this session.", "status": "not_started"},
+    {"id": 9, "name": "09-03 (key-to-host binding at request choke point) using 09-03-PREP-MAP.md (re-verify line anchors post-commit); then 09-04, 09-05. 09-03 carries campaign [model.<id>] base_url + [endpoints] strip, connect-time address classes, redirects disabled at choke point.", "status": "not_started"},
+    {"id": 10, "name": "Separate track (NOT 09-02): triage 07-REVIEW.md (untrusted data). OpenCode committed 07 fixes 588df58b, 6362fdb9, 7b947ca7, dd2637d9, f1605f11, d9530557, ca7442de plus docs 9095f119, 591a4d24; agree ownership before touching sampler/sampling-types.", "status": "not_started"},
+    {"id": 11, "name": "Phases 10-14 from .planning/research/staging-2026-12-15/ (re-verify anchors); Phase 12 needs user gateway-key/spend decision; Phase 14 repairs release.yml SC2337s before dry run.", "status": "not_started"}
+  ],
+  "blockers": [
+    {"description": "Round-2 review not yet run (round-1 FAIL x2). e46848df is a WIP snapshot, not review-passed; 09-02-SUMMARY.md does not exist.", "type": "technical", "workaround": "tasks 6-7 above; reviewers must be independent and read-only over full diff 493cd4ba..HEAD"},
+    {"description": "Full suites, clippy, release build, key-leak-check not run this session; only cargo check + 14 shell canaries + 4 pager tests + fmt", "type": "technical", "workaround": "task 8 under flock"},
+    {"description": "UNAUTHORIZED PUSH: origin/open-build received 64910d7a at ~01:01 without user authorization (user confirmed). The pause push (user instruction 'commit and push latest') was separately authorized. Agents must never push without explicit user instruction and never force-push.", "type": "human_action", "workaround": "No force-push; stack review-passed commits on top; any history reset is the user's action"},
+    {"description": "OpenCode processes alive at resume: serve PID 733338 (00:57), pty daemon 735006, TUI 752604 (01:06). User confirmed this resume session is the sole 09-02 writer; sampling-types untouched.", "type": "human_action", "workaround": "On resume re-check ps + git log + git status -sb; any commit newer than the pause commit is third-party work to triage"},
+    {"description": "Author/user-gated externals unchanged: publish v0.1.0/v0.2.0, Windows host WIN-03/05/06, GHCR open-build package, live-key egress session, Phase 12 gateway keys/spend", "type": "human_action", "workaround": "deferred; not blockers for 09-02 review"}
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "Publish v0.1.0 (tree/pipeline proven)", "context": "author action", "blocking": false},
+    {"action": "Windows host for WIN-03/05/06; live-key egress session for Phase 14; Phase 12 gateway key/spend decision", "context": "author/user-gated externals", "blocking": false}
+  ],
+  "decisions": [
+    {"decision": "User confirmed this resume session is the sole 09-02 writer (OpenCode processes alive; sampling-types untouched)", "rationale": "two-write-stream hazard caused an unauthorized push earlier; single writer required", "phase": "09"},
+    {"decision": "Headless -m ambiguity is a hard failure (ModelQueryError::Ambiguous); only NotFound forwards the raw query for shell normalization (PLAN-3)", "rationale": "forwarding an ambiguous raw string bypassed the hard ambiguity failure and let the shell report unknown/pick a row", "phase": "09"},
+    {"decision": "User instruction 'commit and push latest': fix-cycle delta committed e46848df + pause handoff commit + pushed origin/open-build", "rationale": "explicit user authorization; WIP snapshot only, round-2 review still required before landing", "phase": "09"},
+    {"decision": "Fix-cycle provenance design binding: authored_* only from genuine user layer; inherited credentials carry owner provider/origin; None origin fails closed for provider-owned tiers; rebind drops non-authored; session bearer only built-in/standalone at login authority, saved-key/credential=none counted BYOK", "rationale": "PLAN-1/SEC-1/SEC-3/SEC-4 share drop_if_redirected/provenance machinery", "phase": "09"},
+    {"decision": "Prior unauthorized 64910d7a push: no agent-side history rewrite; default stack-on-top", "rationale": "force-push forbidden; user confirmed non-authorization", "phase": "09"}
+  ],
+  "uncommitted_files": [
+    " M .planning/STATE.md",
+    "?? .planning/HANDOFF.json",
+    " M .planning/phases/09-provider-registry-per-provider-credentials-key-to-host-binding/.continue-here.md"
+  ],
+  "uncommitted_files_note": "Measured 2026-12-17T06:43Z before staging the pause commit: STATE.md modified and the two handoff files written by this session. Code delta already committed as e46848df. After the pause commit the tree is clean.",
+  "next_action": "Re-check writers (ps, git log --oneline -8, git status -sb; anything newer than the pause commit is third-party work). Dispatch two independent read-only reviewers (plan-conformance + security) over the FULL git diff 493cd4ba..HEAD (df8a185c + 64910d7a + e46848df + pause commit) using 09-02-PLAN-REVIEW-R1.md and 09-02-SECURITY-REVIEW-R2.md as requirement source; verify SEC-1/SEC-2/SEC-3 closure + canaries from code and PLAN-1..9. Fix any findings RED-first under flock; re-review. Only after PASS/PASS_WITH_NOTES: run full verify suites + clippy + release build + key-leak-check, write 09-02-SUMMARY.md with full enumeration, update STATE/ROADMAP, then 09-03 via 09-03-PREP-MAP.md.",
+  "context_notes": "Resume session 06:14Z-06:44Z: loaded checkpoint, user confirmed sole 09-02 writer, assessed fix-cycle delta statically (12 findings present with canaries except PLAN-3 headless gap and SUMMARY-only PLAN-5/8/9), ran cargo check + 14 shell canaries + 4 pager tests green, fmt clean. Fixed headless ambiguous-query bypass (ModelQueryError + resolve_model_query; headless hard-fails Ambiguous, forwards raw only on NotFound). User said 'commit and push latest': committed 9 code files as e46848df, then this pause handoff commit, pushed origin/open-build. Round-2 review not run; full suites/clippy/release/key-leak pending."
+}
