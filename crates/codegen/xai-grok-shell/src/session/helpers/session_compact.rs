@@ -793,6 +793,18 @@ pub(crate) async fn generate_session_compact(
                             }
                             xai_grok_sampling_types::messages::MessageStreamEvent::MessageDelta { delta, .. } => {
                                 if let Some(sr) = delta.stop_reason {
+                                    // A refusal is deterministic, same as Responses `content_filter`:
+                                    // installing the refusal text would delete the conversation.
+                                    if matches!(
+                                        sr,
+                                        xai_grok_sampling_types::messages::StopReason::Refusal
+                                    ) {
+                                        return Err(CompactFailure::Deterministic(
+                                            acp::Error::internal_error().data(format!(
+                                                "{COMPACT_FAILED_PREFIX}refusal: the provider refused the compaction response"
+                                            )),
+                                        ));
+                                    }
                                     // Messages wire stop reasons: only these two are truncation.
                                     truncated = matches!(
                                         sr,
@@ -822,8 +834,8 @@ pub(crate) async fn generate_session_compact(
 
     if output.content.is_empty() {
         // Empty response is treated as transient: sampling variance and mid-stream drops are both plausible and may resolve on retry.
-        // Content-filter refusals (provider returns 200 with no body) are a known counterexample.
-        // They are not currently distinguishable from stream blips at this layer; revisit if stop_reason or finish_reason gets threaded through.
+        // A Messages `refusal` stop and a Responses `content_filter` are classified deterministic above, before this check.
+        // An empty body with no stop reason is still indistinguishable from a stream blip.
         Err(CompactFailure::Transient(
             acp::Error::internal_error().data(format!(
                 "{COMPACT_FAILED_PREFIX}model returned empty response"

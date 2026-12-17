@@ -356,6 +356,18 @@ async fn compaction_content_filter_is_not_retryable() {
     assert_eq!(output.stop_reason.as_deref(), Some("max_output_tokens"));
 }
 
+/// A Messages refusal that streamed text must not become the compacted summary.
+/// The same payload is refused again, so it is not a transient empty response.
+#[tokio::test]
+async fn messages_compaction_refusal_is_not_a_summary() {
+    let run = run_compaction(ApiBackend::Messages, messages_stream("refusal"), None).await;
+    assert!(
+        matches!(&run.result, Err(CompactFailure::Deterministic(_))),
+        "a refusal must not replace history, got {:?}",
+        run.result.map(|o| o.content),
+    );
+}
+
 /// Runs one Messages-backend compaction against a mock and returns the request body
 /// that reached it.
 async fn messages_compaction_body(
