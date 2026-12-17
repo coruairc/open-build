@@ -93,7 +93,7 @@ pub fn normalize_forked_context(items: Vec<ConversationItem>) -> (Vec<Conversati
 
 /// The scan skips those, both before the Assistant and inside the ToolResult run that follows it. Otherwise long forked
 /// histories would register zero turns and never summarize, blowing up token usage. NOTE: two scanners walk turn
-/// boundaries while skipping `Reasoning` items, and they must move together.
+/// boundaries while skipping `Reasoning`, `BackendToolCall`, and `OpaqueOutputItem` siblings, and they must move together.
 fn count_complete_turns(items: &[&ConversationItem]) -> Vec<usize> {
     let mut turn_ends = Vec::new();
     let mut i = 0;
@@ -113,11 +113,14 @@ fn count_complete_turns(items: &[&ConversationItem]) -> Vec<usize> {
         {
             i += 1;
         }
-        // Skip Reasoning / BackendToolCall siblings that precede the Assistant.
+        // Skip non-user siblings that precede the Assistant. An opaque replay item
+        // is not a turn boundary; breaking here would drop every later turn.
         while items.get(i).is_some_and(|item| {
             matches!(
                 item,
-                ConversationItem::Reasoning(_) | ConversationItem::BackendToolCall(_)
+                ConversationItem::Reasoning(_)
+                    | ConversationItem::BackendToolCall(_)
+                    | ConversationItem::OpaqueOutputItem { .. }
             )
         }) {
             i += 1;
@@ -130,13 +133,14 @@ fn count_complete_turns(items: &[&ConversationItem]) -> Vec<usize> {
             break;
         }
         i += 1; // skip past Assistant
-        // Consume the post-assistant run: ToolResults plus interleaved Reasoning / BackendToolCall siblings, until the next User/Assistant
+        // Consume the post-assistant run: ToolResults plus interleaved non-user siblings, until the next User/Assistant
         while items.get(i).is_some_and(|item| {
             matches!(
                 item,
                 ConversationItem::ToolResult(_)
                     | ConversationItem::Reasoning(_)
                     | ConversationItem::BackendToolCall(_)
+                    | ConversationItem::OpaqueOutputItem { .. }
             )
         }) {
             i += 1;
@@ -750,6 +754,25 @@ mod tests {
         let refs: Vec<&ConversationItem> = items.iter().collect();
         let turns = count_complete_turns(&refs);
         assert_eq!(turns.as_slice(), [3, 6]); // after reasoning+A1, after reasoning+A2
+    }
+
+    #[test]
+    fn count_complete_turns_with_opaque_items() {
+        let opaque = ConversationItem::OpaqueOutputItem {
+            backend: xai_grok_sampling_types::ApiBackend::Responses,
+            item: serde_json::json!({"type": "future_output_item"}),
+        };
+        let items = [
+            user_item("U1"),
+            opaque.clone(),
+            assistant_item("A1"),
+            opaque.clone(),
+            user_item("U2"),
+            assistant_item("A2"),
+        ];
+        let refs: Vec<&ConversationItem> = items.iter().collect();
+        let turns = count_complete_turns(&refs);
+        assert_eq!(turns.as_slice(), [4, 6]);
     }
 
     #[test]
