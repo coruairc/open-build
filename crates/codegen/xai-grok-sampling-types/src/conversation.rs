@@ -15,7 +15,7 @@ pub use chat_completions::{
 pub use messages::build_messages_request;
 pub use responses::{
     build_responses_input_json, extra_tool_entries, patch_reasoning_text_types,
-    response_to_conversation_items,
+    response_to_conversation_items, response_to_conversation_items_indexed,
 };
 
 use std::sync::Arc;

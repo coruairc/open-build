@@ -821,7 +821,28 @@ pub(crate) fn stream_responses_tracked<'a>(
         // Convert to ConversationItem(s); patch in accumulated reasoning text as a fallback when the final response lacks `content` or `summary`
         // The streaming deltas may have arrived out of band
         // Splice policy lives in `inject_streaming_reasoning_fallback`.
-        let mut items = xai_grok_sampling_types::response_to_conversation_items(response);
+        // Unknown items were stripped from `response.output`, so pair each kept item with
+        // its provider `output_index` before the fallback can insert a synthesized sibling.
+        let kept_indices = reconstruct_kept_output_indices(response.output.len(), &opaque_items);
+        let indexed = xai_grok_sampling_types::response_to_conversation_items_indexed(
+            response,
+            &kept_indices,
+        );
+        let assistant_index = indexed
+            .iter()
+            .rev()
+            .find_map(|(index, item)| {
+                matches!(item, ConversationItem::Assistant(_)).then_some(*index)
+            })
+            .unwrap_or(u32::MAX);
+        let mut sibling_indices = indexed
+            .iter()
+            .filter_map(|(index, item)| {
+                (!matches!(item, ConversationItem::Assistant(_))).then_some(*index)
+            })
+            .collect::<Vec<_>>()
+            .into_iter();
+        let mut items: Vec<ConversationItem> = indexed.into_iter().map(|(_, item)| item).collect();
         xai_grok_sampling_types::inject_streaming_reasoning_fallback(&mut items, reasoning_acc);
 
         // Terminal content fallback: a completed frame whose message item carries no text
@@ -836,22 +857,25 @@ pub(crate) fn stream_responses_tracked<'a>(
             assistant.content = Arc::<str>::from(text_acc);
         }
 
-        // Unknown terminal items become neutral opaque siblings immediately ahead of the
-        // trailing assistant, preserving their `output_index` order. They replay verbatim
-        // only when the conversation is sent back to the Responses backend.
-        for (_, item) in opaque_items {
-            let position = items
-                .iter()
-                .rposition(|item| matches!(item, ConversationItem::Assistant(_)))
-                .unwrap_or(items.len());
-            items.insert(
-                position,
-                ConversationItem::OpaqueOutputItem {
-                    backend: xai_grok_sampling_types::ApiBackend::Responses,
-                    item,
-                },
-            );
-        }
+        // A synthesized reasoning fallback has no provider index; it stays with the assistant.
+        let indexed_items: Vec<(u32, ConversationItem)> = items
+            .into_iter()
+            .map(|item| {
+                let index = if matches!(item, ConversationItem::Assistant(_)) {
+                    assistant_index
+                } else {
+                    sibling_indices.next().unwrap_or(assistant_index)
+                };
+                (index, item)
+            })
+            .collect();
+        // Unknown terminal items merge by provider `output_index` so an item emitted
+        // before a reasoning sibling is replayed before it, not clustered in front of
+        // the trailing assistant. They replay verbatim only on the Responses wire.
+        opaque_items.sort_by(|left, right| {
+            left.0.unwrap_or(u32::MAX).cmp(&right.0.unwrap_or(u32::MAX))
+        });
+        let mut items = merge_opaque_items_by_output_index(indexed_items, opaque_items);
 
         let has_tool_calls = items.iter().any(|i| match i {
             ConversationItem::Assistant(a) => !a.tool_calls.is_empty(),
@@ -997,6 +1021,64 @@ pub(crate) fn stream_responses_tracked<'a>(
             metrics,
         };
     }
+}
+
+/// Provider indexes of items left in `response.output` after unknown items were split out.
+///
+/// `split_output_items` records each unknown item's original index and compacts the typed
+/// array, so position in `response.output` is not the provider index. The holes are exactly
+/// the retained opaque indexes.
+fn reconstruct_kept_output_indices(
+    kept_len: usize,
+    opaque_items: &[(Option<u32>, serde_json::Value)],
+) -> Vec<u32> {
+    let mut occupied = std::collections::BTreeSet::new();
+    for (index, _) in opaque_items {
+        if let Some(index) = index {
+            occupied.insert(*index);
+        }
+    }
+    let mut indices = Vec::with_capacity(kept_len);
+    let mut cursor = 0u32;
+    for _ in 0..kept_len {
+        while occupied.contains(&cursor) {
+            cursor = cursor.saturating_add(1);
+        }
+        indices.push(cursor);
+        cursor = cursor.saturating_add(1);
+    }
+    indices
+}
+
+/// Stable-merge unknown output items into the kept conversation by provider index.
+///
+/// An opaque item whose index is below a kept item is emitted first. Items with no index
+/// (or an index at or after every kept item) stay at the end, in the order they arrived.
+fn merge_opaque_items_by_output_index(
+    indexed_items: Vec<(u32, ConversationItem)>,
+    opaque_items: Vec<(Option<u32>, serde_json::Value)>,
+) -> Vec<ConversationItem> {
+    let mut merged = Vec::with_capacity(indexed_items.len() + opaque_items.len());
+    let mut opaques = opaque_items.into_iter().peekable();
+    for (kept_index, item) in indexed_items {
+        while opaques
+            .peek()
+            .is_some_and(|(index, _)| index.is_some_and(|index| index < kept_index))
+        {
+            if let Some((_, raw)) = opaques.next() {
+                merged.push(ConversationItem::OpaqueOutputItem {
+                    backend: xai_grok_sampling_types::ApiBackend::Responses,
+                    item: raw,
+                });
+            }
+        }
+        merged.push(item);
+    }
+    merged.extend(opaques.map(|(_, raw)| ConversationItem::OpaqueOutputItem {
+        backend: xai_grok_sampling_types::ApiBackend::Responses,
+        item: raw,
+    }));
+    merged
 }
 
 #[cfg(test)]
@@ -1185,6 +1267,108 @@ mod tests {
             item, &raw_item,
             "the raw payload must be retained byte-for-byte"
         );
+    }
+
+    /// An unknown item the provider emitted before a reasoning sibling must replay before
+    /// that sibling. Clustering every opaque item in front of the trailing assistant
+    /// would put it after the reasoning item and break prefix-cache identity.
+    #[tokio::test]
+    async fn unknown_output_item_keeps_provider_output_order() {
+        use crate::stream::decode::{DecodedResponsesEvent, decode_responses_event};
+
+        let early = serde_json::json!({
+            "type": "future_output_item",
+            "id": "foi_early",
+            "payload": { "when": "before-reasoning" }
+        });
+        let late = serde_json::json!({
+            "type": "future_output_item",
+            "id": "foi_late",
+            "payload": { "when": "after-reasoning" }
+        });
+        let reasoning = serde_json::json!({
+            "id": "rs_1",
+            "type": "reasoning",
+            "summary": [],
+            "encrypted_content": "encrypted-reasoning-blob"
+        });
+        let message = serde_json::json!({
+            "type": "message",
+            "id": "msg_1",
+            "role": "assistant",
+            "status": "completed",
+            "content": [{"type": "output_text", "text": "Done", "annotations": []}]
+        });
+        let frame = serde_json::json!({
+            "type": "response.completed",
+            "sequence_number": 1,
+            "response": {
+                "id": "resp_1",
+                "model": "test-model",
+                "status": "completed",
+                "output": [early.clone(), reasoning, late.clone(), message]
+            }
+        })
+        .to_string();
+
+        let mut frames: Vec<Result<ResponsesStreamItem, SamplingError>> = Vec::new();
+        for decoded in decode_responses_event(&frame).expect("terminal frame decodes") {
+            match decoded {
+                DecodedResponsesEvent::Event(event) => {
+                    frames.push(Ok(ResponsesStreamItem::Event(event)));
+                }
+                DecodedResponsesEvent::UnknownOutputItem {
+                    item_id,
+                    output_index,
+                    item,
+                } => {
+                    frames.push(Ok(ResponsesStreamItem::UnknownOutputItem {
+                        item_id,
+                        output_index,
+                        item,
+                    }));
+                }
+                DecodedResponsesEvent::Skip { .. } => panic!("terminal frame must not be skipped"),
+            }
+        }
+
+        let events = collect(stream_responses(
+            decoded_stream(frames),
+            None,
+            rid(),
+            Duration::from_secs(5),
+            None,
+        ))
+        .await;
+        let response = match events.last() {
+            Some(SamplingEvent::Completed { response, .. }) => response.as_ref(),
+            other => panic!("expected Completed, got {other:?}"),
+        };
+        let kinds: Vec<&str> = response
+            .items
+            .iter()
+            .map(|item| match item {
+                ConversationItem::OpaqueOutputItem { .. } => "opaque",
+                ConversationItem::Reasoning(_) => "reasoning",
+                ConversationItem::Assistant(_) => "assistant",
+                _ => "other",
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            ["opaque", "reasoning", "opaque", "assistant"],
+            "unknown items must keep provider output order, got {response:?}"
+        );
+        let payloads: Vec<&serde_json::Value> = response
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                ConversationItem::OpaqueOutputItem { item, .. } => Some(item),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(payloads.first().copied(), Some(&early));
+        assert_eq!(payloads.get(1).copied(), Some(&late));
     }
 
     /// A terminal `response.completed` whose message item is empty must fall back to the

@@ -3,6 +3,27 @@ use super::*;
 /// Flatten `response.output` into `ConversationItem`s, preserving emission order.
 /// Replaying that order byte for byte on the next turn is what keeps the server-side prefix cache hot.
 pub fn response_to_conversation_items(response: rs::Response) -> Vec<ConversationItem> {
+    let indices: Vec<u32> = (0..response.output.len())
+        .map(|position| u32::try_from(position).unwrap_or(u32::MAX))
+        .collect();
+    response_to_conversation_items_indexed(response, &indices)
+        .into_iter()
+        .map(|(_, item)| item)
+        .collect()
+}
+
+/// Flatten `response.output` into conversation items paired with each source item's
+/// original output index.
+///
+/// `original_indices` is parallel to `response.output`. The stream transform passes the
+/// provider indexes of items that survived unknown-item splitting; callers that already
+/// hold a typed response pass `0..output.len()`. The collapsed assistant owns the first
+/// message or function-call index so unknown items emitted before those siblings can be
+/// merged back in front of them instead of clustering ahead of the trailing assistant.
+pub fn response_to_conversation_items_indexed(
+    response: rs::Response,
+    original_indices: &[u32],
+) -> Vec<(u32, ConversationItem)> {
     let model_id = response.model.clone();
     let model_fingerprint = response
         .metadata
@@ -16,14 +37,22 @@ pub fn response_to_conversation_items(response: rs::Response) -> Vec<Conversatio
         .and_then(|r| r.effort.clone())
         .map(crate::ReasoningEffort::from_responses_api);
 
-    let mut items: Vec<ConversationItem> = Vec::with_capacity(response.output.len() + 1);
+    let mut items: Vec<(u32, ConversationItem)> = Vec::with_capacity(response.output.len() + 1);
     let mut content = String::new();
     let mut tool_calls: Vec<ToolCall> = Vec::new();
     let mut backend_tool_count: usize = 0;
+    // First collapsed message / function_call. Unknown items with a lower provider
+    // index belong before this assistant, not after every earlier sibling.
+    let mut assistant_index: Option<u32> = None;
 
-    for item in response.output {
+    for (position, item) in response.output.into_iter().enumerate() {
+        let index = original_indices
+            .get(position)
+            .copied()
+            .unwrap_or(u32::try_from(position).unwrap_or(u32::MAX));
         match item {
             rs::OutputItem::Message(msg) => {
+                assistant_index.get_or_insert(index);
                 for content_part in msg.content {
                     match content_part {
                         rs::OutputMessageContent::OutputText(text_content) => {
@@ -46,6 +75,7 @@ pub fn response_to_conversation_items(response: rs::Response) -> Vec<Conversatio
                 }
             }
             rs::OutputItem::FunctionCall(fc) => {
+                assistant_index.get_or_insert(index);
                 // Tied to the assistant turn: a ToolResult must follow each one in conversation order, so they are not siblings
                 tool_calls.push(ToolCall {
                     id: Arc::<str>::from(fc.call_id),
@@ -54,26 +84,35 @@ pub fn response_to_conversation_items(response: rs::Response) -> Vec<Conversatio
                 });
             }
             rs::OutputItem::Reasoning(r) => {
-                items.push(ConversationItem::Reasoning(r));
+                items.push((index, ConversationItem::Reasoning(r)));
             }
             // These calls already ran server-side; they are kept so later turns replay the same context
             rs::OutputItem::WebSearchCall(ws) => {
                 backend_tool_count += 1;
-                items.push(ConversationItem::BackendToolCall(BackendToolCallItem {
-                    kind: BackendToolKind::WebSearch(ws),
-                }));
+                items.push((
+                    index,
+                    ConversationItem::BackendToolCall(BackendToolCallItem {
+                        kind: BackendToolKind::WebSearch(ws),
+                    }),
+                ));
             }
             rs::OutputItem::CustomToolCall(ct) => {
                 backend_tool_count += 1;
-                items.push(ConversationItem::BackendToolCall(BackendToolCallItem {
-                    kind: BackendToolKind::XSearch(ct),
-                }));
+                items.push((
+                    index,
+                    ConversationItem::BackendToolCall(BackendToolCallItem {
+                        kind: BackendToolKind::XSearch(ct),
+                    }),
+                ));
             }
             rs::OutputItem::CodeInterpreterCall(ci) => {
                 backend_tool_count += 1;
-                items.push(ConversationItem::BackendToolCall(BackendToolCallItem {
-                    kind: BackendToolKind::CodeInterpreter(ci),
-                }));
+                items.push((
+                    index,
+                    ConversationItem::BackendToolCall(BackendToolCallItem {
+                        kind: BackendToolKind::CodeInterpreter(ci),
+                    }),
+                ));
             }
             rs::OutputItem::McpCall(_) => {
                 backend_tool_count += 1;
@@ -90,13 +129,16 @@ pub fn response_to_conversation_items(response: rs::Response) -> Vec<Conversatio
     }
 
     tracing::info!(model_id = %model_id, ?model_fingerprint, ?reasoning_effort, "response_to_conversation_items setting model metadata on AssistantItem");
-    items.push(ConversationItem::Assistant(AssistantItem {
-        content: Arc::<str>::from(content),
-        tool_calls,
-        model_id: Some(model_id),
-        model_fingerprint,
-        reasoning_effort,
-    }));
+    items.push((
+        assistant_index.unwrap_or(u32::MAX),
+        ConversationItem::Assistant(AssistantItem {
+            content: Arc::<str>::from(content),
+            tool_calls,
+            model_id: Some(model_id),
+            model_fingerprint,
+            reasoning_effort,
+        }),
+    ));
 
     items
 }
