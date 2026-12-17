@@ -188,14 +188,15 @@ pub struct ConnectFlags {
 /// Connect to an agent: spawn, initialize, authenticate.
 pub async fn connect(cancel: &CancellationToken, flags: ConnectFlags) -> Result<AcpConnection> {
     startup::enter(StartupPhase::ConfigLoad);
-    let raw_config = {
+    let loaded = {
         let _t = xai_grok_telemetry::instrumentation::timer("startup.config_load.merge_layers");
-        xai_grok_shell::config::load_effective_config()
+        xai_grok_shell::config::load_effective_config_with_layers()
             .map_err(|e| anyhow::anyhow!("Failed to load config: {}", e))?
     };
+    let raw_config = loaded.effective.clone();
     let mut agent_config = {
         let _t = xai_grok_telemetry::instrumentation::timer("startup.config_load.parse");
-        AgentConfig::new_from_toml_cfg(&raw_config)
+        AgentConfig::new_from_effective_config(&loaded)
             .map_err(|e| anyhow::anyhow!("Failed to create agent config: {}", e))?
     };
     {

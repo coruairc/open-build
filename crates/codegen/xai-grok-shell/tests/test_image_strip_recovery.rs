@@ -59,12 +59,13 @@ async fn seed_poisoned_session(cwd: &std::path::Path, image_url: &str) -> Info {
 }
 
 /// Sampling bodies from the main turn, excluding turn-summary requests.
-/// The agent may call either chat completions or the responses API.
+/// (The duplicate `||` operand clippy flagged came from a monorepo-sync typo;
+/// the Responses API no longer exists, so chat completions is the only path.)
 fn sampling_bodies(server: &xai_grok_test_support::MockInferenceServer) -> Vec<String> {
     server
         .requests()
         .into_iter()
-        .filter(|r| r.path == "/v1/chat/completions" || r.path == "/v1/chat/completions")
+        .filter(|r| r.path == "/v1/chat/completions")
         .filter(|r| {
             !r.header("x-open-build-req-id")
                 .is_some_and(|id| id.starts_with("xai-turn-summary-"))

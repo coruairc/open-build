@@ -75,11 +75,17 @@ pub enum CredentialsError {
     )]
     InsecurePermissions { path: PathBuf, mode: u32 },
 
-    #[error("credentials file {path} is not valid JSON: {source}")]
+    // Never carries `serde_json::Error`: its Display can echo raw parsed
+    // values (e.g. a secret mistyped into a non-string field), and this
+    // message reaches WARN logs and failure text (D13). Only the location is
+    // surfaced.
+    #[error(
+        "credentials file {path} is not valid JSON at line {line} column {column}; fix the file or re-save the key"
+    )]
     Malformed {
         path: PathBuf,
-        #[source]
-        source: serde_json::Error,
+        line: usize,
+        column: usize,
     },
 
     #[error("credentials file {path} uses unsupported version {version}")]
@@ -127,9 +133,10 @@ pub fn validate_provider_id(provider_id: &str) -> Result<(), CredentialsError> {
     if provider_id.is_empty() || provider_id.len() > PROVIDER_ID_MAX_BYTES {
         return Err(invalid());
     }
-    if !provider_id.bytes().all(|byte| {
-        byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-')
-    }) {
+    if !provider_id
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+    {
         return Err(invalid());
     }
     Ok(())
@@ -176,7 +183,8 @@ fn read_credentials_file(path: &Path) -> Result<Option<CredentialsFile>, Credent
     let file: CredentialsFile =
         serde_json::from_str(&contents).map_err(|source| CredentialsError::Malformed {
             path: path.to_path_buf(),
-            source,
+            line: source.line(),
+            column: source.column(),
         })?;
     if file.version != CREDENTIALS_VERSION {
         return Err(CredentialsError::UnsupportedVersion {
@@ -313,10 +321,12 @@ fn write_api_keys(path: &Path, api_keys: BTreeMap<String, String>) -> Result<(),
         version: CREDENTIALS_VERSION,
         api_keys,
     };
-    let json = serde_json::to_string_pretty(&file).map_err(|source| CredentialsError::Malformed {
-        path: path.to_path_buf(),
-        source,
-    })?;
+    let json =
+        serde_json::to_string_pretty(&file).map_err(|source| CredentialsError::Malformed {
+            path: path.to_path_buf(),
+            line: source.line(),
+            column: source.column(),
+        })?;
 
     xai_grok_config::fs_atomic::write_user_file_atomically(path, &json, Some(0o600)).map_err(
         |source| CredentialsError::Write {
@@ -430,6 +440,39 @@ mod tests {
         let err = load_credentials_from(&path).expect_err("must reject malformed json");
         assert!(matches!(err, CredentialsError::Malformed { .. }));
         assert!(err.to_string().contains(&path.display().to_string()));
+    }
+
+    #[test]
+    fn malformed_json_never_echoes_file_content() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = credentials_path_in(dir.path());
+        let canary = "sk-CREDENTIAL-ECHO-CANARY";
+        std::fs::write(
+            &path,
+            format!(r#"{{"version":"{canary}","api_keys":{{}}}}"#),
+        )
+        .expect("seed");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("chmod");
+
+        let err = load_credentials_from(&path).expect_err("must reject malformed json");
+        assert!(matches!(err, CredentialsError::Malformed { .. }));
+        let display = err.to_string();
+        assert!(
+            display.contains("not valid JSON"),
+            "the error names the problem: {display}"
+        );
+        assert!(
+            !display.contains(canary),
+            "Display must not echo file content: {display}"
+        );
+        assert!(
+            !format!("{err:?}").contains(canary),
+            "Debug must not echo file content"
+        );
+        assert!(
+            std::error::Error::source(&err).is_none(),
+            "no source error may carry raw content"
+        );
     }
 
     #[test]
@@ -626,10 +669,7 @@ mod tests {
             save_api_key_for_to(&path, "", "sk-x"),
             Err(CredentialsError::InvalidProviderId { .. })
         ));
-        assert!(
-            !path.exists(),
-            "a failed validation writes nothing"
-        );
+        assert!(!path.exists(), "a failed validation writes nothing");
         assert!(matches!(
             remove_api_key_from(&path, "bad id"),
             Err(CredentialsError::InvalidProviderId { .. })

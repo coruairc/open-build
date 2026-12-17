@@ -22,6 +22,7 @@ impl SessionActor {
     ) -> Result<acp::ModelId, acp::Error> {
         let crate::session::SessionModelSwitch {
             mut sampling_config,
+            model_key,
             use_concise,
             is_family_switch,
             apply_prompt_override,
@@ -36,7 +37,10 @@ impl SessionActor {
         {
             sampling_config.conversation_group_id = Some(id);
         }
-        let model_id = acp::ModelId::new(sampling_config.model.clone());
+        // Prefer the caller-resolved catalog key; the wire model slug is the
+        // legacy fallback for direct/test callers (PLAN-3).
+        let model_id = model_key
+            .unwrap_or_else(|| acp::ModelId::new(sampling_config.model.clone()));
         let supported = |window: &std::num::NonZeroU64| supported_context_windows.contains(window);
         let selection = match context_window_selection {
             crate::session::SwitchContextWindow::Preserve => {
@@ -171,11 +175,12 @@ impl SessionActor {
             );
         }
         let agent_name = self.agent.borrow().definition().name.clone();
+        let persisted_model_id = self.models_manager.persisted_model_id(&model_id);
         let _ = self
             .notifications
             .persistence_tx
             .send(PersistenceMsg::CurrentModel {
-                model_id: model_id.clone(),
+                model_id: persisted_model_id,
                 agent: crate::session::persistence::PersistedAgent::Named(agent_name),
                 reasoning_effort: Some(sampling_config.reasoning_effort),
                 context_window: Some(crate::session::handle::load_context_window_selection(
@@ -273,11 +278,12 @@ impl SessionActor {
         let model_id = acp::ModelId::new(cfg.model.clone());
         self.chat_state_handle.update_sampling_config(cfg);
         let agent_name = self.agent.borrow().definition().name.clone();
+        let persisted_model_id = self.models_manager.persisted_model_id(&model_id);
         let _ = self
             .notifications
             .persistence_tx
             .send(PersistenceMsg::CurrentModel {
-                model_id: model_id.clone(),
+                model_id: persisted_model_id,
                 agent: crate::session::persistence::PersistedAgent::Named(agent_name),
                 reasoning_effort: Some(Some(effort)),
                 context_window: None,
@@ -341,11 +347,13 @@ impl SessionActor {
         }
         // Persist the selection so the summary names the harness that is actually running.
         if let Some(cfg) = self.chat_state_handle.get_sampling_config().await {
+            let model_id = acp::ModelId::new(cfg.model);
+            let persisted_model_id = self.models_manager.persisted_model_id(&model_id);
             let _ = self
                 .notifications
                 .persistence_tx
                 .send(PersistenceMsg::CurrentModel {
-                    model_id: acp::ModelId::new(cfg.model),
+                    model_id: persisted_model_id,
                     agent: crate::session::persistence::PersistedAgent::Named(name.clone()),
                     reasoning_effort: Some(cfg.reasoning_effort),
                     context_window: None,

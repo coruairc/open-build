@@ -2021,6 +2021,9 @@ fn resolve_model_override_to_config_no_resolver_for_byok_model() {
         crate::agent::auth_method::CACHED_TOKEN_AUTH_METHOD_ID,
     );
     let mut byok = test_model_entry("byok-model");
+    // Plan 09-02: the resolver normalizes the effective origin before any
+    // credential tier; an entry must carry a real base URL.
+    byok.info.base_url = "https://byok.example/v1".to_string();
     byok.api_key = Some("sk-byok".to_string());
     ctx.available_models.insert("byok-model".to_string(), byok);
     let (config, _) = resolve_model_override_to_config("byok-model", &ctx).unwrap();

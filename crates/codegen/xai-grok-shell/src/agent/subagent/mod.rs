@@ -708,13 +708,15 @@ fn session_bearer_resolver(
     ctx: &SubagentSpawnContext,
     byok: crate::agent::auth_method::ModelByok,
     base_url: &str,
+    session_allowed: bool,
 ) -> Option<xai_grok_sampler::SharedBearerResolver> {
     use crate::agent::auth_method;
-    auth_method::session_token_auth_gate(
-        auth_method::is_session_based_method(&ctx.auth_method_id),
-        byok,
-        crate::util::is_xai_api_url(base_url),
-    )
+    (session_allowed
+        && auth_method::session_token_auth_gate(
+            auth_method::is_session_based_method(&ctx.auth_method_id),
+            byok,
+            crate::util::is_xai_api_url(base_url),
+        ))
     .then(|| {
         xai_grok_login::credential_provider::WireValidBearerResolver::shared(
             ctx.auth_manager.clone(),
@@ -727,10 +729,8 @@ fn inherited_bearer_resolver(
     model: &str,
     base_url: &str,
 ) -> Option<xai_grok_sampler::SharedBearerResolver> {
-    let byok = crate::agent::config::resolve_model_auth_facts_and_provider(model)
-        .0
-        .byok;
-    session_bearer_resolver(ctx, byok, base_url)
+    let facts = crate::agent::config::resolve_model_auth_facts_and_provider(model).0;
+    session_bearer_resolver(ctx, facts.byok, base_url, facts.session_allowed)
 }
 fn parent_catalog_model_id(ctx: &SubagentSpawnContext, routing_model: &str) -> acp::ModelId {
     let models = ctx.models_manager.models();
@@ -877,7 +877,7 @@ fn subagent_auth_type(
     model: Option<&crate::agent::config::ModelEntry>,
     auth_method_id: &acp::AuthMethodId,
 ) -> xai_chat_state::AuthType {
-    if model.is_some_and(|m| m.has_own_credentials()) {
+    if model.is_some_and(|m| m.has_non_session_credential()) {
         xai_chat_state::AuthType::ApiKey
     } else if crate::agent::auth_method::is_session_based_method(auth_method_id) {
         xai_chat_state::AuthType::SessionToken
@@ -923,12 +923,13 @@ fn resolve_model_override_to_config(
     {
         session_bearer_resolver(
             ctx,
-            if entry.has_own_credentials() {
+            if entry.has_non_session_credential() {
                 crate::agent::auth_method::ModelByok::Byok
             } else {
                 crate::agent::auth_method::ModelByok::NotByok
             },
             &config.base_url,
+            entry.session_origin_eligible(),
         )
     } else {
         None

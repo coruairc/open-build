@@ -1561,6 +1561,17 @@ impl MvpAgent {
         &self,
         requested: &acp::ModelId,
     ) -> Result<ModelEntry, acp::Error> {
+        self.resolve_model_id_with_key(requested)
+            .map(|(_, entry)| entry)
+    }
+
+    /// Like [`Self::resolve_model_id`], also returning the resolved catalog
+    /// key so callers normalize a qualified/wire/slug request to the catalog
+    /// identity before storing, notifying, or persisting it (PLAN-3).
+    pub(crate) fn resolve_model_id_with_key(
+        &self,
+        requested: &acp::ModelId,
+    ) -> Result<(acp::ModelId, ModelEntry), acp::Error> {
         let requested_str = requested.0.as_ref();
         let models = self.models_manager.models();
         let Some(catalog_key) = resolve_catalog_key(&models, requested) else {
@@ -1585,7 +1596,7 @@ impl MvpAgent {
             requested_str,
             entry.info.model
         );
-        Ok(entry.clone())
+        Ok((catalog_key, entry.clone()))
     }
     pub(crate) fn prepare_sampling_config_for_model(
         &self,
@@ -1605,7 +1616,7 @@ impl MvpAgent {
             model,
             session.as_ref().map(|a| a.key.as_str()),
         );
-        if prefers_oidc && !model.has_own_credentials()
+        if prefers_oidc && !model.has_non_session_credential()
             && credentials.auth_type == xai_chat_state::AuthType::ApiKey
         {
             credentials.api_key = None;
@@ -1613,11 +1624,12 @@ impl MvpAgent {
         }
         crate::agent::config::enforce_disable_api_key_auth(
             &mut credentials,
+            model,
             self.cfg.borrow().grok_com_config.api_key_auth_disabled(),
             session.as_ref().map(|a| a.key.as_str()),
         );
         if !has_session_key && credentials.auth_type == xai_chat_state::AuthType::ApiKey
-            && !model.has_own_credentials() && is_session_based_auth
+            && !model.has_non_session_credential() && is_session_based_auth
         {
             tracing::info!(
                 model = model.info().model.as_str(),
@@ -1632,7 +1644,7 @@ impl MvpAgent {
         }
         if should_warn_missing_session(MissingSessionCtx {
             has_session_key,
-            has_own_credentials: model.has_own_credentials(),
+            has_own_credentials: model.has_non_session_credential(),
             is_session_based_auth,
             preferred,
         }) {
@@ -3594,10 +3606,13 @@ impl MvpAgent {
             let reasoning_effort_to_persist = chat_history
                 .is_empty()
                 .then_some(sampling_config.reasoning_effort);
+            let persisted_model_id = self
+                .models_manager
+                .persisted_model_id(&session_model_id);
             let _ = persistence
                 .tx
                 .send(crate::session::persistence::PersistenceMsg::CurrentModel {
-                    model_id: session_model_id.clone(),
+                    model_id: persisted_model_id,
                     agent: crate::session::persistence::PersistedAgent::from(
                         &agent_definition,
                     ),

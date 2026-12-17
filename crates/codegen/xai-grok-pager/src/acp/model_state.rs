@@ -338,14 +338,49 @@ impl ModelState {
     }
 
     /// Resolve a user-supplied name to a `ModelId` via case-insensitive ASCII match against the catalog.
+    ///
+    /// Plan 09-02: a `provider/model` qualified query resolves within the
+    /// named provider (by display name, catalog id, or wire model id), and a
+    /// bare query resolves only when exactly one entry matches — an ambiguous
+    /// display name no longer silently picks the first row.
     pub fn resolve_by_name_or_id(&self, query: &str) -> Option<acp::ModelId> {
-        self.available.iter().find_map(|(id, info)| {
-            if info.name.eq_ignore_ascii_case(query) || id.0.as_ref().eq_ignore_ascii_case(query) {
-                Some(id.clone())
-            } else {
-                None
-            }
-        })
+        let whole: Vec<acp::ModelId> = self
+            .available
+            .iter()
+            .filter(|(id, info)| {
+                info.name.eq_ignore_ascii_case(query)
+                    || id.0.as_ref().eq_ignore_ascii_case(query)
+                    || wire_model_id_for(info).is_some_and(|wire| wire.eq_ignore_ascii_case(query))
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        match whole.len() {
+            1 => return Some(whole.into_iter().next().expect("len 1")),
+            // An ambiguous bare name/id is a hard failure: the user must
+            // qualify it as provider/model.
+            _ if !whole.is_empty() => return None,
+            _ => {}
+        }
+        let (provider, remainder) = query.split_once('/')?;
+        if provider.is_empty() || remainder.is_empty() {
+            return None;
+        }
+        let qualified: Vec<acp::ModelId> = self
+            .available
+            .iter()
+            .filter(|(id, info)| {
+                provider_for(info).is_some_and(|p| p.eq_ignore_ascii_case(provider))
+                    && (info.name.eq_ignore_ascii_case(remainder)
+                        || id.0.as_ref().eq_ignore_ascii_case(remainder)
+                        || wire_model_id_for(info)
+                            .is_some_and(|wire| wire.eq_ignore_ascii_case(remainder)))
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        match qualified.len() {
+            1 => qualified.into_iter().next(),
+            _ => None,
+        }
     }
 
     pub fn display_name_for(&self, id: &acp::ModelId) -> String {
@@ -367,6 +402,34 @@ impl ModelState {
             Some(self.available.first()?.0.clone())
         }
     }
+}
+
+/// The provider id carried in a model's ACP meta (`modelProvider`), if any.
+/// Display metadata only — never a credential.
+pub(crate) fn provider_for(info: &acp::ModelInfo) -> Option<&str> {
+    info.meta
+        .as_ref()
+        .and_then(|meta| meta.get("modelProvider"))
+        .and_then(|value| value.as_str())
+}
+
+/// The provider display label for a model: `modelProviderName`, falling back
+/// to the provider id, else `None` for a model with no provider meta.
+pub(crate) fn provider_name_for(info: &acp::ModelInfo) -> Option<&str> {
+    let meta = info.meta.as_ref()?;
+    meta.get("modelProviderName")
+        .and_then(|value| value.as_str())
+        .or_else(|| meta.get("modelProvider").and_then(|value| value.as_str()))
+}
+
+/// The wire model id (routing slug) carried in ACP meta (`modelWireId`), when
+/// present. Display metadata only — never a credential.
+fn wire_model_id_for(info: &acp::ModelInfo) -> Option<&str> {
+    info.meta
+        .as_ref()?
+        .get("modelWireId")?
+        .as_str()
+        .filter(|wire| !wire.is_empty())
 }
 
 impl From<Option<acp::SessionModelState>> for ModelState {
@@ -770,6 +833,123 @@ mod tests {
         assert!(
             !state_with_meta(Some(serde_json::json!({ "inputModalities": ["text"] })))
                 .current_model_accepts_images()
+        );
+    }
+
+    // ---- Phase 9 plan 09-02: provider-qualified identity in the pager ----
+
+    fn model_with_provider(
+        id: &str,
+        name: &str,
+        provider: &str,
+        provider_name: &str,
+    ) -> acp::ModelInfo {
+        let model_id = acp::ModelId::new(Arc::from(id));
+        acp::ModelInfo::new(model_id, name.to_string()).meta(
+            serde_json::json!({
+                "modelProvider": provider,
+                "modelProviderName": provider_name,
+            })
+            .as_object()
+            .cloned(),
+        )
+    }
+
+    #[test]
+    fn provider_meta_is_parsed() {
+        let info = model_with_provider("a-same", "Same", "pa", "Provider A");
+        assert_eq!(provider_for(&info), Some("pa"));
+        assert_eq!(provider_name_for(&info), Some("Provider A"));
+
+        let plain_id = acp::ModelId::new(Arc::from("plain"));
+        let plain = acp::ModelInfo::new(plain_id, "Plain".to_string());
+        assert_eq!(provider_for(&plain), None);
+        assert_eq!(provider_name_for(&plain), None);
+
+        // The display name falls back to the id when the name key is absent.
+        let id_only = acp::ModelInfo::new(acp::ModelId::new(Arc::from("x")), "X".to_string()).meta(
+            serde_json::json!({ "modelProvider": "pz" })
+                .as_object()
+                .cloned(),
+        );
+        assert_eq!(provider_name_for(&id_only), Some("pz"));
+    }
+
+    #[test]
+    fn resolve_qualified_from_picker() {
+        let mut state = ModelState::default();
+        state.available.insert(
+            acp::ModelId::new(Arc::from("a-same")),
+            model_with_provider("a-same", "Same", "pa", "Provider A"),
+        );
+        state.available.insert(
+            acp::ModelId::new(Arc::from("b-same")),
+            model_with_provider("b-same", "Same", "pb", "Provider B"),
+        );
+        state.available.insert(
+            acp::ModelId::new(Arc::from("solo")),
+            model_with_provider("solo", "Solo", "pa", "Provider A"),
+        );
+
+        // A qualified query resolves within the named provider, by display
+        // name (case-insensitive) or by catalog id.
+        assert_eq!(
+            state.resolve_by_name_or_id("pa/Same"),
+            Some(acp::ModelId::new(Arc::from("a-same")))
+        );
+        assert_eq!(
+            state.resolve_by_name_or_id("pb/same"),
+            Some(acp::ModelId::new(Arc::from("b-same")))
+        );
+        assert_eq!(
+            state.resolve_by_name_or_id("pb/b-same"),
+            Some(acp::ModelId::new(Arc::from("b-same")))
+        );
+        // An ambiguous bare display name resolves no longer.
+        assert_eq!(state.resolve_by_name_or_id("Same"), None);
+        // A unique bare name keeps working.
+        assert_eq!(
+            state.resolve_by_name_or_id("Solo"),
+            Some(acp::ModelId::new(Arc::from("solo")))
+        );
+        // Unknown provider, empty remainder, and empty provider all fail.
+        assert_eq!(state.resolve_by_name_or_id("ghost/Same"), None);
+        assert_eq!(state.resolve_by_name_or_id("pa/"), None);
+        assert_eq!(state.resolve_by_name_or_id("/Same"), None);
+    }
+
+    #[test]
+    fn resolve_qualified_matches_wire_model_id() {
+        let mut state = ModelState::default();
+        let id_a = acp::ModelId::new(Arc::from("a-same"));
+        let info_a = acp::ModelInfo::new(id_a.clone(), "Same A".to_string()).meta(
+            serde_json::json!({
+                "modelProvider": "pa",
+                "modelProviderName": "Provider A",
+                "modelWireId": "same",
+            })
+            .as_object()
+            .cloned(),
+        );
+        state.available.insert(id_a.clone(), info_a);
+        let id_b = acp::ModelId::new(Arc::from("b-same"));
+        let info_b = acp::ModelInfo::new(id_b.clone(), "Same B".to_string()).meta(
+            serde_json::json!({
+                "modelProvider": "pb",
+                "modelProviderName": "Provider B",
+                "modelWireId": "same",
+            })
+            .as_object()
+            .cloned(),
+        );
+        state.available.insert(id_b.clone(), info_b);
+
+        assert_eq!(state.resolve_by_name_or_id("pa/same"), Some(id_a));
+        assert_eq!(state.resolve_by_name_or_id("pb/same"), Some(id_b));
+        assert_eq!(
+            state.resolve_by_name_or_id("same"),
+            None,
+            "a bare wire id shared by two providers is ambiguous"
         );
     }
 

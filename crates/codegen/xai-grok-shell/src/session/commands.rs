@@ -353,6 +353,11 @@ impl From<SkillUpdateKind> for AdvertiseTrigger {
 }
 pub struct SessionModelSwitch {
     pub sampling_config: xai_grok_sampler::SamplerConfig,
+    /// Resolved catalog key for the selected model when the caller knows it;
+    /// `None` keeps the legacy wire-model identity (tests/direct callers).
+    /// Persistence keys on the provider-qualified form of this identity
+    /// (PLAN-3/PLAN-4).
+    pub model_key: Option<acp::ModelId>,
     pub use_concise: bool,
     /// The two models declare differing `model_family`s, so a lossy compaction runs at switch end.
     pub is_family_switch: bool,

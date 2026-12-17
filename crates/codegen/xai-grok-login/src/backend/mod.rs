@@ -111,15 +111,15 @@ mod tests {
         for bad in [
             "",
             "not a url",
-            "api.deepseek.com",                           // no scheme: not an absolute URL
-            "https://api.deepseek.com.evil.test",         // suffix lookalike
-            "https://sub.api.deepseek.com",               // subdomain
+            "api.deepseek.com",                   // no scheme: not an absolute URL
+            "https://api.deepseek.com.evil.test", // suffix lookalike
+            "https://sub.api.deepseek.com",       // subdomain
             "https://evil.test/https://api.deepseek.com", // path smuggling
-            "https://api.deepseek.com:444",               // wrong port
-            "https://api.deepseek.com:8443/v1",           // wrong port with path
-            "http://api.deepseek.com",                    // scheme downgrade
-            "ftp://api.deepseek.com",                     // non-http(s) scheme
-            "https://api.deepseek.com@evil.test",         // userinfo lookalike: real host is evil.test
+            "https://api.deepseek.com:444",       // wrong port
+            "https://api.deepseek.com:8443/v1",   // wrong port with path
+            "http://api.deepseek.com",            // scheme downgrade
+            "ftp://api.deepseek.com",             // non-http(s) scheme
+            "https://api.deepseek.com@evil.test", // userinfo lookalike: real host is evil.test
         ] {
             assert!(!gate(bad), "{bad} must not receive the session token");
         }
@@ -137,23 +137,20 @@ mod tests {
             "HTTPS://API.DEEPSEEK.COM./v1",
             "https://api.deepseek.com:443"
         ));
-        assert!(backend.may_receive_session(
-            "https://api.deepseek.com.",
-            "HTTPS://API.DEEPSEEK.COM"
-        ));
+        assert!(
+            backend.may_receive_session("https://api.deepseek.com.", "HTTPS://API.DEEPSEEK.COM")
+        );
         // A trailing-dot lookalike of a different host still fails.
         assert!(!backend.may_receive_session(
             "https://api.deepseek.com.evil.test.",
             "https://api.deepseek.com"
         ));
         // http and https never normalize into each other, with or without case.
-        assert!(!backend.may_receive_session(
-            "HTTP://api.deepseek.com",
-            "https://api.deepseek.com"
-        ));
-        assert!(backend.may_receive_session(
-            "http://api.deepseek.com:80",
-            "HTTP://API.DEEPSEEK.COM"
-        ));
+        assert!(
+            !backend.may_receive_session("HTTP://api.deepseek.com", "https://api.deepseek.com")
+        );
+        assert!(
+            backend.may_receive_session("http://api.deepseek.com:80", "HTTP://API.DEEPSEEK.COM")
+        );
     }
 }

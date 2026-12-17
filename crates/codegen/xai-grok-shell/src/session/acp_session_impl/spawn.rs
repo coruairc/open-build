@@ -1615,7 +1615,7 @@ pub(crate) async fn spawn_session_actor(
         crate::session::acp_session::ObservabilityBridge::new(sid)
     };
     let config_load = spawn_step!("config_load");
-    let mut effective_config = crate::config::load_effective_config()
+    let mut effective_config = crate::config::load_effective_config_with_layers()
         .map_err(|error| {
             tracing::error!(
                 %error,
@@ -1624,8 +1624,8 @@ pub(crate) async fn spawn_session_actor(
             error
         })
         .ok()
-        .and_then(|raw| {
-            crate::agent::config::Config::new_from_toml_cfg(&raw)
+        .and_then(|loaded| {
+            crate::agent::config::Config::new_from_effective_config(&loaded)
                 .map_err(|error| {
                     tracing::error!(
                         %error,

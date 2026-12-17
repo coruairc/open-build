@@ -1050,17 +1050,22 @@ fn provider_model_fails_closed_on_prefetched_custom_base_url() {
 fn acp_meta_carries_model_provider() {
     let mut info = ModelInfo::fallback("m");
     info.provider_id = Some("deepseek".to_string());
-    let meta = super::acp_model_meta(&info);
+    let meta = super::acp_model_meta(&info, None);
     assert_eq!(
         meta.get("modelProvider"),
         Some(&serde_json::Value::String("deepseek".to_string()))
+    );
+    assert_eq!(
+        meta.get("modelProviderName"),
+        Some(&serde_json::Value::String("deepseek".to_string())),
+        "with no display name the provider id stands in"
     );
     // Existing keys are untouched.
     assert!(meta.contains_key("totalContextTokens"));
     assert!(meta.contains_key("agentType"));
 
     let without = ModelInfo::fallback("m");
-    let meta = super::acp_model_meta(&without);
+    let meta = super::acp_model_meta(&without, None);
     assert!(
         !meta.contains_key("modelProvider"),
         "no provider, no key: {meta:?}"
@@ -1080,6 +1085,36 @@ fn acp_meta_carries_model_provider() {
     assert_eq!(
         meta.get("modelProvider").and_then(|v| v.as_str()),
         Some("deepseek")
+    );
+    assert_eq!(
+        meta.get("modelProviderName").and_then(|v| v.as_str()),
+        Some("DeepSeek"),
+        "the built-in provider's display name reaches the picker meta"
+    );
+    // A user provider carries its configured display name.
+    let raw_config: toml::Value = toml::from_str(
+        r#"
+        [model_providers.acme]
+        name = "Acme Cloud"
+        base_url = "https://acme.example/v1"
+        credential = "none"
+
+        [[model_providers.acme.models]]
+        id = "acme-m"
+        "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw_config).expect("config parses");
+    let resolved = resolve_model_list(&cfg, None);
+    let acp = super::to_acp_model_info(&resolved);
+    let meta = acp
+        .iter()
+        .find(|(id, _)| id.0.as_ref() == "acme-m")
+        .and_then(|(_, info)| info.meta.as_ref())
+        .expect("acme model meta");
+    assert_eq!(
+        meta.get("modelProviderName").and_then(|v| v.as_str()),
+        Some("Acme Cloud")
     );
 }
 /// The effective-model RE-support lookup must use the model ACTUALLY used: the resolved aux model when present, else the session model.
@@ -1318,9 +1353,13 @@ fn resolve_credentials_empty_env_key_falls_through_to_session() {
     assert_eq!(creds.auth_type, AuthType::SessionToken);
     assert_eq!(creds.api_key.as_deref(), Some("session-jwt"));
 }
+/// Inverted by plan 09-02 (PITFALLS B1 / T-09-05): the implicit global-key
+/// fallback is deleted. A standalone model at a third-party origin whose own
+/// env keys are blank must NOT receive the global product key — it fails
+/// closed with a fix message instead. (The old test pinned the leak.)
 #[test]
 #[serial]
-fn resolve_credentials_empty_env_key_falls_through_to_global_key() {
+fn resolve_credentials_empty_env_key_never_falls_through_to_global_key() {
     use crate::agent::auth_method::{
         LEGACY_XAI_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR, XAI_API_KEY_ENV_VAR,
     };
@@ -1339,7 +1378,21 @@ fn resolve_credentials_empty_env_key_falls_through_to_global_key() {
     assert!(!model.has_own_credentials());
     let creds = resolve_credentials(&model, None);
     assert_eq!(creds.auth_type, AuthType::ApiKey);
-    assert_eq!(creds.api_key.as_deref(), Some(sentinel));
+    assert_eq!(
+        creds.api_key, None,
+        "the global key must never follow a third-party base_url"
+    );
+    assert_eq!(creds.credential_source, CredentialSourceId::None);
+    assert!(creds.credential_required);
+    let fix = creds.fix.expect("fail-closed fix");
+    assert!(
+        fix.contains(primary),
+        "the fix names the configured env_key: {fix}"
+    );
+    assert!(
+        !fix.contains(sentinel),
+        "the fix never carries a key value: {fix}"
+    );
 }
 #[test]
 fn resolve_credentials_empty_api_key_falls_through_to_session() {
@@ -1434,28 +1487,80 @@ fn api_key_creds(base_url: &str) -> ResolvedCredentials {
 #[test]
 fn enforce_disable_api_key_auth_blocks_first_party_only() {
     use xai_chat_state::AuthType;
+    let first_party = test_model_entry("m", "https://api.deepseek.com/v1", None, None, None);
     let mut creds = api_key_creds("https://api.deepseek.com/v1");
-    enforce_disable_api_key_auth(&mut creds, false, Some("session-jwt"));
+    enforce_disable_api_key_auth(&mut creds, &first_party, false, Some("session-jwt"));
     assert_eq!(creds.auth_type, AuthType::ApiKey);
     assert_eq!(creds.api_key.as_deref(), Some("xai-secret"));
     let mut creds = api_key_creds("https://api.deepseek.com/v1");
-    enforce_disable_api_key_auth(&mut creds, true, Some("session-jwt"));
+    enforce_disable_api_key_auth(&mut creds, &first_party, true, Some("session-jwt"));
     assert_eq!(creds.auth_type, AuthType::SessionToken);
     assert_eq!(creds.api_key.as_deref(), Some("session-jwt"));
     let mut creds = api_key_creds("https://api.deepseek.com/v1");
-    enforce_disable_api_key_auth(&mut creds, true, None);
+    enforce_disable_api_key_auth(&mut creds, &first_party, true, None);
     assert_eq!(creds.auth_type, AuthType::SessionToken);
     assert_eq!(creds.api_key, None);
+    let byok_host = test_model_entry("b", "https://api.example.com/v1", None, None, None);
     let mut creds = api_key_creds("https://api.example.com/v1");
-    enforce_disable_api_key_auth(&mut creds, true, Some("session-jwt"));
+    enforce_disable_api_key_auth(&mut creds, &byok_host, true, Some("session-jwt"));
     assert_eq!(creds.auth_type, AuthType::ApiKey);
     assert_eq!(creds.api_key.as_deref(), Some("xai-secret"));
     let mut creds = ResolvedCredentials {
         auth_type: AuthType::SessionToken,
         ..api_key_creds("https://api.deepseek.com/v1")
     };
-    enforce_disable_api_key_auth(&mut creds, true, Some("session-jwt"));
+    enforce_disable_api_key_auth(&mut creds, &first_party, true, Some("session-jwt"));
     assert_eq!(creds.auth_type, AuthType::SessionToken);
+}
+/// The kill switch must obey the 09-02 session origin gate: a user provider at
+/// a first-party or loopback host never receives the login session token, even
+/// when `is_xai_api_url` matches its base URL.
+#[test]
+fn enforce_disable_api_key_auth_never_gives_session_to_a_user_provider() {
+    use xai_chat_state::AuthType;
+    for (provider, base_url, model_id) in [
+        ("corp", "https://api.deepseek.com/v1", "corp-deepseek"),
+        ("localgw", "http://localhost:8080/v1", "local-gw"),
+    ] {
+        let raw_config: toml::Value = toml::from_str(&format!(
+            r#"
+            [model_providers.{provider}]
+            base_url = "{base_url}"
+            allow_local_provider = true
+            api_key = "sk-PROVIDER-CANARY"
+
+            [[model_providers.{provider}.models]]
+            id = "{model_id}"
+            "#
+        ))
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get(model_id).expect("provider model exists");
+        let mut creds = resolve_credentials(entry, Some("session-jwt"));
+        assert_eq!(creds.auth_type, AuthType::ApiKey);
+        assert_eq!(creds.api_key.as_deref(), Some("sk-PROVIDER-CANARY"));
+        enforce_disable_api_key_auth(&mut creds, entry, true, Some("session-jwt"));
+        assert_eq!(
+            creds.auth_type,
+            AuthType::SessionToken,
+            "{provider}: first-party host is blocked under the kill switch"
+        );
+        assert_eq!(
+            creds.api_key, None,
+            "{provider}: the session token must never reach a user provider"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        assert!(creds.credential_required);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(fix.contains(provider), "names the provider: {fix}");
+        assert!(
+            !fix.contains("session-jwt"),
+            "no session token in fix: {fix}"
+        );
+        assert!(!fix.contains("sk-PROVIDER-CANARY"), "no key in fix: {fix}");
+        assert!(!fix.contains(base_url), "no raw URL in fix: {fix}");
+    }
 }
 /// Regression for the OVERRIDE_MODEL kill-switch bypass. A first-party model with its own api_key resolves to `ApiKey` (priority 1, beating the session).
 /// The kill switch, now applied inside `try_resolve_model_credentials`, swaps it for the session token. BYOK (non-x.ai) own keys are preserved.
@@ -1477,7 +1582,7 @@ fn try_resolve_model_credentials_swaps_first_party_own_key_under_kill_switch() {
         "own key wins over session"
     );
     assert_eq!(creds.api_key.as_deref(), Some("xai-model-key"));
-    enforce_disable_api_key_auth(&mut creds, true, Some("session-jwt"));
+    enforce_disable_api_key_auth(&mut creds, &entry, true, Some("session-jwt"));
     assert_eq!(
         creds.auth_type,
         AuthType::SessionToken,
@@ -1492,7 +1597,7 @@ fn try_resolve_model_credentials_swaps_first_party_own_key_under_kill_switch() {
         None,
     );
     let mut byok_creds = resolve_credentials(&byok, Some("session-jwt"));
-    enforce_disable_api_key_auth(&mut byok_creds, true, Some("session-jwt"));
+    enforce_disable_api_key_auth(&mut byok_creds, &byok, true, Some("session-jwt"));
     assert_eq!(byok_creds.auth_type, AuthType::ApiKey);
     assert_eq!(byok_creds.api_key.as_deref(), Some("sk-byok"));
 }
@@ -2840,11 +2945,13 @@ fn supported_in_api_false_hides_from_api_key_users() {
             base_url = "https://api.deepseek.com/v1"
             context_window = 200000
             supported_in_api = false
+            api_key = "test-key"
 
             [model.public-model]
             model = "public-model"
             base_url = "https://api.deepseek.com/v1"
             context_window = 200000
+            api_key = "test-key"
             "#,
     )
     .unwrap();
@@ -7415,13 +7522,264 @@ fn test_model_entry(
         auth_provider: None,
         api_base_url: api_base_url.map(|s| s.to_string()),
         credential_inherited: true,
-        provider_ctx: None,
+        // A standalone legacy entry at the default login authority, so the
+        // session gate can verify entries built at the built-in origin.
+        provider_ctx: Some(crate::agent::config::ModelProviderContext::standalone(
+            &EndpointsConfig::default(),
+        )),
     }
 }
 
 /// Only the branded `OPEN_BUILD_SANDBOX` variable selects the startup
 /// profile; the pre-rebrand `GROK_SANDBOX` name is ignored and the earlier
 /// branded name derived from `LEGACY_ENV_PREFIX` is a one-release fallback.
+/// PLAN-3: ACP model meta carries the wire model id alongside the provider
+/// identity so the pager can resolve `provider/<wire-id>` queries.
+#[test]
+fn acp_meta_carries_model_wire_id() {
+    let raw_config: toml::Value = toml::from_str(
+        r#"
+        [model_providers.pa]
+        base_url = "https://a.example/v1"
+        credential = "none"
+
+        [[model_providers.pa.models]]
+        id = "a-same"
+        model = "same"
+        name = "Same A"
+        "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw_config).expect("config parses");
+    let resolved = resolve_model_list(&cfg, None);
+    let acp = to_acp_model_info(&resolved);
+    let meta = acp
+        .iter()
+        .find(|(id, _)| id.0.as_ref() == "a-same")
+        .and_then(|(_, info)| info.meta.as_ref())
+        .expect("model meta");
+    assert_eq!(
+        meta.get("modelWireId").and_then(|v| v.as_str()),
+        Some("same"),
+        "the wire model id crosses ACP so the pager can match provider/<wire-id>"
+    );
+    assert_eq!(
+        meta.get("modelProvider").and_then(|v| v.as_str()),
+        Some("pa")
+    );
+}
+
+// ---- 09-02 fix cycle: session gate BYOK classification (SEC-2) ----
+
+/// A saved-key-only user provider counts as BYOK for the session gate (the
+/// picker shows it, so the gate must not drive it with the session bearer),
+/// and its provider identity never permits the session token.
+#[test]
+fn saved_key_only_user_provider_is_byok_for_session_gate() {
+    // A first-party base_url avoids the fail-closed auth_provider sentinel so
+    // the test isolates the saved-key tier classification.
+    let raw_config: toml::Value = toml::from_str(
+        r#"
+        [model_providers.acme]
+        base_url = "https://api.deepseek.com/v1"
+
+        [[model_providers.acme.models]]
+        id = "acme-m"
+        "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+    let resolved = resolve_model_list(&cfg, None);
+    let entry = resolved.get("acme-m").expect("model should exist");
+    assert!(
+        !entry.has_own_credentials(),
+        "the static/env/auth-provider check alone does not see the saved key"
+    );
+    let saved_ids = std::cell::RefCell::new(Vec::new());
+    let byok = byok_from_lookup_with(&ModelLookup::Loaded(Some(entry)), |id| {
+        saved_ids.borrow_mut().push(id.to_owned());
+        if id == "acme" {
+            Ok(Some("sk-saved-acme-canary".to_owned()))
+        } else {
+            Ok(None)
+        }
+    });
+    assert_eq!(
+        byok,
+        ModelByok::Byok,
+        "a per-provider saved key must count as BYOK for the session gate"
+    );
+    assert_eq!(saved_ids.borrow().as_slice(), ["acme"]);
+    assert!(
+        !session_allowed_from_lookup(&ModelLookup::Loaded(Some(entry))),
+        "a user provider must never be eligible for the session bearer"
+    );
+}
+
+/// `credential = "none"` is a non-session model and a user provider never gets
+/// the session bearer.
+#[test]
+fn credential_none_user_provider_is_byok_for_session_gate() {
+    let raw_config: toml::Value = toml::from_str(
+        r#"
+        [model_providers.local]
+        base_url = "https://api.deepseek.com/v1"
+        credential = "none"
+
+        [[model_providers.local.models]]
+        id = "local-m"
+        "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+    let resolved = resolve_model_list(&cfg, None);
+    let entry = resolved.get("local-m").expect("model should exist");
+    assert!(
+        !entry.has_own_credentials(),
+        "no static credential is present; credential = none alone classifies it"
+    );
+    assert!(
+        byok_from_lookup_with(&ModelLookup::Loaded(Some(entry)), |_| Ok(None))
+            == ModelByok::Byok,
+        "credential = \"none\" must not be treated as a session model"
+    );
+    assert!(!session_allowed_from_lookup(&ModelLookup::Loaded(Some(entry))));
+}
+
+/// A user provider with no resolving credential fails closed: it is not
+/// session-eligible even before its saved lookup resolves.
+#[test]
+fn user_provider_without_credentials_never_session_allowed() {
+    let raw_config: toml::Value = toml::from_str(
+        r#"
+        [model_providers.acme]
+        base_url = "https://acme.example/v1"
+        env_key = "ACME_NOCRED_TEST_VAR_UNSET"
+
+        [[model_providers.acme.models]]
+        id = "acme-m"
+        "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+    let resolved = resolve_model_list(&cfg, None);
+    let entry = resolved.get("acme-m").expect("model should exist");
+    assert!(
+        !session_allowed_from_lookup(&ModelLookup::Loaded(Some(entry))),
+        "a no-credential user provider must never receive the session bearer"
+    );
+}
+
+/// A loopback user provider must never receive the session bearer either.
+#[test]
+fn loopback_user_provider_never_session_allowed() {
+    let raw_config: toml::Value = toml::from_str(
+        r#"
+        [model_providers.local]
+        base_url = "http://127.0.0.1:8080/v1"
+        allow_local_provider = true
+
+        [[model_providers.local.models]]
+        id = "local-m"
+        "#,
+    )
+    .unwrap();
+    let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+    let resolved = resolve_model_list(&cfg, None);
+    let entry = resolved.get("local-m").expect("model should exist");
+    assert!(
+        !session_allowed_from_lookup(&ModelLookup::Loaded(Some(entry))),
+        "a loopback user provider must not receive the session bearer"
+    );
+}
+
+/// Positive control: a built-in model at the unchanged login-authority origin
+/// remains session-eligible when it has no own credential.
+#[test]
+#[serial(deepseek_key_env)]
+fn builtin_unchanged_origin_allows_session() {
+    let _primary = EnvGuard::unset(xai_grok_login::auth_method::API_KEY_ENV_VAR);
+    let _legacy = EnvGuard::unset(xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR);
+    let _vendor = EnvGuard::unset(xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR);
+    let cfg = Config::new_from_toml_cfg(&toml::from_str("").unwrap()).expect("empty config parses");
+    let resolved = resolve_model_list(&cfg, None);
+    let entry = resolved.get("deepseek-flash").expect("default entry");
+    assert_eq!(entry.info.provider_id.as_deref(), Some("deepseek"));
+    assert!(
+        session_allowed_from_lookup(&ModelLookup::Loaded(Some(entry))),
+        "the built-in provider at the login-authority origin stays session-eligible"
+    );
+    assert_eq!(
+        byok_from_lookup_with(&ModelLookup::Loaded(Some(entry)), |_| Ok(None)),
+        ModelByok::NotByok,
+        "with no env/saved credential the built-in model is session-authenticated"
+    );
+}
+
+// ---- 09-02 fix cycle: runtime env override scope (PLAN-7) ----
+
+/// PLAN-7: the runtime login override applies only to the built-in provider's
+/// primary env name; standalone legacy entries and user providers read the raw
+/// process environment.
+#[test]
+#[serial(deepseek_key_env)]
+fn production_env_lookup_runtime_override_is_builtin_only() {
+    struct RuntimeKeyGuard;
+    impl Drop for RuntimeKeyGuard {
+        fn drop(&mut self) {
+            xai_grok_login::auth_method::clear_runtime_xai_api_key();
+        }
+    }
+    let _env = EnvGuard::unset(xai_grok_login::auth_method::API_KEY_ENV_VAR);
+    let _guard = RuntimeKeyGuard;
+    xai_grok_login::auth_method::set_runtime_xai_api_key("sk-runtime-override");
+    let name = xai_grok_login::auth_method::API_KEY_ENV_VAR;
+    assert_eq!(
+        production_env_lookup(Some(xai_grok_providers::BUILT_IN_PROVIDER_ID), name).as_deref(),
+        Some("sk-runtime-override"),
+        "the built-in provider's primary name sees the runtime override"
+    );
+    assert_eq!(
+        production_env_lookup(None, name),
+        None,
+        "a standalone entry reads the raw process env, not the runtime override"
+    );
+    assert_eq!(
+        production_env_lookup(Some("acme"), name),
+        None,
+        "a user provider reads the raw process env, not the runtime override"
+    );
+}
+
+// ---- 09-02 fix cycle: safe kill-switch log context (SEC-5) ----
+
+/// SEC-5/D13: the kill-switch debug context must never carry a raw base URL
+/// (it may include userinfo); only the normalized origin authority.
+#[test]
+fn disable_api_key_auth_log_fields_never_echo_userinfo() {
+    let fields = disable_api_key_auth_log_fields(
+        true,
+        "https://secret-user:secret-pass@api.deepseek.com/v1",
+        true,
+    );
+    let rendered = fields.to_string();
+    assert!(
+        !rendered.contains("secret-user") && !rendered.contains("secret-pass"),
+        "the log context must not echo URL userinfo: {rendered}"
+    );
+    assert_eq!(
+        fields.get("origin").and_then(|v| v.as_str()),
+        Some("https://api.deepseek.com:443"),
+        "the log context carries the normalized origin only: {rendered}"
+    );
+    let invalid = disable_api_key_auth_log_fields(true, "not a url", true);
+    let rendered = invalid.to_string();
+    assert!(
+        !rendered.contains("not a url"),
+        "an unparseable URL is omitted, not echoed: {rendered}"
+    );
+}
+
 #[test]
 #[serial(sandbox_profile_env)]
 fn sandbox_profile_env_is_branded_only_and_legacy_ignored() {

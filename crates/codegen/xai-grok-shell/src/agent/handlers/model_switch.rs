@@ -34,24 +34,26 @@ pub(crate) async fn apply(
     config_notice: ConfigNotice,
 ) -> Result<acp::SetSessionModelResponse, acp::Error> {
     tracing::info!("Received set session model request {args:?}");
-    xai_grok_telemetry::unified_log::info(
-        "model changed",
-        Some(args.session_id.0.as_ref()),
-        Some(serde_json::json!({"model": args.model_id.0.as_ref()})),
-    );
     tracing::debug!("session_session_model::mvp_agent: {:?}", &args);
     let acp::SetSessionModelRequest {
         session_id,
         model_id,
         ..
     } = args;
+    // Normalize a qualified / wire-id / slug request to the resolved catalog
+    // key before anything stores, notifies, or persists it (PLAN-3).
+    let (model_id, model) = agent.resolve_model_id_with_key(&model_id)?;
+    xai_grok_telemetry::unified_log::info(
+        "model changed",
+        Some(session_id.0.as_ref()),
+        Some(serde_json::json!({"model": model_id.0.as_ref()})),
+    );
     let handle = agent
         .session_handle_waiting_for_load(&session_id)
         .await
         .ok_or_else(|| acp::Error::invalid_params().data("unknown session id"))?;
     let _config_guard = agent.config_mutation_lock(&session_id).lock_owned().await;
     let handle = agent.resident_handle(&session_id).unwrap_or(handle);
-    let model = agent.resolve_model_id(&model_id)?;
     let use_concise = model.info().use_concise;
     let session_default = handle
         .session_default_agent_profile
@@ -241,6 +243,7 @@ pub(crate) async fn apply(
     let _ = handle.cmd_tx.send(SessionCommand::SetSessionModel {
         switch: SessionModelSwitch {
             sampling_config: model_sampling,
+            model_key: Some(model_id.clone()),
             use_concise,
             is_family_switch,
             apply_prompt_override,

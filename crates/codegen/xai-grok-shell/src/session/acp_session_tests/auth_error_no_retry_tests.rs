@@ -1408,6 +1408,7 @@ async fn model_auth_memo_serves_cached_status_and_keys_on_model() {
                     facts: ModelAuthFacts {
                         byok: ModelByok::Byok,
                         auth_scheme: Default::default(),
+                        session_allowed: true,
                     },
                     provider: None,
                 }));
@@ -1451,6 +1452,7 @@ async fn reconstruct_full_config_no_bearer_resolver_for_byok_model_on_session_me
                     facts: ModelAuthFacts {
                         byok: ModelByok::Byok,
                         auth_scheme: Default::default(),
+                        session_allowed: true,
                     },
                     provider: None,
                 }));
@@ -1461,6 +1463,58 @@ async fn reconstruct_full_config_no_bearer_resolver_for_byok_model_on_session_me
                 cfg.bearer_resolver.is_none(),
                 "a per-model BYOK model must keep its own key even on a session method"
             );
+        })
+        .await;
+}
+
+/// SEC-2: a model whose provider identity/origin is not session-eligible must
+/// not receive the session bearer (nor a live bearer resolver), even when the
+/// BYOK classification is NotByok (user provider with no own credential).
+#[tokio::test(flavor = "current_thread")]
+async fn reconstruct_full_config_denies_session_bearer_when_session_not_allowed() {
+    use crate::agent::auth_method::ModelByok;
+    use crate::agent::config::ModelAuthFacts;
+    let local = tokio::task::LocalSet::new();
+    local
+        .run_until(async {
+            let (_dir, am) = auth_manager_with_valid_token("session-token");
+            let (actor, _rx) = make_actor_with_method_and_credentials(
+                Some(am),
+                "cached_token",
+                xai_chat_state::AuthType::ApiKey,
+                "provider-key".to_string(),
+            )
+            .await;
+
+            let model = actor
+                .chat_state_handle
+                .get_sampling_config()
+                .await
+                .map(|c| c.model)
+                .unwrap_or_default();
+            actor
+                .model_auth_memo
+                .replace(Some(crate::session::acp_session::ModelAuthMemo {
+                    model_id: model,
+                    facts: ModelAuthFacts {
+                        byok: ModelByok::NotByok,
+                        auth_scheme: Default::default(),
+                        session_allowed: false,
+                    },
+                    provider: None,
+                }));
+
+            let cfg = actor.reconstruct_full_config().await;
+            assert!(
+                cfg.bearer_resolver.is_none(),
+                "a non-session-eligible model must not get the session bearer resolver"
+            );
+            assert_eq!(
+                cfg.api_key.as_deref(),
+                Some("provider-key"),
+                "the session token must not replace the model's credential"
+            );
+            assert_ne!(cfg.api_key.as_deref(), Some("session-token"));
         })
         .await;
 }
@@ -1540,6 +1594,7 @@ async fn set_session_model_invalidates_byok_memo_for_same_model_id() {
                     facts: ModelAuthFacts {
                         byok: ModelByok::NotByok,
                         auth_scheme: Default::default(),
+                        session_allowed: true,
                     },
                     provider: None,
                 }));
@@ -1595,6 +1650,7 @@ async fn seed_provider_memo(actor: &Arc<SessionActor>, provider: xai_grok_login:
             facts: crate::agent::config::ModelAuthFacts {
                 byok: crate::agent::auth_method::ModelByok::Byok,
                 auth_scheme: Default::default(),
+                session_allowed: true,
             },
             provider: Some(provider),
         }));
@@ -1654,6 +1710,7 @@ fn config_only_model_switch(
 ) -> crate::session::SessionModelSwitch {
     crate::session::SessionModelSwitch {
         sampling_config,
+        model_key: None,
         use_concise: false,
         is_family_switch: false,
         apply_prompt_override: false,

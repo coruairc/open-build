@@ -389,18 +389,18 @@ mod tests {
         // No env name resolves: the saved key for this provider is the tier.
         let getenv_none: fn(&str) -> Result<String, std::env::VarError> =
             |_| Err(std::env::VarError::NotPresent);
-        let resolved = resolve_provider_api_key_with(
-            "acme",
-            &names(["FIRST_VAR"]),
-            getenv_none,
-            |id| {
+        let resolved =
+            resolve_provider_api_key_with("acme", &names(["FIRST_VAR"]), getenv_none, |id| {
                 saved_for = Some(id.to_string());
                 Ok(Some("saved-acme".to_string()))
-            },
-        )
-        .unwrap();
+            })
+            .unwrap();
         assert_eq!(resolved.as_deref(), Some("saved-acme"));
-        assert_eq!(saved_for.as_deref(), Some("acme"), "the store is keyed by provider id");
+        assert_eq!(
+            saved_for.as_deref(),
+            Some("acme"),
+            "the store is keyed by provider id"
+        );
 
         // A file error propagates (the caller shows path + fix).
         let err = resolve_provider_api_key_with("acme", &[], getenv_none, |_| {
@@ -433,29 +433,23 @@ mod tests {
         // A provider that declared none of them resolves nothing from env and
         // falls to its own saved id.
         let mut saved_for: Option<String> = None;
-        let resolved = resolve_provider_api_key_with(
-            "acme",
-            &names(["ACME_KEY_UNSET"]),
-            env_var_fn(),
-            |id| {
+        let resolved =
+            resolve_provider_api_key_with("acme", &names(["ACME_KEY_UNSET"]), env_var_fn(), |id| {
                 saved_for = Some(id.to_string());
                 Ok(None)
-            },
-        )
-        .unwrap();
+            })
+            .unwrap();
         assert_eq!(resolved, None, "no global fallback for another provider");
         assert_eq!(saved_for.as_deref(), Some("acme"));
 
         // The runtime DeepSeek override never applies to another provider,
         // even when that provider declares the primary product name itself:
         // it reads the raw process env value.
-        let resolved = resolve_provider_api_key_with(
-            "acme",
-            &names([API_KEY_ENV_VAR]),
-            env_var_fn(),
-            |_| Ok(None),
-        )
-        .unwrap();
+        let resolved =
+            resolve_provider_api_key_with("acme", &names([API_KEY_ENV_VAR]), env_var_fn(), |_| {
+                Ok(None)
+            })
+            .unwrap();
         assert_eq!(
             resolved.as_deref(),
             Some("global-primary"),
@@ -465,7 +459,11 @@ mod tests {
         // The built-in provider's primary name sees the runtime override.
         let resolved = resolve_provider_api_key_with(
             crate::credentials_store::DEEPSEEK_API_KEY_ID,
-            &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+            &names([
+                API_KEY_ENV_VAR,
+                LEGACY_API_KEY_ENV_VAR,
+                VENDOR_API_KEY_ENV_VAR,
+            ]),
             env_var_fn(),
             |_| Ok(Some("saved-deepseek".to_string())),
         )
@@ -481,7 +479,11 @@ mod tests {
         clear_runtime_xai_api_key();
         let resolved = resolve_provider_api_key_with(
             crate::credentials_store::DEEPSEEK_API_KEY_ID,
-            &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+            &names([
+                API_KEY_ENV_VAR,
+                LEGACY_API_KEY_ENV_VAR,
+                VENDOR_API_KEY_ENV_VAR,
+            ]),
             env_var_fn(),
             |_| Ok(Some("saved-deepseek".to_string())),
         )
@@ -493,7 +495,11 @@ mod tests {
             let _unset_legacy = EnvGuard::unset(LEGACY_API_KEY_ENV_VAR);
             let resolved = resolve_provider_api_key_with(
                 crate::credentials_store::DEEPSEEK_API_KEY_ID,
-                &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+                &names([
+                    API_KEY_ENV_VAR,
+                    LEGACY_API_KEY_ENV_VAR,
+                    VENDOR_API_KEY_ENV_VAR,
+                ]),
                 env_var_fn(),
                 |_| Ok(Some("saved-deepseek".to_string())),
             )
@@ -504,7 +510,11 @@ mod tests {
             let _unset = clear_env();
             let resolved = resolve_provider_api_key_with(
                 crate::credentials_store::DEEPSEEK_API_KEY_ID,
-                &names([API_KEY_ENV_VAR, LEGACY_API_KEY_ENV_VAR, VENDOR_API_KEY_ENV_VAR]),
+                &names([
+                    API_KEY_ENV_VAR,
+                    LEGACY_API_KEY_ENV_VAR,
+                    VENDOR_API_KEY_ENV_VAR,
+                ]),
                 env_var_fn(),
                 |id| {
                     assert_eq!(id, crate::credentials_store::DEEPSEEK_API_KEY_ID);

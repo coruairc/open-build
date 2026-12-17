@@ -4,7 +4,7 @@
 use agent_client_protocol as acp;
 use xai_grok_shell::sampling::types::{ReasoningEffortOption, supports_reasoning_effort_meta};
 
-use crate::acp::model_state::ModelState;
+use crate::acp::model_state::{ModelState, provider_for, provider_name_for};
 use crate::app::actions::{Action, ModelChoice};
 use crate::slash::command::{
     AppCtx, ArgItem, CommandExecCtx, CommandResult, SlashCommand, slash_meta,
@@ -77,38 +77,39 @@ impl SlashCommand for ModelCommand {
         }
 
         // A trailing window or effort after the model is a session switch
-        if let Some((id, rest)) = split_model_rest(ctx.models, trimmed) {
-            let windows = ctx.models.context_window_options_for(&id);
-            let (window, effort_token) = match split_window_effort(rest, &windows) {
-                Ok(split) => split,
-                Err(message) => return CommandResult::Error(message),
-            };
+        let (id, rest) = match split_model_rest_checked(ctx.models, trimmed) {
+            Ok(Some(pair)) => pair,
+            Ok(None) => return CommandResult::Error(format!("Unknown model: {trimmed}")),
+            Err(message) => return CommandResult::Error(message),
+        };
+        let windows = ctx.models.context_window_options_for(&id);
+        let (window, effort_token) = match split_window_effort(rest, &windows) {
+            Ok(split) => split,
+            Err(message) => return CommandResult::Error(message),
+        };
 
-            // A window alone keeps the current model's effort, like `/context-window`
-            if let Some(window) = window
-                && effort_token.is_empty()
-            {
-                let effort = ctx
-                    .models
-                    .reasoning_effort
-                    .filter(|_| ctx.models.current.as_ref() == Some(&id));
-                return CommandResult::Action(Action::SwitchModel(ModelChoice {
-                    model_id: id,
-                    effort,
-                    context_window_selection: Some(window),
-                }));
-            }
-            return match ctx.models.resolve_effort_for_model(&id, effort_token) {
-                Ok(effort) => CommandResult::Action(Action::SwitchModel(ModelChoice {
-                    model_id: id,
-                    effort: Some(effort),
-                    context_window_selection: window,
-                })),
-                Err(err) => CommandResult::Error(err.message()),
-            };
+        // A window alone keeps the current model's effort, like `/context-window`
+        if let Some(window) = window
+            && effort_token.is_empty()
+        {
+            let effort = ctx
+                .models
+                .reasoning_effort
+                .filter(|_| ctx.models.current.as_ref() == Some(&id));
+            return CommandResult::Action(Action::SwitchModel(ModelChoice {
+                model_id: id,
+                effort,
+                context_window_selection: Some(window),
+            }));
         }
-
-        CommandResult::Error(format!("Unknown model: {trimmed}"))
+        match ctx.models.resolve_effort_for_model(&id, effort_token) {
+            Ok(effort) => CommandResult::Action(Action::SwitchModel(ModelChoice {
+                model_id: id,
+                effort: Some(effort),
+                context_window_selection: window,
+            })),
+            Err(err) => CommandResult::Error(err.message()),
+        }
     }
 }
 
@@ -140,7 +141,11 @@ enum ChainedPhase {
 
 /// The sub-menu for `args_query`, or `None` while the user is still picking a model.
 fn chained_phase(models: &ModelState, args_query: &str) -> Option<ChainedPhase> {
-    let (id, key, rest) = longest_chained_prefix(models, args_query)?;
+    let (id, key, rest) = match longest_chained_prefix(models, args_query)? {
+        ChainedPrefixMatch::Unique(id, key, rest) => (id, key, rest),
+        // An ambiguous bare name must not open a sub-menu for an arbitrary row.
+        ChainedPrefixMatch::Ambiguous(_) => return None,
+    };
     let model_id = id.clone();
     let windows = models.context_window_options_for(&model_id);
     let reasoning = models
@@ -232,12 +237,23 @@ fn has_chained_args(models: &ModelState, id: &acp::ModelId, info: &acp::ModelInf
     supports_reasoning_effort(info) || models.context_window_options_for(id).len() > 1
 }
 
+enum ChainedPrefixMatch<'a> {
+    Unique(&'a acp::ModelId, String, &'a str),
+    /// Two or more models match the same longest key (e.g. a display name
+    /// shared by two providers). Carries the matching keys for the error.
+    Ambiguous(Vec<String>),
+}
+
 /// The longest name or id that prefixes `args` among models with a sub-menu, and the text after it.
+/// The matched key is owned: it may be the synthesized `provider/model` form.
+/// Tracks every matching model so an ambiguous bare name is a hard failure
+/// rather than a silent first-row pick (PLAN-2 / T-09-08).
 fn longest_chained_prefix<'a>(
     models: &'a ModelState,
     args: &'a str,
-) -> Option<(&'a acp::ModelId, &'a str, &'a str)> {
-    let mut best: Option<(&acp::ModelId, &str, &str)> = None;
+) -> Option<ChainedPrefixMatch<'a>> {
+    let ambiguous = ambiguous_display_names(models);
+    let mut matches: Vec<(&'a acp::ModelId, String, &'a str)> = Vec::new();
     for (id, info) in models
         .available
         .iter()
@@ -245,26 +261,68 @@ fn longest_chained_prefix<'a>(
     {
         let name = info.name.as_str();
         let id_str = id.0.as_ref();
-        for key in [name, id_str] {
-            if best.is_some_and(|(_, prev, _)| prev.len() >= key.len()) {
-                continue;
-            }
-            if let Some(rest) = split_on_model_key(args, key) {
-                best = Some((id, key, rest));
+        // A shared display name makes the picker insert the qualified
+        // `provider/model` form, so the chain must split on it too.
+        let qualified = qualified_insert_id(id, info, &ambiguous);
+        let mut keys: Vec<&str> = vec![name, id_str];
+        if let Some(qualified) = qualified.as_deref() {
+            keys.push(qualified);
+        }
+        let mut best_for_model: Option<(String, &'a str)> = None;
+        for key in keys {
+            if let Some(rest) = split_on_model_key(args, key)
+                && best_for_model
+                    .as_ref()
+                    .is_none_or(|(prev, _)| key.len() > prev.len())
+            {
+                best_for_model = Some((key.to_string(), rest));
             }
         }
+        if let Some((key, rest)) = best_for_model {
+            matches.push((id, key, rest));
+        }
     }
-    best
+    if matches.is_empty() {
+        return None;
+    }
+    let max_len = matches
+        .iter()
+        .map(|(_, key, _)| key.len())
+        .max()
+        .unwrap_or(0);
+    let mut winners: Vec<(&'a acp::ModelId, String, &'a str)> = matches
+        .into_iter()
+        .filter(|(_, key, _)| key.len() == max_len)
+        .collect();
+    if winners.len() == 1 {
+        let (id, key, rest) = winners.remove(0);
+        Some(ChainedPrefixMatch::Unique(id, key, rest))
+    } else {
+        Some(ChainedPrefixMatch::Ambiguous(
+            winners.into_iter().map(|(_, key, _)| key).collect(),
+        ))
+    }
+}
+
+fn split_model_rest_checked<'a>(
+    models: &'a ModelState,
+    args: &'a str,
+) -> Result<Option<(acp::ModelId, &'a str)>, String> {
+    match longest_chained_prefix(models, args) {
+        None => Ok(None),
+        Some(ChainedPrefixMatch::Ambiguous(matches)) => Err(format!(
+            "Ambiguous model \"{}\"; qualify it as provider/model",
+            matches.join(", ")
+        )),
+        Some(ChainedPrefixMatch::Unique(id, _, rest)) => {
+            let rest = rest.trim();
+            Ok((!rest.is_empty()).then(|| (id.clone(), rest)))
+        }
+    }
 }
 
 fn split_model_rest<'a>(models: &'a ModelState, args: &'a str) -> Option<(acp::ModelId, &'a str)> {
-    let (id, _, rest) = longest_chained_prefix(models, args)?;
-    let rest = rest.trim();
-    if rest.is_empty() {
-        None
-    } else {
-        Some((id.clone(), rest))
-    }
+    split_model_rest_checked(models, args).ok().flatten()
 }
 
 /// A window is always the first token, and the remaining words are the effort.
@@ -285,30 +343,75 @@ fn split_window_effort<'a>(
     }
 }
 
+/// Display names (ASCII-case-insensitive) shared by two or more picker rows.
+/// A shared name makes the rows insert the qualified `provider/model` form so
+/// the selection cannot cross providers (D-09-04).
+fn ambiguous_display_names(models: &ModelState) -> std::collections::HashSet<String> {
+    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for info in models.available.values() {
+        *counts.entry(info.name.to_ascii_lowercase()).or_default() += 1;
+    }
+    counts
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .map(|(name, _)| name)
+        .collect()
+}
+
+/// The qualified `provider/<catalog id>` insert form for a row whose display
+/// name is shared; `None` when the name is unique or the entry carries no
+/// provider meta (a unique display name still inserts the name so existing
+/// flows keep working).
+fn qualified_insert_id(
+    id: &acp::ModelId,
+    info: &acp::ModelInfo,
+    ambiguous: &std::collections::HashSet<String>,
+) -> Option<String> {
+    if !ambiguous.contains(&info.name.to_ascii_lowercase()) {
+        return None;
+    }
+    let provider = provider_for(info)?;
+    Some(format!("{provider}/{}", id.0.as_ref()))
+}
+
 /// One row per logical model.
 fn build_model_items(models: &ModelState) -> Vec<ArgItem> {
     let current_id = models.current.as_ref();
+    let ambiguous = ambiguous_display_names(models);
     let mut items: Vec<ArgItem> = Vec::with_capacity(models.available.len());
     for (id, info) in &models.available {
         let is_current = current_id == Some(id);
         let chains = has_chained_args(models, id, info);
 
+        // The provider label groups the picker visually (`Provider · Name`);
+        // rows without provider meta keep the bare name.
+        let label = match provider_name_for(info) {
+            Some(provider) => format!("{provider} · {}", info.name),
+            None => info.name.clone(),
+        };
         let display = if is_current {
-            format!("{} (current)", info.name)
+            format!("{label} (current)")
         } else {
-            info.name.clone()
+            label
         };
 
+        let qualified = qualified_insert_id(id, info, &ambiguous);
+        let insert_base = qualified.clone().unwrap_or_else(|| info.name.clone());
         // The trailing space makes Enter advance to the window or effort phase instead of submitting
         let insert_text = if chains {
-            format!("{} ", info.name)
+            format!("{insert_base} ")
         } else {
-            info.name.clone()
+            insert_base
+        };
+        let match_text = match qualified {
+            // The matcher sees both the display name and the qualified form.
+            Some(qualified) => format!("{} {}", info.name, qualified),
+            None => info.name.clone(),
         };
 
         items.push(ArgItem {
             display,
-            match_text: info.name.clone(),
+            match_text,
             insert_text,
             description: info.description.clone().unwrap_or_default(),
         });
@@ -928,6 +1031,147 @@ mod tests {
                 assert_eq!(resolved_id, id);
             }
             other => panic!("expected Action::SetDefaultModel(<id>), got {other:?}"),
+        }
+    }
+
+    // ---- Phase 9 plan 09-02: provider labels and qualified inserts ----
+
+    fn plain_model_with_provider(
+        id: &str,
+        name: &str,
+        provider: &str,
+        provider_name: &str,
+    ) -> (acp::ModelId, acp::ModelInfo) {
+        let model_id = acp::ModelId::new(Arc::from(id));
+        let info = acp::ModelInfo::new(model_id.clone(), name.to_string()).meta(
+            serde_json::json!({
+                "modelProvider": provider,
+                "modelProviderName": provider_name,
+            })
+            .as_object()
+            .cloned(),
+        );
+        (model_id, info)
+    }
+
+    #[test]
+    fn picker_labels_include_the_provider() {
+        let mut state = ModelState::default();
+        let (id, info) = plain_model_with_provider("solo", "Solo", "pa", "Provider A");
+        state.available.insert(id, info);
+        let (plain_id, plain_info) = plain_model("legacy", "Legacy");
+        state.available.insert(plain_id, plain_info);
+
+        let items = build_model_items(&state);
+        let solo = items
+            .iter()
+            .find(|i| i.match_text.contains("Solo"))
+            .expect("solo row");
+        assert_eq!(solo.display, "Provider A · Solo");
+        assert_eq!(
+            solo.insert_text, "Solo",
+            "a unique display name still inserts the name"
+        );
+        let legacy = items
+            .iter()
+            .find(|i| i.match_text == "Legacy")
+            .expect("legacy row");
+        assert_eq!(legacy.display, "Legacy", "no provider meta, no prefix");
+    }
+
+    #[test]
+    fn duplicate_display_names_insert_qualified_text() {
+        let mut state = ModelState::default();
+        let (id_a, info_a) = plain_model_with_provider("a-same", "Same", "pa", "Provider A");
+        let (id_b, info_b) = plain_model_with_provider("b-same", "Same", "pb", "Provider B");
+        state.available.insert(id_a, info_a);
+        state.available.insert(id_b, info_b);
+
+        let items = build_model_items(&state);
+        assert_eq!(items.len(), 2);
+        let row_a = items
+            .iter()
+            .find(|i| i.insert_text.contains("pa/"))
+            .expect("pa row");
+        let row_b = items
+            .iter()
+            .find(|i| i.insert_text.contains("pb/"))
+            .expect("pb row");
+        assert_eq!(row_a.display, "Provider A · Same");
+        assert_eq!(row_a.insert_text, "pa/a-same");
+        assert_eq!(row_b.insert_text, "pb/b-same");
+        assert!(
+            row_a.match_text.contains("Same") && row_a.match_text.contains("pa/a-same"),
+            "the matcher sees both the name and the qualified form: {}",
+            row_a.match_text
+        );
+        // The qualified insert resolves back through the picker state.
+        assert_eq!(
+            state.resolve_by_name_or_id(&row_a.insert_text),
+            Some(acp::ModelId::new(Arc::from("a-same")))
+        );
+    }
+
+    #[test]
+    fn run_qualified_query_dispatches_resolved_catalog_id() {
+        let mut state = ModelState::default();
+        let (id_a, info_a) = plain_model_with_provider("a-same", "Same", "pa", "Provider A");
+        let (id_b, info_b) = plain_model_with_provider("b-same", "Same", "pb", "Provider B");
+        state.available.insert(id_a, info_a);
+        state.available.insert(id_b.clone(), info_b);
+        let mut ctx = dummy_exec_ctx(&state);
+        match ModelCommand.run(&mut ctx, "pb/Same") {
+            CommandResult::Action(Action::SetDefaultModel(resolved)) => {
+                assert_eq!(resolved, id_b);
+            }
+            other => panic!("expected Action::SetDefaultModel(b-same), got {other:?}"),
+        }
+        let mut ctx = dummy_exec_ctx(&state);
+        assert!(
+            matches!(ModelCommand.run(&mut ctx, "Same"), CommandResult::Error(_)),
+            "an ambiguous bare name must be rejected, not silently picked"
+        );
+    }
+
+    /// PLAN-2: `/model Same high` with two providers sharing display name
+    /// "Same" must be a hard ambiguity error, not silently pick the first row;
+    /// the qualified form resolves uniquely.
+    #[test]
+    fn ambiguous_display_name_with_chained_args_is_rejected() {
+        fn provider_model_with_reasoning(
+            id: &str,
+            name: &str,
+            provider: &str,
+            provider_name: &str,
+        ) -> (acp::ModelId, acp::ModelInfo) {
+            let (id, info) = plain_model_with_provider(id, name, provider, provider_name);
+            let mut meta = info.meta.clone().unwrap_or_default();
+            meta.insert(
+                "supportsReasoningEffort".into(),
+                serde_json::Value::Bool(true),
+            );
+            (id, info.meta(Some(meta)))
+        }
+        let mut state = ModelState::default();
+        let (id_a, info_a) = provider_model_with_reasoning("a-same", "Same", "pa", "Provider A");
+        let (id_b, info_b) = provider_model_with_reasoning("b-same", "Same", "pb", "Provider B");
+        state.available.insert(id_a.clone(), info_a);
+        state.available.insert(id_b, info_b);
+
+        let mut ctx = dummy_exec_ctx(&state);
+        let result = ModelCommand.run(&mut ctx, "Same high");
+        assert!(
+            matches!(result, CommandResult::Error(_)),
+            "an ambiguous bare display name with chained args must be an error, got {result:?}"
+        );
+
+        let mut ctx = dummy_exec_ctx(&state);
+        match ModelCommand.run(&mut ctx, "pa/a-same high") {
+            CommandResult::Action(Action::SwitchModel(choice)) => {
+                assert_eq!(choice.model_id, id_a);
+                assert_eq!(choice.effort, Some(ReasoningEffort::High));
+            }
+            other => panic!("qualified chained query must resolve, got {other:?}"),
         }
     }
 

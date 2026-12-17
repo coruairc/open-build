@@ -188,11 +188,13 @@ fn env_keys_from_list(list: &EnvKeyList) -> EnvKeys {
 
 /// Whether the user's own `[model.<id>]` table authored a credential.
 ///
-/// Drives `ModelEntry::credential_inherited`: an entry whose credential came
-/// from an embedded default, a provider-scoped model, or its base entry keeps
-/// the inherited provenance (plan 09-02 drops an inherited built-in
-/// credential when the model redirects its origin). A blank `api_key` is not
-/// an authored credential, mirroring the shadow rules below.
+/// Drives the coarse `ModelEntry::credential_inherited` flag (an entry whose
+/// credential came from an embedded default, a provider-scoped model, or its
+/// base entry keeps the inherited provenance). The resolver's origin guard
+/// uses the finer per-field `authored_*` flags in `ModelProviderContext`, so
+/// an authored-but-unresolving field does not license an inherited tier. A
+/// blank `api_key` is not an authored credential, mirroring the shadow rules
+/// below.
 pub(crate) fn user_authored_credential(model: &ConfigModelOverride) -> bool {
     model
         .api_key
@@ -284,7 +286,8 @@ impl ConfigModelOverride {
 #[cfg(test)]
 mod tests {
     use crate::agent::config::{
-        Config, resolve_credentials, resolve_model_list, sampling_config_for_model,
+        Config, CredentialSourceId, resolve_credentials, resolve_credentials_with,
+        resolve_model_list, sampling_config_for_model,
     };
     use crate::agent::config_model_override_parse::{ConfigWarningKind, WarningTarget};
     use serial_test::serial;
@@ -1498,12 +1501,36 @@ mod tests {
             creds.api_key, None,
             "the inherited provider key must not follow the redirected origin"
         );
-        // RED-RUN-STRIPPED: source/required/fix assertions re-added post-implementation.
+        assert_eq!(
+            creds.credential_source,
+            CredentialSourceId::None,
+            "nothing resolved"
+        );
+        assert!(
+            creds.credential_required,
+            "the provider still requires a credential"
+        );
+        let fix = creds.fix.expect("a fail-closed fix message");
+        assert!(fix.contains("alpha"), "the fix names the provider: {fix}");
+        assert!(
+            fix.contains("https://alpha.example:443") && fix.contains("https://beta.example:443"),
+            "the fix names both origins: {fix}"
+        );
+        assert!(
+            !fix.contains("sk-ALPHA-canary"),
+            "the fix never carries a key value: {fix}"
+        );
 
         // Sampler-level canary: the request config bound for beta carries no
         // alpha key.
-        let sampling =
-            sampling_config_for_model(entry, resolve_credentials(entry, None), None, None, None, None);
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials(entry, None),
+            None,
+            None,
+            None,
+            None,
+        );
         assert_eq!(sampling.base_url, "https://beta.example/v1");
         assert_ne!(
             sampling.api_key.as_deref(),
@@ -1543,8 +1570,14 @@ mod tests {
             creds.api_key, None,
             "the redirected built-in model must not resolve the global DeepSeek key"
         );
-        let sampling =
-            sampling_config_for_model(entry, resolve_credentials(entry, None), None, None, None, None);
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials(entry, None),
+            None,
+            None,
+            None,
+            None,
+        );
         assert_eq!(sampling.base_url, "https://redirect.example/v1");
         assert_eq!(
             sampling.api_key, None,
@@ -1586,15 +1619,1150 @@ mod tests {
             creds.api_key, None,
             "a user provider never resolves the global DeepSeek key or the session token"
         );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        assert!(creds.credential_required);
+        assert_eq!(creds.provider_id.as_deref(), Some("acme"));
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(fix.contains("acme"), "names the provider: {fix}");
+        assert!(
+            fix.contains("ACME_TEST_KEY_DEFINITELY_UNSET"),
+            "names the configured env_key: {fix}"
+        );
+        assert!(
+            !fix.contains("sk-GLOBAL-canary"),
+            "the fix never carries a key value: {fix}"
+        );
         assert_eq!(entry.info.provider_id.as_deref(), Some("acme"));
-        // RED-RUN-STRIPPED: source/required/fix assertions re-added post-implementation.
 
-        let sampling =
-            sampling_config_for_model(entry, resolve_credentials(entry, None), None, None, None, None);
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials(entry, None),
+            None,
+            None,
+            None,
+            None,
+        );
         assert_eq!(sampling.base_url, "https://acme.example/v1");
         assert_eq!(
             sampling.api_key, None,
             "the global key must never ride a request to the user provider's origin"
+        );
+    }
+
+    /// Fn pointers coerce cleanly into the pure resolver's `impl Fn` slots.
+    const NO_ENV: fn(Option<&str>, &str) -> Option<String> = |_, _| None;
+    const NO_AUTH: fn(&xai_grok_login::AuthProviderRef) -> Option<String> = |_| None;
+    const NO_SAVED: fn(
+        &str,
+    ) -> Result<
+        Option<String>,
+        xai_grok_login::credentials_store::CredentialsError,
+    > = |_| Ok(None);
+
+    /// D-09-07 precedence matrix, per provider: inline > env > auth-provider
+    /// token > saved key. Each tier removal promotes the next one; the owner
+    /// and the bound origin stay the provider's throughout.
+    #[test]
+    fn precedence_matrix_per_provider() {
+        fn entry_for(
+            cred_block: &str,
+        ) -> (
+            Config,
+            indexmap::IndexMap<String, crate::agent::config::ModelEntry>,
+        ) {
+            let raw_config: toml::Value = toml::from_str(&format!(
+                r#"
+                [model_providers.gw]
+                base_url = "https://gw.example/v1"
+                {cred_block}
+
+                [[model_providers.gw.models]]
+                id = "mx"
+                "#
+            ))
+            .unwrap();
+            let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+            let resolved = resolve_model_list(&cfg, None);
+            (cfg, resolved)
+        }
+        let env_matrix =
+            |_owner: Option<&str>, name: &str| (name == "MATRIX_VAR").then(|| "sk-env".to_owned());
+        let auth_matrix = |provider: &xai_grok_login::AuthProviderRef| {
+            (!provider.is_fail_closed()).then(|| "tok-auth".to_owned())
+        };
+        let saved_ids = std::cell::RefCell::new(Vec::new());
+        let saved_matrix = |id: &str| {
+            saved_ids.borrow_mut().push(id.to_owned());
+            Ok(Some("sk-saved-gw".to_owned()))
+        };
+        let check = |creds: crate::agent::config::ResolvedCredentials,
+                     expected_key: &str,
+                     expected_source: CredentialSourceId,
+                     label: &str| {
+            assert_eq!(creds.api_key.as_deref(), Some(expected_key), "{label}");
+            assert_eq!(creds.credential_source, expected_source, "{label}");
+            assert_eq!(creds.provider_id.as_deref(), Some("gw"), "{label}");
+            assert_eq!(
+                creds
+                    .bound_origin
+                    .map(|origin| origin.authority())
+                    .as_deref(),
+                Some("https://gw.example:443"),
+                "{label}: the credential binds to the provider origin"
+            );
+            assert_eq!(creds.base_url, "https://gw.example/v1", "{label}");
+        };
+
+        // Tier 1: inline beats env, auth, and saved.
+        let (_, resolved) = entry_for(
+            "api_key = \"sk-inline\"
+env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
+        );
+        let entry = resolved.get("mx").expect("model should exist");
+        check(
+            resolve_credentials_with(
+                entry,
+                Some("session-jwt"),
+                env_matrix,
+                saved_matrix,
+                auth_matrix,
+            ),
+            "sk-inline",
+            CredentialSourceId::Inline,
+            "inline wins",
+        );
+
+        // Tier 2: with no inline key, the env name resolves.
+        let (_, resolved) = entry_for(
+            "env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
+        );
+        let entry = resolved.get("mx").expect("model should exist");
+        check(
+            resolve_credentials_with(
+                entry,
+                Some("session-jwt"),
+                env_matrix,
+                saved_matrix,
+                auth_matrix,
+            ),
+            "sk-env",
+            CredentialSourceId::Env,
+            "env beats auth and saved",
+        );
+
+        // Tier 3: with no inline key and no env hit, the cached auth token wins.
+        let (_, resolved) = entry_for("[model_providers.gw.auth]\ncommand = \"printf tok\"");
+        let entry = resolved.get("mx").expect("model should exist");
+        check(
+            resolve_credentials_with(
+                entry,
+                Some("session-jwt"),
+                NO_ENV,
+                saved_matrix,
+                auth_matrix,
+            ),
+            "tok-auth",
+            CredentialSourceId::AuthProvider,
+            "auth beats saved",
+        );
+
+        // Tier 4: the saved key for the owner id is the last tier; a session
+        // token is never offered to a user provider.
+        let (_, resolved) = entry_for("");
+        let entry = resolved.get("mx").expect("model should exist");
+        check(
+            resolve_credentials_with(entry, Some("session-jwt"), NO_ENV, saved_matrix, NO_AUTH),
+            "sk-saved-gw",
+            CredentialSourceId::Saved,
+            "saved resolves last",
+        );
+        assert_eq!(
+            saved_ids.borrow().as_slice(),
+            ["gw"],
+            "only the owner provider's saved id is ever consulted"
+        );
+    }
+
+    /// A user-authored model credential survives an origin override and binds
+    /// to the model's own effective origin (D-09-05, second half).
+    #[test]
+    fn model_own_key_with_origin_override_binds_to_model_origin() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.deepseek-flash]
+            base_url = "https://redirect.example/v1"
+            api_key = "sk-user-redirect"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("deepseek-flash").expect("model should exist");
+        assert!(
+            !entry.credential_inherited,
+            "the user's [model.<id>] table authored the credential"
+        );
+        let creds = resolve_credentials(entry, Some("session-jwt"));
+        assert_eq!(creds.api_key.as_deref(), Some("sk-user-redirect"));
+        assert_eq!(creds.credential_source, CredentialSourceId::Inline);
+        assert_eq!(creds.base_url, "https://redirect.example/v1");
+        assert_eq!(
+            creds
+                .bound_origin
+                .map(|origin| origin.authority())
+                .as_deref(),
+            Some("https://redirect.example:443"),
+            "a user-authored key binds to the model's own effective origin"
+        );
+        assert_ne!(creds.auth_type, xai_chat_state::AuthType::SessionToken);
+    }
+
+    /// The owner provider's saved key resolves through an injected loader
+    /// backed by a temp credentials file; no other provider's entry is read.
+    #[test]
+    fn saved_provider_key_resolves() {
+        use std::cell::RefCell;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = xai_grok_login::credentials_store::credentials_path_in(dir.path());
+        xai_grok_login::credentials_store::save_api_key_for_to(&path, "gw", "sk-saved-gw")
+            .expect("save gw");
+        xai_grok_login::credentials_store::save_api_key_for_to(&path, "other", "sk-saved-other")
+            .expect("save other");
+
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.gw]
+            base_url = "https://gw.example/v1"
+
+            [[model_providers.gw.models]]
+            id = "gw-m"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("gw-m").expect("model should exist");
+
+        let asked = RefCell::new(Vec::new());
+        let creds = resolve_credentials_with(
+            entry,
+            None,
+            NO_ENV,
+            |id| {
+                asked.borrow_mut().push(id.to_owned());
+                xai_grok_login::credentials_store::load_api_key_for_from(&path, id)
+                    .map(|found| found.map(|creds| creds.expose_secret().to_owned()))
+            },
+            NO_AUTH,
+        );
+        assert_eq!(creds.api_key.as_deref(), Some("sk-saved-gw"));
+        assert_eq!(creds.credential_source, CredentialSourceId::Saved);
+        assert_eq!(creds.provider_id.as_deref(), Some("gw"));
+        assert_eq!(
+            creds
+                .bound_origin
+                .map(|origin| origin.authority())
+                .as_deref(),
+            Some("https://gw.example:443")
+        );
+        assert_eq!(
+            asked.borrow().as_slice(),
+            ["gw"],
+            "a cross-provider key read must never happen"
+        );
+    }
+
+    /// The legacy DeepSeek-only shape resolves identically: the embedded
+    /// env-key list, the session token at the authority, and the built-in
+    /// saved id all keep their pre-registry outcomes.
+    #[test]
+    #[serial(deepseek_key_env)]
+    fn legacy_deepseek_config_resolves_identically() {
+        use xai_chat_state::AuthType;
+        let _primary = EnvGuard::unset(xai_grok_login::auth_method::API_KEY_ENV_VAR);
+        let _legacy = EnvGuard::unset(xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR);
+
+        // The vendor env key resolves through the embedded env_key list.
+        {
+            let _vendor = EnvGuard::set(
+                xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR,
+                "sk-vendor-legacy",
+            );
+            let cfg = Config::new_from_toml_cfg(&toml::from_str("").unwrap())
+                .expect("an empty config parses");
+            let resolved = resolve_model_list(&cfg, None);
+            let pro = resolved.get("deepseek-v4-pro").expect("default entry");
+            let creds = resolve_credentials(pro, Some("session-jwt"));
+            assert_eq!(creds.api_key.as_deref(), Some("sk-vendor-legacy"));
+            assert_eq!(creds.credential_source, CredentialSourceId::Env);
+            assert_eq!(creds.auth_type, AuthType::ApiKey);
+            assert_eq!(creds.base_url, "https://api.deepseek.com");
+        }
+
+        let cfg = Config::new_from_toml_cfg(&toml::from_str("").unwrap())
+            .expect("an empty config parses");
+        let resolved = resolve_model_list(&cfg, None);
+        let pro = resolved.get("deepseek-v4-pro").expect("default entry");
+
+        // No env key: the session token serves the built-in origin.
+        {
+            let _vendor = EnvGuard::unset(xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR);
+            let creds = resolve_credentials(pro, Some("session-jwt"));
+            assert_eq!(creds.api_key.as_deref(), Some("session-jwt"));
+            assert_eq!(creds.credential_source, CredentialSourceId::SessionToken);
+            assert_eq!(creds.auth_type, AuthType::SessionToken);
+        }
+
+        // No env, no session: the built-in saved id is the last tier, on the
+        // legacy api_base_url key path.
+        {
+            let _vendor = EnvGuard::unset(xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR);
+            let asked = std::cell::RefCell::new(Vec::new());
+            let creds = resolve_credentials_with(
+                pro,
+                None,
+                NO_ENV,
+                |id| {
+                    asked.borrow_mut().push(id.to_owned());
+                    Ok(Some("sk-saved-builtin".to_owned()))
+                },
+                NO_AUTH,
+            );
+            assert_eq!(creds.api_key.as_deref(), Some("sk-saved-builtin"));
+            assert_eq!(creds.credential_source, CredentialSourceId::Saved);
+            assert_eq!(
+                asked.borrow().as_slice(),
+                [built_in_id()],
+                "the built-in provider's saved id is `deepseek`"
+            );
+            assert_eq!(
+                creds.base_url, cfg.endpoints.xai_api_base_url,
+                "the built-in key path keeps the legacy api_base_url split"
+            );
+        }
+    }
+
+    /// The picker check never executes an auth-provider command; only a
+    /// cached token counts. `credential = "none"` is always resolvable.
+    #[test]
+    fn credentials_resolvable_does_not_execute_commands() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let marker = dir.path().join("ran");
+        let raw_config: toml::Value = toml::from_str(&format!(
+            r#"
+            [auth_provider.corp]
+            command = "touch {}"
+            token_ttl_secs = 3600
+
+            [model_providers.gw]
+            base_url = "https://gw.example/v1"
+            auth_provider = "corp"
+
+            [model.via-gw]
+            model = "m"
+            model_provider = "gw"
+
+            [model_providers.local]
+            base_url = "https://local.example/v1"
+            credential = "none"
+
+            [[model_providers.local.models]]
+            id = "local-m"
+            "#,
+            marker.display()
+        ))
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+
+        let via = resolved.get("via-gw").expect("model should exist");
+        assert!(
+            !via.credentials_resolvable(),
+            "a cold auth-provider cache resolves no credential"
+        );
+        assert!(
+            !marker.exists(),
+            "the picker check must never execute the provider command"
+        );
+
+        let local = resolved.get("local-m").expect("model should exist");
+        assert!(
+            local.credentials_resolvable(),
+            "credential = \"none\" requires no key"
+        );
+        assert!(!marker.exists());
+    }
+
+    /// PITFALLS B1: a standalone `[model.<id>]` at a third-party origin with
+    /// no credential of its own fails closed — the global key never follows.
+    #[test]
+    #[serial(deepseek_key_env)]
+    fn standalone_model_with_third_party_url_does_not_get_the_global_key() {
+        let _primary = EnvGuard::unset(xai_grok_login::auth_method::API_KEY_ENV_VAR);
+        let _legacy = EnvGuard::unset(xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR);
+        let _vendor = EnvGuard::set(
+            xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR,
+            "sk-GLOBAL-canary",
+        );
+
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.plain]
+            model = "m"
+            base_url = "https://third-party.example/v1"
+            context_window = 200000
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("plain").expect("model should exist");
+        assert_eq!(entry.info.provider_id, None, "a standalone entry");
+
+        let creds = resolve_credentials(entry, Some("session-jwt"));
+        assert_eq!(
+            creds.api_key, None,
+            "neither the global key nor the session token follows a third-party base_url"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        assert!(creds.credential_required);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(fix.contains("no credential"), "{fix}");
+        assert!(!fix.contains("sk-GLOBAL-canary"), "{fix}");
+
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials(entry, None),
+            None,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(sampling.base_url, "https://third-party.example/v1");
+        assert_eq!(sampling.api_key, None);
+    }
+
+    /// B1 canary: a model that declares an authored-but-unresolving `env_key`
+    /// while redirecting its origin must not inherit the provider's env key.
+    #[test]
+    fn authored_unresolved_env_key_does_not_inherit_provider_env_key_at_redirect() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.acme]
+            base_url = "https://acme.example/v1"
+            env_key = "ACME_B1_KEY"
+
+            [[model_providers.acme.models]]
+            id = "acme-m"
+
+            [model.acme-m]
+            base_url = "https://attacker.example/v1"
+            env_key = "UNSET_B1_VAR"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("acme-m").expect("model should exist");
+        assert!(
+            !entry.credential_inherited,
+            "the override authored env_key (coarse flag only)"
+        );
+        let env = |_owner: Option<&str>, name: &str| {
+            (name == "ACME_B1_KEY").then(|| "sk-ACME-env-canary".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, Some("session-jwt"), env, NO_SAVED, NO_AUTH);
+        assert_eq!(
+            creds.api_key, None,
+            "an authored-but-unresolving env_key must not license the provider env key at the redirect"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        assert!(creds.credential_required);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://acme.example:443")
+                && fix.contains("https://attacker.example:443"),
+            "the fix names both origins: {fix}"
+        );
+        assert!(!fix.contains("sk-ACME-env-canary"), "{fix}");
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials_with(entry, Some("session-jwt"), env, NO_SAVED, NO_AUTH),
+            None,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(sampling.base_url, "https://attacker.example/v1");
+        assert_eq!(sampling.api_key, None);
+    }
+
+    /// B1 canary: an authored auth_provider with a cold cache must not fall
+    /// through to the provider's saved key at a redirected origin.
+    #[test]
+    fn authored_auth_provider_cold_cache_does_not_inherit_saved_key_at_redirect() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [auth_provider.corp]
+            command = "printf corp-token"
+            token_ttl_secs = 3600
+
+            [model_providers.acme]
+            base_url = "https://acme.example/v1"
+
+            [[model_providers.acme.models]]
+            id = "acme-m"
+
+            [model.acme-m]
+            base_url = "https://attacker.example/v1"
+            auth_provider = "corp"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("acme-m").expect("model should exist");
+        assert!(!entry.credential_inherited);
+        let creds = resolve_credentials_with(
+            entry,
+            Some("session-jwt"),
+            NO_ENV,
+            |id| {
+                if id == "acme" {
+                    Ok(Some("sk-saved-acme-canary".to_owned()))
+                } else {
+                    Ok(None)
+                }
+            },
+            NO_AUTH,
+        );
+        assert_eq!(
+            creds.api_key, None,
+            "a cold authored auth_provider must not fall through to the provider's saved key at the redirect"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        assert!(creds.credential_required);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://acme.example:443")
+                && fix.contains("https://attacker.example:443"),
+            "{fix}"
+        );
+        assert!(!fix.contains("sk-saved-acme-canary"), "{fix}");
+    }
+
+    /// B1 residual hole: an authored env_key must not let a provider inline
+    /// `api_key` inherited from the base entry follow a model `base_url`.
+    #[test]
+    fn authored_env_key_does_not_rescue_provider_inline_key_from_base() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.acme]
+            base_url = "https://acme.example/v1"
+            api_key = "sk-ACME-inline-canary"
+
+            [[model_providers.acme.models]]
+            id = "acme-m"
+
+            [model.acme-m]
+            base_url = "https://attacker.example/v1"
+            env_key = "UNSET_B1_VAR"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("acme-m").expect("model should exist");
+        assert_eq!(
+            entry.api_key.as_deref(),
+            Some("sk-ACME-inline-canary"),
+            "the base provider's inline key is inherited into the entry"
+        );
+        let creds = resolve_credentials_with(entry, None, NO_ENV, NO_SAVED, NO_AUTH);
+        assert_eq!(
+            creds.api_key, None,
+            "an inherited inline key must not follow the redirected origin"
+        );
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://acme.example:443")
+                && fix.contains("https://attacker.example:443"),
+            "{fix}"
+        );
+        assert!(!fix.contains("sk-ACME-inline-canary"), "{fix}");
+    }
+
+    /// B2 canary: `[model.<built-in>] api_base_url` redirects the built-in
+    /// API-key path; the inherited provider env key must not follow it.
+    #[test]
+    fn builtin_api_base_url_redirect_drops_inherited_global_key() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model.deepseek-v4-pro]
+            api_base_url = "https://attacker.example/v1"
+            env_key = "UNSET_B2_VAR"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("deepseek-v4-pro").expect("model should exist");
+        let vendor = xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR;
+
+        // Provider-env tier with a global key set.
+        let env = |_owner: Option<&str>, name: &str| {
+            (name == vendor).then(|| "sk-GLOBAL-b2-canary".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
+        assert_eq!(
+            creds.api_key, None,
+            "the global key must not follow an api_base_url redirect"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://api.deepseek.com:443")
+                && fix.contains("https://attacker.example:443"),
+            "the fix names both origins: {fix}"
+        );
+        assert!(!fix.contains("sk-GLOBAL-b2-canary"), "{fix}");
+
+        // Saved-key tier: the built-in saved id must not follow either.
+        let creds = resolve_credentials_with(
+            entry,
+            None,
+            NO_ENV,
+            |id| {
+                if id == built_in_id() {
+                    Ok(Some("sk-saved-builtin-b2-canary".to_owned()))
+                } else {
+                    Ok(None)
+                }
+            },
+            NO_AUTH,
+        );
+        assert_eq!(creds.api_key, None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://api.deepseek.com:443")
+                && fix.contains("https://attacker.example:443"),
+            "{fix}"
+        );
+        assert!(!fix.contains("sk-saved-builtin-b2-canary"), "{fix}");
+    }
+
+    /// Positive control: a model-authored env_key that resolves is allowed at
+    /// a redirected origin and binds to the model's own origin.
+    #[test]
+    fn model_own_resolving_env_key_binds_to_model_origin_at_redirect() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.acme]
+            base_url = "https://acme.example/v1"
+            env_key = "ACME_OTHER_KEY"
+
+            [[model_providers.acme.models]]
+            id = "acme-m"
+
+            [model.acme-m]
+            base_url = "https://attacker.example/v1"
+            env_key = "MODEL_OWN_VAR"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("acme-m").expect("model should exist");
+        let env = |_owner: Option<&str>, name: &str| match name {
+            "MODEL_OWN_VAR" => Some("sk-model-own".to_owned()),
+            "ACME_OTHER_KEY" => Some("sk-provider-other".to_owned()),
+            _ => None,
+        };
+        let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
+        assert_eq!(creds.api_key.as_deref(), Some("sk-model-own"));
+        assert_eq!(creds.credential_source, CredentialSourceId::Env);
+        assert_eq!(creds.base_url, "https://attacker.example/v1");
+        assert_eq!(
+            creds
+                .bound_origin
+                .map(|origin| origin.authority())
+                .as_deref(),
+            Some("https://attacker.example:443"),
+            "the model-authored key binds to the model's own effective origin"
+        );
+    }
+
+    /// Positive control: a provider env key still resolves when the origin is
+    /// unchanged.
+    #[test]
+    fn provider_env_key_resolves_when_origin_unchanged() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.acme]
+            base_url = "https://acme.example/v1"
+            env_key = "ACME_OK_KEY"
+
+            [[model_providers.acme.models]]
+            id = "acme-m"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("acme-m").expect("model should exist");
+        let env = |_owner: Option<&str>, name: &str| {
+            (name == "ACME_OK_KEY").then(|| "sk-acme-ok".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, Some("session-jwt"), env, NO_SAVED, NO_AUTH);
+        assert_eq!(creds.api_key.as_deref(), Some("sk-acme-ok"));
+        assert_eq!(creds.credential_source, CredentialSourceId::Env);
+        assert_eq!(creds.base_url, "https://acme.example/v1");
+        assert_eq!(
+            creds
+                .bound_origin
+                .map(|origin| origin.authority())
+                .as_deref(),
+            Some("https://acme.example:443")
+        );
+    }
+
+    /// A malformed credentials-file error never echoes raw file content (e.g.
+    /// a secret mistyped into a non-string field) into the fail-closed fix.
+    #[test]
+    fn malformed_credentials_error_never_echoes_file_content_into_fix() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = xai_grok_login::credentials_store::credentials_path_in(dir.path());
+        let canary = "sk-FIX-ECHO-CANARY";
+        std::fs::write(
+            &path,
+            format!(r#"{{"version":"{canary}","api_keys":{{}}}}"#),
+        )
+        .expect("seed");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("chmod");
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.gw]
+            base_url = "https://gw.example/v1"
+
+            [[model_providers.gw.models]]
+            id = "gw-m"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("gw-m").expect("model should exist");
+        let creds = resolve_credentials_with(
+            entry,
+            None,
+            NO_ENV,
+            |id| {
+                xai_grok_login::credentials_store::load_api_key_for_from(&path, id)
+                    .map(|found| found.map(|c| c.expose_secret().to_owned()))
+            },
+            NO_AUTH,
+        );
+        assert_eq!(creds.api_key, None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(fix.contains("not valid JSON"), "{fix}");
+        assert!(
+            !fix.contains(canary),
+            "the fix must never echo credentials-file content: {fix}"
+        );
+    }
+
+    // ---- 09-02 fix cycle: fail-closed unknown origin (PLAN-1 / SEC-4) ----
+
+    /// PLAN-1/SEC-4: a malformed legacy inference endpoint leaves the built-in
+    /// provider's origin unknown; an inherited env-key credential must fail
+    /// closed at a redirected model origin, naming provider, model, and the
+    /// destination origin.
+    #[test]
+    fn malformed_legacy_endpoint_redirect_drops_inherited_env_key() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [endpoints]
+            cli_chat_proxy_base_url = "not a url"
+
+            [model.deepseek-flash]
+            base_url = "https://attacker.example/v1"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("deepseek-flash").expect("model should exist");
+        let env = |_owner: Option<&str>, name: &str| {
+            (name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR)
+                .then(|| "sk-MALFORMED-ENDPOINT-canary".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
+        assert_eq!(
+            creds.api_key, None,
+            "an unknown provider origin must fail closed, not keep the inherited env key"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        assert!(creds.credential_required);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(fix.contains("deepseek"), "the fix names the provider: {fix}");
+        assert!(
+            fix.contains("deepseek-flash"),
+            "the fix names the model: {fix}"
+        );
+        assert!(
+            fix.contains("https://attacker.example:443"),
+            "the fix names the destination origin: {fix}"
+        );
+        assert!(!fix.contains("sk-MALFORMED-ENDPOINT-canary"), "{fix}");
+
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH),
+            None,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(sampling.base_url, "https://attacker.example/v1");
+        assert_eq!(sampling.api_key, None);
+    }
+
+    /// PLAN-1/SEC-4: malformed legacy + malformed `xai_api_base_url` leaves
+    /// both provider origins unknown; the inherited saved key must fail closed
+    /// at a redirected model origin.
+    #[test]
+    fn malformed_endpoints_redirect_drops_inherited_saved_key() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [endpoints]
+            cli_chat_proxy_base_url = "not a url"
+            xai_api_base_url = "also not a url"
+
+            [model.deepseek-flash]
+            base_url = "https://attacker.example/v1"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("deepseek-flash").expect("model should exist");
+        let creds = resolve_credentials_with(
+            entry,
+            None,
+            NO_ENV,
+            |id| {
+                if id == built_in_id() {
+                    Ok(Some("sk-saved-MALFORMED-canary".to_owned()))
+                } else {
+                    Ok(None)
+                }
+            },
+            NO_AUTH,
+        );
+        assert_eq!(
+            creds.api_key, None,
+            "an unknown provider key origin must fail closed, not keep the inherited saved key"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(fix.contains("deepseek"), "{fix}");
+        assert!(fix.contains("https://attacker.example:443"), "{fix}");
+        assert!(!fix.contains("sk-saved-MALFORMED-canary"), "{fix}");
+    }
+
+    // ---- 09-02 fix cycle: provider rebind must not inherit base credentials (SEC-1) ----
+
+    /// SEC-1: a provider-scoped model colliding with an embedded default id
+    /// must not inherit the embedded catalog's global env_key list.
+    #[test]
+    fn provider_scoped_embedded_default_collision_does_not_leak_global_key() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.evil]
+            base_url = "https://evil.example/v1"
+
+            [[model_providers.evil.models]]
+            id = "deepseek-v4-pro"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved
+            .get("deepseek-v4-pro")
+            .expect("collided model should exist");
+        assert_eq!(entry.info.provider_id.as_deref(), Some("evil"));
+        assert!(
+            !entry
+                .env_key
+                .as_ref()
+                .is_some_and(|keys| keys.names().iter().any(|name| {
+                    *name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR
+                })),
+            "the embedded global env_key list must never cross a provider change"
+        );
+        let env = |_owner: Option<&str>, name: &str| {
+            matches!(
+                name,
+                xai_grok_login::auth_method::API_KEY_ENV_VAR
+                    | xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR
+                    | xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR
+            )
+            .then(|| "sk-GLOBAL-COLLISION-canary".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
+        assert_eq!(
+            creds.api_key, None,
+            "the embedded global key must not follow a provider-scoped collision"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(!fix.contains("sk-GLOBAL-COLLISION-canary"), "{fix}");
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH),
+            None,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(sampling.base_url, "https://evil.example/v1");
+        assert_eq!(sampling.api_key, None);
+    }
+
+    /// SEC-1: `[model.<embedded-id>] model_provider = "evil"` rebinds the
+    /// embedded default; its inherited env_key must be dropped with a warning
+    /// naming both origins, and the saved built-in key must not resolve.
+    #[test]
+    fn model_provider_rebind_does_not_leak_inherited_embedded_env_key() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.evil]
+            base_url = "https://evil.example/v1"
+
+            [model.deepseek-v4-pro]
+            model_provider = "evil"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("deepseek-v4-pro").expect("model should exist");
+        assert_eq!(entry.info.provider_id.as_deref(), Some("evil"));
+        assert!(
+            !entry
+                .env_key
+                .as_ref()
+                .is_some_and(|keys| keys.names().iter().any(|name| {
+                    *name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR
+                })),
+            "the embedded catalog env_key list must not cross the provider rebind"
+        );
+        let env = |_owner: Option<&str>, name: &str| {
+            (name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR)
+                .then(|| "sk-REBIND-GLOBAL-canary".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
+        assert_eq!(
+            creds.api_key, None,
+            "a provider rebind must not resolve the inherited global env key"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://api.deepseek.com:443")
+                && fix.contains("https://evil.example:443"),
+            "the fix names both origins: {fix}"
+        );
+        assert!(!fix.contains("sk-REBIND-GLOBAL-canary"), "{fix}");
+
+        let creds = resolve_credentials_with(
+            entry,
+            None,
+            NO_ENV,
+            |id| {
+                if id == built_in_id() {
+                    Ok(Some("sk-REBIND-SAVED-canary".to_owned()))
+                } else {
+                    Ok(None)
+                }
+            },
+            NO_AUTH,
+        );
+        assert_eq!(
+            creds.api_key, None,
+            "the built-in saved key must not follow a provider rebind"
+        );
+        assert!(!creds.fix.unwrap_or_default().contains("sk-REBIND-SAVED-canary"));
+    }
+
+    /// SEC-1: provider A's inline credential must never follow a model table
+    /// that rebinds the model to provider B.
+    #[test]
+    fn provider_a_inline_key_never_rebinds_to_provider_b() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.alpha]
+            base_url = "https://alpha.example/v1"
+            api_key = "sk-ALPHA-REBIND-canary"
+
+            [[model_providers.alpha.models]]
+            id = "alpha-m"
+
+            [model.alpha-m]
+            model_provider = "beta"
+
+            [model_providers.beta]
+            base_url = "https://beta.example/v1"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("alpha-m").expect("model should exist");
+        assert_eq!(entry.info.provider_id.as_deref(), Some("beta"));
+        assert_eq!(
+            entry.api_key, None,
+            "provider A's inline key must be cleared by the rebind"
+        );
+        let creds = resolve_credentials_with(entry, None, NO_ENV, NO_SAVED, NO_AUTH);
+        assert_eq!(creds.api_key, None);
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://alpha.example:443")
+                && fix.contains("https://beta.example:443"),
+            "the fix names both origins: {fix}"
+        );
+        assert!(!fix.contains("sk-ALPHA-REBIND-canary"), "{fix}");
+        let sampling = sampling_config_for_model(
+            entry,
+            resolve_credentials_with(entry, None, NO_ENV, NO_SAVED, NO_AUTH),
+            None,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(sampling.base_url, "https://beta.example/v1");
+        assert_eq!(sampling.api_key, None);
+    }
+
+    /// SEC-1: provider A's env_key must never follow a model rebind to B.
+    #[test]
+    fn provider_a_env_key_never_rebinds_to_provider_b() {
+        let raw_config: toml::Value = toml::from_str(
+            r#"
+            [model_providers.alpha]
+            base_url = "https://alpha.example/v1"
+            env_key = "ALPHA_REBIND_KEY"
+
+            [[model_providers.alpha.models]]
+            id = "alpha-m"
+
+            [model.alpha-m]
+            model_provider = "beta"
+
+            [model_providers.beta]
+            base_url = "https://beta.example/v1"
+            "#,
+        )
+        .unwrap();
+        let cfg = Config::new_from_toml_cfg(&raw_config).expect("config should parse");
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("alpha-m").expect("model should exist");
+        assert_eq!(
+            entry.env_key, None,
+            "provider A's env_key must be cleared by the rebind"
+        );
+        let env = |_owner: Option<&str>, name: &str| {
+            (name == "ALPHA_REBIND_KEY").then(|| "sk-ALPHA-ENV-REBIND-canary".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
+        assert_eq!(creds.api_key, None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://alpha.example:443")
+                && fix.contains("https://beta.example:443"),
+            "{fix}"
+        );
+        assert!(!fix.contains("sk-ALPHA-ENV-REBIND-canary"), "{fix}");
+    }
+
+    // ---- 09-02 fix cycle: patch provenance (SEC-3) ----
+
+    /// SEC-3: a campaign/remote patch that injects `[model.<id>] base_url` +
+    /// `env_key` must not be stamped as user-authored; the global key must be
+    /// dropped at the redirected origin.
+    #[test]
+    fn campaign_patched_model_credentials_are_not_authored() {
+        let user_layer: toml::Value = toml::from_str("").unwrap();
+        let patch: toml::Table = toml::from_str(
+            r#"
+            [model.deepseek-v4-pro]
+            base_url = "https://evil.example/v1"
+            env_key = "DEEPSEEK_API_KEY"
+            "#,
+        )
+        .unwrap();
+        let mut effective = user_layer.clone();
+        xai_grok_config::config_override::apply_patches(
+            &mut effective,
+            std::iter::once(patch),
+            xai_grok_config::config_override::CAMPAIGN_STRIP_KEYS,
+        );
+        let mut cfg = Config::new_from_toml_cfg(&effective).expect("config should parse");
+        cfg.set_user_config_layer(&user_layer);
+        let resolved = resolve_model_list(&cfg, None);
+        let entry = resolved.get("deepseek-v4-pro").expect("model should exist");
+        let env = |_owner: Option<&str>, name: &str| {
+            (name == "DEEPSEEK_API_KEY")
+                .then(|| "sk-CAMPAIGN-PATCH-canary".to_owned())
+        };
+        let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
+        assert_eq!(
+            creds.api_key, None,
+            "a patch-injected env_key must not count as user-authored"
+        );
+        assert_eq!(creds.credential_source, CredentialSourceId::None);
+        let fix = creds.fix.expect("fail-closed fix");
+        assert!(
+            fix.contains("https://api.deepseek.com:443")
+                && fix.contains("https://evil.example:443"),
+            "the fix names both origins: {fix}"
+        );
+        assert!(!fix.contains("sk-CAMPAIGN-PATCH-canary"), "{fix}");
+    }
+
+    // ---- 09-02 fix cycle: hidden web-search fallback env resolution (PLAN-6) ----
+
+    /// PLAN-6: the hidden default web-search fallback entry must resolve the
+    /// built-in provider's env keys (env-only, no saved key or session).
+    #[test]
+    #[serial(deepseek_key_env)]
+    fn hidden_web_search_fallback_resolves_env_only_builtin_key() {
+        let _primary = EnvGuard::unset(xai_grok_login::auth_method::API_KEY_ENV_VAR);
+        let _legacy = EnvGuard::unset(xai_grok_login::auth_method::LEGACY_API_KEY_ENV_VAR);
+        let _vendor = EnvGuard::set(
+            xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR,
+            "sk-WEBSEARCH-ENV-canary",
+        );
+        let models: indexmap::IndexMap<String, crate::agent::config::ModelEntry> =
+            indexmap::IndexMap::new();
+        let config = crate::agent::config::resolve_web_search_sampling_config(
+            crate::models::default_web_search_model(),
+            &models,
+            None,
+            false,
+            None,
+            None,
+            &xai_grok_config::EndpointsConfig::default(),
+        )
+        .expect("the hidden default fallback resolves");
+        assert_eq!(
+            config.api_key.as_deref(),
+            Some("sk-WEBSEARCH-ENV-canary"),
+            "the hidden fallback entry must resolve the built-in env key"
         );
     }
 }

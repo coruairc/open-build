@@ -644,10 +644,11 @@ fn cwd_matches(session_cwd: &std::path::Path, target_cwd: &std::path::Path) -> b
 /// Re-reads config from disk, re-runs the `new_with_models()` resolution logic for user TOML config entries, and swaps the model list in-place.
 /// Prefetched (API) and default models are NOT re-fetched; only BYOK entries from config are updated.
 fn handle_reload_models(agent: &MvpAgent) -> ExtResult {
-    let disk_config = crate::config::load_effective_config()
+    let loaded = crate::config::load_effective_config_with_layers()
         .map_err(|e| acp::Error::internal_error().data(e.to_string()))?;
+    let disk_config = loaded.effective.clone();
 
-    let toml_config = crate::agent::config::Config::new_from_toml_cfg(&disk_config)
+    let toml_config = crate::agent::config::Config::new_from_effective_config(&loaded)
         .map_err(|e| acp::Error::internal_error().data(e))?;
 
     // Merge TOML-derived model fields into the agent's in-memory config
@@ -664,6 +665,7 @@ fn handle_reload_models(agent: &MvpAgent) -> ExtResult {
         let mut agent_config = agent.cfg.borrow_mut();
         agent_config.models = toml_config.models.clone();
         agent_config.config_models = toml_config.config_models.clone();
+        agent_config.user_authored_models = toml_config.user_authored_models.clone();
         agent_config.web_search_model = overrides.web_search;
         agent_config.session_summary_model = overrides.session_summary;
         agent_config.image_description_model = overrides.image_description;

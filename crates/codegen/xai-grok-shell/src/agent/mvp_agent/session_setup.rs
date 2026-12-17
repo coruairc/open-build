@@ -512,16 +512,16 @@ impl MvpAgent {
         let resolved_custom_model = build_custom_model_id
             .as_deref()
             .and_then(|custom_model| match self
-                .resolve_model_id(&acp::ModelId::new(custom_model))
+                .resolve_model_id_with_key(&acp::ModelId::new(custom_model))
             {
-                Ok(model) if model.info.user_selectable => {
+                Ok((catalog_key, model)) if model.info.user_selectable => {
                     model_agent_type = Some(model.info().agent_type.clone());
                     let origin_client = self
                         .origin_client_info_from_meta(arguments.meta.as_ref());
                     session_sampling_override = Some(
                         self.prepare_sampling_config_for_model(&model, origin_client),
                     );
-                    Some(custom_model)
+                    Some(catalog_key.0.to_string())
                 }
                 Ok(_) => {
                     tracing::warn!(
@@ -564,7 +564,7 @@ impl MvpAgent {
             )
         });
         let effort_route = split_new_session_effort(
-            resolved_custom_model,
+            resolved_custom_model.as_deref(),
             resolve_new_session_effort_hint(
                 parse_reasoning_effort_meta(arguments.meta.as_ref()),
                 self.models_manager.current_reasoning_effort(),
@@ -592,6 +592,9 @@ impl MvpAgent {
                 .unwrap_or_else(|| self.models_manager.current_model_id()),
         };
         let session_model_id = model_id.clone();
+        // Persist the provider-qualified identity for provider-scoped models
+        // (PLAN-4); resume resolves it back through the qualified resolver.
+        let persisted_model_id = self.models_manager.persisted_model_id(&model_id);
         self.report_setup_phase(SessionSetupPhase::PersistenceInit);
         let (persistence, root_identity) = if is_chat_kind {
             (crate::session::persistence::PersistenceHandle::noop(), None)
@@ -599,7 +602,7 @@ impl MvpAgent {
             let _timer = crate::instrumentation_timer!("session.persistence_init");
             crate::session::persistence::new(
                 &session_info,
-                model_id,
+                persisted_model_id,
                 crate::session::persistence::SessionDeps {
                     sampling_client: summary_client,
                     storage_mode: self.storage_mode.get(),
@@ -1726,7 +1729,7 @@ impl MvpAgent {
         }
     }
     /// A vanished model falls back within its family, or blocks prompts.
-    async fn resolve_restored_model(
+    pub(super) async fn resolve_restored_model(
         &self,
         session_id: &acp::SessionId,
         persisted_model: acp::ModelId,
@@ -1745,15 +1748,26 @@ impl MvpAgent {
             "load_session: restoring persisted model (debug)"
         );
         let is_grok_build = persisted_model.0.starts_with("grok-build");
+        // Plan 09-02: a provider-qualified persisted id keeps its fallbacks
+        // inside the named provider; it never lands on another provider's
+        // model. An unqualified id keeps the historical family fallback.
+        let persisted_provider = qualified_provider_prefix(persisted_model.0.as_ref());
+        let provider_allows = |id: &acp::ModelId| match persisted_provider {
+            Some(provider) => models
+                .get(id.0.as_ref())
+                .and_then(|entry| entry.info.provider_id.as_deref())
+                == Some(provider),
+            None => true,
+        };
         let same_family_fallback = if is_grok_build {
             available
                 .keys()
-                .find(|id| id.0.starts_with("grok-build"))
+                .find(|id| id.0.starts_with("grok-build") && provider_allows(id))
                 .cloned()
         } else {
             available
                 .keys()
-                .find(|id| !id.0.starts_with("grok-build"))
+                .find(|id| !id.0.starts_with("grok-build") && provider_allows(id))
                 .cloned()
         };
         let selectable_catalog_key =
@@ -1807,7 +1821,7 @@ impl MvpAgent {
         } else {
             let fallback = available
                 .keys()
-                .next()
+                .find(|id| provider_allows(id))
                 .cloned()
                 .unwrap_or_else(|| persisted_model.clone());
             tracing::warn!(

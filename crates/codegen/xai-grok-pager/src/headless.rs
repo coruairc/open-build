@@ -952,14 +952,15 @@ pub async fn run_single_turn(
         );
     }
     let t_spawn = Instant::now();
-    let raw_config = xai_grok_shell::config::load_effective_config()
+    let loaded = xai_grok_shell::config::load_effective_config_with_layers()
         .map_err(|e| anyhow::anyhow!("Failed to load config: {e}"))?;
+    let raw_config = loaded.effective.clone();
     let mut emitter = HeadlessEmitter::new_with_pricing(
         options.output_format,
         options.json_schema.is_some(),
         status_line_pricing(&raw_config),
     );
-    let mut agent_config = AgentConfig::new_from_toml_cfg(&raw_config)
+    let mut agent_config = AgentConfig::new_from_effective_config(&loaded)
         .map_err(|e| anyhow::anyhow!("Failed to create agent config: {e}"))?;
     if let Some(ref token) = options.reasoning_effort
         && let Some(effort) = parse_canonical_effort_token(token)

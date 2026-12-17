@@ -523,6 +523,56 @@ async fn available_commands_update_is_forwarded_but_not_persisted() {
         })
         .await;
 }
+/// PLAN-3: a qualified model switch carries the resolved catalog key; the
+/// session actor persists that catalog key rather than the wire model slug.
+#[tokio::test]
+async fn qualified_model_switch_persists_resolved_catalog_key() {
+    let local = tokio::task::LocalSet::new();
+    local
+        .run_until(async {
+            let ReplaySendUpdateFixture {
+                actor,
+                event_rx: _event_rx,
+                sent: _sent,
+                sent_ext: _sent_ext,
+                mut persistence_rx,
+            } = make_replay_send_update_fixture().await;
+            let actor = std::sync::Arc::new(actor);
+            let catalog_key = acp::ModelId::new("a-same");
+            actor
+                .handle_set_session_model(crate::session::SessionModelSwitch {
+                    sampling_config: xai_grok_sampler::SamplerConfig {
+                        model: "same".to_owned(),
+                        context_window: 256_000,
+                        ..xai_grok_sampler::SamplerConfig::default()
+                    },
+                    model_key: Some(catalog_key.clone()),
+                    use_concise: false,
+                    is_family_switch: false,
+                    apply_prompt_override: false,
+                    skip_prompt_rewrite: true,
+                    auto_compact_threshold_percent: 85,
+                    system_prompt_label: xai_grok_agent::DEFAULT_SYSTEM_PROMPT_LABEL.to_owned(),
+                    context_window_selection: crate::session::SwitchContextWindow::Preserve,
+                    supported_context_windows: Vec::new(),
+                })
+                .await
+                .expect("qualified switch succeeds");
+            let mut persisted = None;
+            while let Ok(msg) = persistence_rx.try_recv() {
+                if let PersistenceMsg::CurrentModel { model_id, .. } = msg {
+                    persisted = Some(model_id);
+                }
+            }
+            assert_eq!(
+                persisted,
+                Some(catalog_key),
+                "persistence must store the resolved catalog key, not the wire model slug"
+            );
+        })
+        .await;
+}
+
 #[tokio::test]
 async fn server_overflow_clears_a_larger_context_window_selection() {
     let local = tokio::task::LocalSet::new();
@@ -622,6 +672,7 @@ async fn preserve_switch_applies_the_live_selection_while_supported() {
                             context_window: 256_000,
                             ..xai_grok_sampler::SamplerConfig::default()
                         },
+                        model_key: None,
                         use_concise: false,
                         is_family_switch: false,
                         apply_prompt_override: false,

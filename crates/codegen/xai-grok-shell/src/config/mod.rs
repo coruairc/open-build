@@ -989,8 +989,10 @@ fn apply_managed_settings_features_inner(
 /// Load the on-disk config for a one-shot command and clamp it with policy.
 /// Without the clamp a pinned value reads as an ordinary config value, which the environment outranks.
 pub fn load_agent_config_disk_only() -> Result<crate::agent::config::Config, String> {
-    let effective = load_effective_config_disk_only().map_err(|e| e.to_string())?;
+    let layers = ConfigLayers::load().map_err(|e| e.to_string())?;
+    let effective = layers.effective_config_disk_only();
     let mut config = crate::agent::config::Config::new_from_toml_cfg(&effective)?;
+    config.set_user_config_layer(&layers.user);
     apply_policy(&mut config);
     Ok(config)
 }

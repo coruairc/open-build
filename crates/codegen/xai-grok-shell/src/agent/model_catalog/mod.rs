@@ -18,8 +18,9 @@ use agent_client_protocol as acp;
 
 pub(crate) use glob::ModelGlobSet;
 pub(crate) use resolution::{
-    CatalogSource, allowlist_denied_message, available_models, resolve_catalog_key,
-    resolve_default_model, resolve_model_catalog, selectable_catalog_key_for_persisted,
+    CatalogKeyMatch, CatalogSource, allowlist_denied_message, available_models,
+    qualified_provider_prefix, resolve_catalog_key, resolve_default_model, resolve_model_catalog,
+    resolve_qualified_catalog_key, selectable_catalog_key_for_persisted,
     task_model_error_for_catalog, validate_selectable,
 };
 use resolution::{
@@ -452,6 +453,25 @@ impl ModelsManager {
             &self.inner.catalog.read().models,
             &acp::ModelId::new(model_id),
         )
+    }
+
+    /// The provider-qualified identity persisted for a selected model:
+    /// `provider/<catalog_key>` for a model owned by a non-built-in provider,
+    /// else the catalog key itself (PLAN-4). Resume resolves this back through
+    /// the provider-aware catalog so a vanished model never falls back across
+    /// providers.
+    pub(crate) fn persisted_model_id(&self, model_id: &acp::ModelId) -> acp::ModelId {
+        let models = &self.inner.catalog.read().models;
+        let catalog_key = resolve_catalog_key(models, model_id).unwrap_or_else(|| model_id.clone());
+        let provider = models
+            .get(catalog_key.0.as_ref())
+            .and_then(|entry| entry.info.provider_id.as_deref());
+        match provider {
+            Some(provider) if provider != xai_grok_providers::BUILT_IN_PROVIDER_ID => {
+                acp::ModelId::new(format!("{provider}/{}", catalog_key.0.as_ref()))
+            }
+            _ => catalog_key,
+        }
     }
 
     /// Whether `model_id` resolves in the current catalog, as a config key or a routing slug.

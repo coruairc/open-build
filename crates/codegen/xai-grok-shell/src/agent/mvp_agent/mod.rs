@@ -40,7 +40,7 @@ use crate::agent::auth_method;
 use crate::agent::config::{self, Config as AgentConfig, ModelEntry, resolve_credentials};
 use crate::agent::folder_trust;
 use crate::agent::model_catalog::{
-    resolve_catalog_key, selectable_catalog_key_for_persisted,
+    qualified_provider_prefix, resolve_catalog_key, selectable_catalog_key_for_persisted,
 };
 use crate::agent::session_config;
 use xai_grok_sampling_types::{

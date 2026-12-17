@@ -1111,6 +1111,10 @@ async fn model_state_prefers_session_reasoning_effort_over_global() {
     let agent = build_minimal_agent_for_tests();
     let mut entry = ModelEntry::fallback("effort-model", &EndpointsConfig::default());
     entry.info.supports_reasoning_effort = true;
+    // Plan 09-02: the picker hides entries with no resolvable credential;
+    // these tests are about effort/window restore, so the fixture carries
+    // its own key.
+    entry.api_key = Some("sk-test-effort".to_string());
     agent
         .models_manager
         .insert_test_entry("effort-model", entry);
@@ -1429,6 +1433,10 @@ async fn restore_effort_via_load(
     let agent = build_minimal_agent_for_tests();
     let mut entry = ModelEntry::fallback("effort-model", &EndpointsConfig::default());
     entry.info.supports_reasoning_effort = true;
+    // Plan 09-02: the picker hides entries with no resolvable credential;
+    // these tests are about effort/window restore, so the fixture carries
+    // its own key.
+    entry.api_key = Some("sk-test-effort".to_string());
     agent
         .models_manager
         .insert_test_entry("effort-model", entry);
@@ -1473,6 +1481,8 @@ async fn load_effort_precedence_prefers_meta_hint_over_persisted() {
 async fn restore_applies_the_saved_context_window_selection() {
     let agent = build_minimal_agent_for_tests();
     let mut entry = ModelEntry::fallback("window-model", &EndpointsConfig::default());
+    // Plan 09-02: the picker hides entries with no resolvable credential.
+    entry.api_key = Some("sk-test-window".to_string());
     entry.info.context_window = NonZeroU64::new(256_000).unwrap();
     entry.info.context_windows = vec![
         NonZeroU64::new(256_000).unwrap(),
@@ -1517,6 +1527,74 @@ async fn restore_applies_the_saved_context_window_selection() {
         switch_rx.await.expect("restore switches the model")
     );
 }
+/// PLAN-4: a provider-scoped selection persists its provider-qualified
+/// identity, and a vanished provider-scoped model restores without falling
+/// back to another provider's model.
+#[tokio::test(flavor = "current_thread")]
+async fn removed_provider_scoped_model_restores_without_cross_provider_fallback() {
+    use crate::agent::config::{Config as AgentConfig, resolve_model_list};
+    let raw: toml::Value = toml::from_str(
+        r#"
+        [model_providers.pa]
+        base_url = "https://a.example/v1"
+        credential = "none"
+
+        [[model_providers.pa.models]]
+        id = "a-same"
+        model = "same"
+        name = "Same A"
+
+        [model_providers.pb]
+        base_url = "https://b.example/v1"
+        credential = "none"
+
+        [[model_providers.pb.models]]
+        id = "b-same"
+        model = "same"
+        name = "Same B"
+        "#,
+    )
+    .unwrap();
+    let cfg = AgentConfig::new_from_toml_cfg(&raw).expect("config should parse");
+    let resolved = resolve_model_list(&cfg, None);
+    let a_entry = resolved.get("a-same").expect("pa model").clone();
+    let b_entry = resolved.get("b-same").expect("pb model").clone();
+
+    let agent_with_both = build_minimal_agent_for_tests();
+    agent_with_both
+        .models_manager
+        .insert_test_entry("a-same", a_entry);
+    agent_with_both
+        .models_manager
+        .insert_test_entry("b-same", b_entry.clone());
+    let persisted = agent_with_both
+        .models_manager
+        .persisted_model_id(&acp::ModelId::new("a-same"));
+    assert_eq!(
+        persisted,
+        acp::ModelId::new("pa/a-same"),
+        "a provider-scoped selection persists the provider-qualified identity"
+    );
+
+    // The provider's model is gone from the catalog; another provider's model
+    // remains available and must not be selected as the fallback.
+    let agent = build_minimal_agent_for_tests();
+    agent.models_manager.insert_test_entry("b-same", b_entry);
+    let sid = acp::SessionId::new("restore-cross-provider");
+    let (handle, _cmd_tx, _cmd_rx) = make_live_session_handle(&sid, None);
+    agent.insert_resident(&sid, handle);
+    let restored = agent.resolve_restored_model(&sid, persisted.clone()).await;
+    assert_ne!(
+        restored,
+        acp::ModelId::new("b-same"),
+        "restore must not fall back to another provider's model"
+    );
+    assert_eq!(
+        restored, persisted,
+        "with no same-provider fallback the persisted identity is kept (warning + blocking prompts)"
+    );
+}
+
 /// A session persisted under a routing *slug* (not the catalog map key) must still get reasoning modes and a selected model.
 /// `session_config_options` resolves the id to the catalog key before the catalog effort lookups and the selected-model match.
 #[tokio::test]
@@ -1525,6 +1603,7 @@ async fn session_config_options_resolves_routing_slug_to_catalog_model() {
     use xai_grok_sampling_types::ReasoningEffort;
     let agent = build_minimal_agent_for_tests();
     let mut entry = ModelEntry::fallback("catalog-key-model", &EndpointsConfig::default());
+    entry.api_key = Some("test-key".to_string());
     entry.info.model = "routing-slug".to_string();
     entry.info.supports_reasoning_effort = true;
     entry.info.reasoning_effort = Some(ReasoningEffort::High);
