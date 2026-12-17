@@ -84,6 +84,17 @@ fn fingerprint_prefix(items: &[ConversationItem]) -> u64 {
             ConversationItem::OpaqueOutputItem { .. } => 6,
         };
         tag.hash(&mut h);
+        if let ConversationItem::OpaqueOutputItem { backend, item } = it {
+            // `text_content()` is always empty for this variant, so the tag alone
+            // would treat two different retained payloads as the same prefix.
+            let backend_tag: u8 = match backend {
+                ApiBackend::ChatCompletions => 0,
+                ApiBackend::Responses => 1,
+                ApiBackend::Messages => 2,
+            };
+            backend_tag.hash(&mut h);
+            item.to_string().hash(&mut h);
+        }
         it.text_content().hash(&mut h);
     }
     h.finish()

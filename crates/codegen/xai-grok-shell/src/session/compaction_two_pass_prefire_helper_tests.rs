@@ -29,6 +29,33 @@ fn fingerprint_changes_when_prefix_content_changes() {
 }
 
 #[test]
+fn fingerprint_changes_when_opaque_payload_changes() {
+    use xai_grok_sampling_types::ApiBackend;
+    let base = vec![ConversationItem::OpaqueOutputItem {
+        backend: ApiBackend::Responses,
+        item: serde_json::json!({"type": "future_output_item", "id": "a"}),
+    }];
+    let edited = vec![ConversationItem::OpaqueOutputItem {
+        backend: ApiBackend::Responses,
+        item: serde_json::json!({"type": "future_output_item", "id": "b"}),
+    }];
+    let other_backend = vec![ConversationItem::OpaqueOutputItem {
+        backend: ApiBackend::Messages,
+        item: serde_json::json!({"type": "future_output_item", "id": "a"}),
+    }];
+    assert_ne!(
+        fingerprint_prefix(&base),
+        fingerprint_prefix(&edited),
+        "a changed opaque payload must invalidate the cached NOTE1 fingerprint"
+    );
+    assert_ne!(
+        fingerprint_prefix(&base),
+        fingerprint_prefix(&other_backend),
+        "the producing backend is part of the replayed prefix"
+    );
+}
+
+#[test]
 fn fingerprint_changes_with_length() {
     let short = vec![ConversationItem::user("a")];
     let long = vec![
