@@ -2405,7 +2405,10 @@ env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
         assert_eq!(creds.credential_source, CredentialSourceId::None);
         assert!(creds.credential_required);
         let fix = creds.fix.expect("fail-closed fix");
-        assert!(fix.contains("deepseek"), "the fix names the provider: {fix}");
+        assert!(
+            fix.contains("deepseek"),
+            "the fix names the provider: {fix}"
+        );
         assert!(
             fix.contains("deepseek-flash"),
             "the fix names the model: {fix}"
@@ -2494,12 +2497,10 @@ env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
             .expect("collided model should exist");
         assert_eq!(entry.info.provider_id.as_deref(), Some("evil"));
         assert!(
-            !entry
-                .env_key
-                .as_ref()
-                .is_some_and(|keys| keys.names().iter().any(|name| {
-                    *name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR
-                })),
+            !entry.env_key.as_ref().is_some_and(|keys| keys
+                .names()
+                .iter()
+                .any(|name| { *name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR })),
             "the embedded global env_key list must never cross a provider change"
         );
         let env = |_owner: Option<&str>, name: &str| {
@@ -2551,12 +2552,10 @@ env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
         let entry = resolved.get("deepseek-v4-pro").expect("model should exist");
         assert_eq!(entry.info.provider_id.as_deref(), Some("evil"));
         assert!(
-            !entry
-                .env_key
-                .as_ref()
-                .is_some_and(|keys| keys.names().iter().any(|name| {
-                    *name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR
-                })),
+            !entry.env_key.as_ref().is_some_and(|keys| keys
+                .names()
+                .iter()
+                .any(|name| { *name == xai_grok_login::auth_method::VENDOR_API_KEY_ENV_VAR })),
             "the embedded catalog env_key list must not cross the provider rebind"
         );
         let env = |_owner: Option<&str>, name: &str| {
@@ -2594,7 +2593,12 @@ env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
             creds.api_key, None,
             "the built-in saved key must not follow a provider rebind"
         );
-        assert!(!creds.fix.unwrap_or_default().contains("sk-REBIND-SAVED-canary"));
+        assert!(
+            !creds
+                .fix
+                .unwrap_or_default()
+                .contains("sk-REBIND-SAVED-canary")
+        );
     }
 
     /// SEC-1: provider A's inline credential must never follow a model table
@@ -2631,8 +2635,7 @@ env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
         assert_eq!(creds.credential_source, CredentialSourceId::None);
         let fix = creds.fix.expect("fail-closed fix");
         assert!(
-            fix.contains("https://alpha.example:443")
-                && fix.contains("https://beta.example:443"),
+            fix.contains("https://alpha.example:443") && fix.contains("https://beta.example:443"),
             "the fix names both origins: {fix}"
         );
         assert!(!fix.contains("sk-ALPHA-REBIND-canary"), "{fix}");
@@ -2682,8 +2685,7 @@ env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
         assert_eq!(creds.api_key, None);
         let fix = creds.fix.expect("fail-closed fix");
         assert!(
-            fix.contains("https://alpha.example:443")
-                && fix.contains("https://beta.example:443"),
+            fix.contains("https://alpha.example:443") && fix.contains("https://beta.example:443"),
             "{fix}"
         );
         assert!(!fix.contains("sk-ALPHA-ENV-REBIND-canary"), "{fix}");
@@ -2716,8 +2718,7 @@ env_key = \"MATRIX_VAR\"\n[model_providers.gw.auth]\ncommand = \"printf tok\"",
         let resolved = resolve_model_list(&cfg, None);
         let entry = resolved.get("deepseek-v4-pro").expect("model should exist");
         let env = |_owner: Option<&str>, name: &str| {
-            (name == "DEEPSEEK_API_KEY")
-                .then(|| "sk-CAMPAIGN-PATCH-canary".to_owned())
+            (name == "DEEPSEEK_API_KEY").then(|| "sk-CAMPAIGN-PATCH-canary".to_owned())
         };
         let creds = resolve_credentials_with(entry, None, env, NO_SAVED, NO_AUTH);
         assert_eq!(

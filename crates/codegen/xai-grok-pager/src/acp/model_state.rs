@@ -343,7 +343,17 @@ impl ModelState {
     /// named provider (by display name, catalog id, or wire model id), and a
     /// bare query resolves only when exactly one entry matches — an ambiguous
     /// display name no longer silently picks the first row.
+    ///
+    /// `None` covers both not-found and ambiguous. Callers that must not
+    /// forward an ambiguous name (headless `-m`) use [`Self::resolve_model_query`].
     pub fn resolve_by_name_or_id(&self, query: &str) -> Option<acp::ModelId> {
+        self.resolve_model_query(query).ok()
+    }
+
+    /// Same match as [`Self::resolve_by_name_or_id`], but an ambiguous bare or
+    /// qualified query is distinct from not-found so a caller cannot treat
+    /// "two providers named Same" as an unknown id and forward the raw string.
+    pub fn resolve_model_query(&self, query: &str) -> Result<acp::ModelId, ModelQueryError> {
         let whole: Vec<acp::ModelId> = self
             .available
             .iter()
@@ -355,15 +365,15 @@ impl ModelState {
             .map(|(id, _)| id.clone())
             .collect();
         match whole.len() {
-            1 => return Some(whole.into_iter().next().expect("len 1")),
-            // An ambiguous bare name/id is a hard failure: the user must
-            // qualify it as provider/model.
-            _ if !whole.is_empty() => return None,
+            1 => return Ok(whole.into_iter().next().expect("len 1")),
+            n if n > 1 => return Err(ModelQueryError::Ambiguous),
             _ => {}
         }
-        let (provider, remainder) = query.split_once('/')?;
+        let Some((provider, remainder)) = query.split_once('/') else {
+            return Err(ModelQueryError::NotFound);
+        };
         if provider.is_empty() || remainder.is_empty() {
-            return None;
+            return Err(ModelQueryError::NotFound);
         }
         let qualified: Vec<acp::ModelId> = self
             .available
@@ -378,8 +388,9 @@ impl ModelState {
             .map(|(id, _)| id.clone())
             .collect();
         match qualified.len() {
-            1 => qualified.into_iter().next(),
-            _ => None,
+            1 => Ok(qualified.into_iter().next().expect("len 1")),
+            n if n > 1 => Err(ModelQueryError::Ambiguous),
+            _ => Err(ModelQueryError::NotFound),
         }
     }
 
@@ -402,6 +413,15 @@ impl ModelState {
             Some(self.available.first()?.0.clone())
         }
     }
+}
+
+/// Why [`ModelState::resolve_model_query`] refused a user-supplied model name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModelQueryError {
+    /// No catalog row matched.
+    NotFound,
+    /// More than one row matched. The caller must not forward the raw string.
+    Ambiguous,
 }
 
 /// The provider id carried in a model's ACP meta (`modelProvider`), if any.
@@ -944,12 +964,22 @@ mod tests {
         );
         state.available.insert(id_b.clone(), info_b);
 
-        assert_eq!(state.resolve_by_name_or_id("pa/same"), Some(id_a));
+        assert_eq!(state.resolve_by_name_or_id("pa/same"), Some(id_a.clone()));
         assert_eq!(state.resolve_by_name_or_id("pb/same"), Some(id_b));
         assert_eq!(
             state.resolve_by_name_or_id("same"),
             None,
             "a bare wire id shared by two providers is ambiguous"
+        );
+        assert_eq!(
+            state.resolve_model_query("same"),
+            Err(ModelQueryError::Ambiguous),
+            "headless must see ambiguity, not not-found, or it forwards the raw id"
+        );
+        assert_eq!(state.resolve_model_query("pa/same"), Ok(id_a.clone()));
+        assert_eq!(
+            state.resolve_model_query("ghost/same"),
+            Err(ModelQueryError::NotFound)
         );
     }
 

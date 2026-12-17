@@ -2,7 +2,7 @@
 //!
 //! Runs the agent in-process and drives the ACP lifecycle (init, auth, session, prompt).
 //! Streams to stdout and exits via `CancellationToken`.
-use crate::acp::model_state::{EffortTokenError, ModelState};
+use crate::acp::model_state::{EffortTokenError, ModelQueryError, ModelState};
 use crate::acp::spawn::{AgentShutdownGuard, SpawnedAgent, spawn_grok_shell};
 use crate::app::prompt_ack::{PromptAckDeadlines, PromptAckWatch};
 use crate::app::subagent::{
@@ -791,9 +791,25 @@ async fn apply_headless_model_and_effort(
         return Ok(());
     }
     let model_id = if let Some(name) = model_name {
-        models
-            .resolve_by_name_or_id(name)
-            .unwrap_or_else(|| acp::ModelId::new(name))
+        match models.resolve_model_query(name) {
+            Ok(id) => id,
+            // PLAN-3: a loaded catalog that already resolved the query must
+            // send the catalog key (above). An ambiguous name is a hard
+            // failure — forwarding the raw string lets the shell report it as
+            // "unknown" or, on a stale catalog, pick a row.
+            Err(ModelQueryError::Ambiguous) => {
+                anyhow::bail!(
+                    "Ambiguous model '{name}'; qualify it as provider/model. \
+                     Run '{} models' to see available models.",
+                    xai_grok_brand::NAME
+                );
+            }
+            // Not in this catalog. Forward the raw query so the shell resolver
+            // can normalize a qualified/wire id the pager meta missed, or
+            // reject it. `model_switch::apply` stores the catalog key, never
+            // this raw string.
+            Err(ModelQueryError::NotFound) => acp::ModelId::new(name),
+        }
     } else {
         match models.current.clone() {
             Some(id) => id,

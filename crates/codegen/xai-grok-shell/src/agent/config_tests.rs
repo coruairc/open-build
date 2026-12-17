@@ -7639,11 +7639,12 @@ fn credential_none_user_provider_is_byok_for_session_gate() {
         "no static credential is present; credential = none alone classifies it"
     );
     assert!(
-        byok_from_lookup_with(&ModelLookup::Loaded(Some(entry)), |_| Ok(None))
-            == ModelByok::Byok,
+        byok_from_lookup_with(&ModelLookup::Loaded(Some(entry)), |_| Ok(None)) == ModelByok::Byok,
         "credential = \"none\" must not be treated as a session model"
     );
-    assert!(!session_allowed_from_lookup(&ModelLookup::Loaded(Some(entry))));
+    assert!(!session_allowed_from_lookup(&ModelLookup::Loaded(Some(
+        entry
+    ))));
 }
 
 /// A user provider with no resolving credential fails closed: it is not

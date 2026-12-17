@@ -1595,6 +1595,52 @@ async fn removed_provider_scoped_model_restores_without_cross_provider_fallback(
     );
 }
 
+/// PLAN-3: resolving a qualified or wire-id request returns the catalog key,
+/// so callers store/notify/persist the normalized identity.
+#[test]
+fn resolve_model_id_with_key_normalizes_qualified_and_wire_ids() {
+    use crate::agent::config::{Config as AgentConfig, resolve_model_list};
+    let raw: toml::Value = toml::from_str(
+        r#"
+        [model_providers.pa]
+        base_url = "https://a.example/v1"
+        credential = "none"
+
+        [[model_providers.pa.models]]
+        id = "a-same"
+        model = "same"
+
+        [model_providers.pb]
+        base_url = "https://b.example/v1"
+        credential = "none"
+
+        [[model_providers.pb.models]]
+        id = "b-same"
+        model = "same"
+        "#,
+    )
+    .unwrap();
+    let cfg = AgentConfig::new_from_toml_cfg(&raw).expect("config should parse");
+    let resolved = resolve_model_list(&cfg, None);
+    let agent = build_minimal_agent_for_tests();
+    for key in ["a-same", "b-same"] {
+        agent
+            .models_manager
+            .insert_test_entry(key, resolved.get(key).expect("model entry").clone());
+    }
+    for (query, expected, provider) in [
+        ("pa/a-same", "a-same", "pa"),
+        ("pa/same", "a-same", "pa"),
+        ("pb/same", "b-same", "pb"),
+    ] {
+        let (key, entry) = agent
+            .resolve_model_id_with_key(&acp::ModelId::new(query))
+            .unwrap_or_else(|e| panic!("{query} resolves: {e:?}"));
+        assert_eq!(key, acp::ModelId::new(expected), "{query}");
+        assert_eq!(entry.info.provider_id.as_deref(), Some(provider), "{query}");
+    }
+}
+
 /// A session persisted under a routing *slug* (not the catalog map key) must still get reasoning modes and a selected model.
 /// `session_config_options` resolves the id to the catalog key before the catalog effort lookups and the selected-model match.
 #[tokio::test]

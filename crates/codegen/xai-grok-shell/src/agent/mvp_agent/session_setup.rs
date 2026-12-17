@@ -588,6 +588,7 @@ impl MvpAgent {
         let model_id = match &session_initial_model {
             Some(chat_model) => acp::ModelId::new(chat_model.clone()),
             None => resolved_custom_model
+                .as_deref()
                 .map(acp::ModelId::new)
                 .unwrap_or_else(|| self.models_manager.current_model_id()),
         };
@@ -743,7 +744,7 @@ impl MvpAgent {
                 xai_grok_telemetry::session_ctx::log_event_dual(product_analytics, ev);
             });
         }
-        if let Some(model_id) = resolved_custom_model {
+        if let Some(model_id) = resolved_custom_model.as_deref() {
             self.report_setup_phase(SessionSetupPhase::ModelSwitch);
             let switch_effort = match effort_route {
                 NewSessionEffort::Switch(effort) => Some(effort),
@@ -752,7 +753,10 @@ impl MvpAgent {
             let switched = crate::timed!(log: "new_session: set_session_model", {
                 crate::agent::handlers::model_switch::apply(
                     self,
-                    acp::SetSessionModelRequest::new(session_id.clone(), acp::ModelId::new(model_id)),
+                    acp::SetSessionModelRequest::new(
+                        session_id.clone(),
+                        acp::ModelId::new(model_id.to_owned()),
+                    ),
                     crate::agent::handlers::model_switch::SwitchEffort::Set(switch_effort),
                     crate::agent::handlers::model_switch::SwitchContextWindow::Preserve,
                     crate::agent::handlers::model_switch::ConfigNotice::Skip,

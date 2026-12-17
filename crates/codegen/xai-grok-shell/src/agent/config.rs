@@ -1340,9 +1340,7 @@ impl Config {
             parsed
                 .models
                 .iter()
-                .map(|(key, over)| {
-                    (key.clone(), AuthoredModelCredential::from_override(over))
-                })
+                .map(|(key, over)| (key.clone(), AuthoredModelCredential::from_override(over)))
                 .collect(),
         );
     }
@@ -2537,8 +2535,6 @@ pub(crate) fn resolve_model_list(
     prefetched: Option<IndexMap<String, ModelEntry>>,
 ) -> IndexMap<String, ModelEntry> {
     let mut resolved: IndexMap<String, ModelEntry> = IndexMap::new();
-    let mut embedded_default_keys: std::collections::HashSet<String> =
-        std::collections::HashSet::new();
     if cfg.endpoints.has_custom_endpoint() {
         tracing::info!(
             models_base_url = ?cfg.endpoints.models_base_url,
@@ -2547,7 +2543,6 @@ pub(crate) fn resolve_model_list(
         );
     } else {
         let defaults = default_model_entries(&cfg.endpoints);
-        embedded_default_keys.extend(defaults.keys().cloned());
         tracing::debug!(count = defaults.len(), "loaded default models");
         resolved.extend(defaults);
     }
@@ -2602,66 +2597,61 @@ pub(crate) fn resolve_model_list(
             .and_then(|def| def.host.as_ref())
             .map(|binding| binding.origin.clone())
     };
-    let mut dropped_rebind_credentials: std::collections::HashMap<
-        String,
-        DroppedRebindCredential,
-    > = std::collections::HashMap::new();
+    let mut dropped_rebind_credentials: std::collections::HashMap<String, DroppedRebindCredential> =
+        std::collections::HashMap::new();
     // SEC-1: a base entry's credential fields may only be inherited by an
     // entry whose effective provider matches the base's owner provider, and
     // never from an embedded default across a provider change. When a rebind
     // would carry them across, clear the base fields and record the owner so
     // the resolver's fail-closed warning names both origins.
-    let sanitize_base = |base: Option<ModelEntry>,
-                         key: &str,
-                         effective_provider: Option<&str>,
-                         dropped: &mut std::collections::HashMap<
-        String,
-        DroppedRebindCredential,
-    >|
-     -> Option<ModelEntry> {
-        let mut base = base?;
-        let base_provider = base
-            .info
-            .provider_id
-            .clone()
-            .or_else(|| base.provider_ctx.as_ref().and_then(|ctx| ctx.provider_id.clone()));
-        let provider_changed = base_provider.as_deref() != effective_provider;
-        let embedded_default = embedded_default_keys.contains(key);
-        if provider_changed || embedded_default {
-            let had_credential = base.api_key.is_some()
-                || base.env_key.is_some()
-                || base.auth_provider.is_some();
-            if had_credential && provider_changed {
-                let owner_provider = base_provider
-                    .clone()
-                    .unwrap_or_else(|| BUILT_IN_PROVIDER_ID.to_owned());
-                let owner_origin = base_provider
-                    .as_deref()
-                    .and_then(provider_origin_for)
-                    .or_else(|| {
-                        base.provider_ctx
-                            .as_ref()
-                            .and_then(|ctx| ctx.credential_owner_origin.clone())
-                    })
-                    .or_else(|| {
-                        base.provider_ctx
-                            .as_ref()
-                            .and_then(|ctx| ctx.provider_origin.clone())
-                    });
-                dropped.insert(
-                    key.to_owned(),
-                    DroppedRebindCredential {
-                        owner_provider,
-                        owner_origin,
-                    },
-                );
+    let sanitize_base =
+        |base: Option<ModelEntry>,
+         key: &str,
+         effective_provider: Option<&str>,
+         dropped: &mut std::collections::HashMap<String, DroppedRebindCredential>|
+         -> Option<ModelEntry> {
+            let mut base = base?;
+            let base_provider = base.info.provider_id.clone().or_else(|| {
+                base.provider_ctx
+                    .as_ref()
+                    .and_then(|ctx| ctx.provider_id.clone())
+            });
+            let provider_changed = base_provider.as_deref() != effective_provider;
+            if provider_changed {
+                let had_credential = base.api_key.is_some()
+                    || base.env_key.is_some()
+                    || base.auth_provider.is_some();
+                if had_credential && provider_changed {
+                    let owner_provider = base_provider
+                        .clone()
+                        .unwrap_or_else(|| BUILT_IN_PROVIDER_ID.to_owned());
+                    let owner_origin = base_provider
+                        .as_deref()
+                        .and_then(provider_origin_for)
+                        .or_else(|| {
+                            base.provider_ctx
+                                .as_ref()
+                                .and_then(|ctx| ctx.credential_owner_origin.clone())
+                        })
+                        .or_else(|| {
+                            base.provider_ctx
+                                .as_ref()
+                                .and_then(|ctx| ctx.provider_origin.clone())
+                        });
+                    dropped.insert(
+                        key.to_owned(),
+                        DroppedRebindCredential {
+                            owner_provider,
+                            owner_origin,
+                        },
+                    );
+                }
+                base.api_key = None;
+                base.env_key = None;
+                base.auth_provider = None;
             }
-            base.api_key = None;
-            base.env_key = None;
-            base.auth_provider = None;
-        }
-        Some(base)
-    };
+            Some(base)
+        };
     // Layer 2.5: provider-scoped models (`[[model_providers.<id>.models]]`).
     // Merge precedence: embedded defaults < provider models < explicit
     // `[model.<id>]`. Duplicate model ids across providers were dropped at
@@ -4245,10 +4235,8 @@ impl ModelEntry {
         env: impl Fn(Option<&str>, &str) -> Option<String>,
         saved: impl Fn(
             &str,
-        ) -> Result<
-            Option<String>,
-            xai_grok_login::credentials_store::CredentialsError,
-        >,
+        )
+            -> Result<Option<String>, xai_grok_login::credentials_store::CredentialsError>,
     ) -> bool {
         if self
             .provider_ctx
@@ -4259,9 +4247,16 @@ impl ModelEntry {
         }
         // The quiet resolver: the fail-closed warnings belong to the request
         // path, not to every picker rebuild.
-        resolve_credentials_inner(self, None, env, saved, |provider| provider.cached_token(), false)
-            .api_key
-            .is_some()
+        resolve_credentials_inner(
+            self,
+            None,
+            env,
+            saved,
+            |provider| provider.cached_token(),
+            false,
+        )
+        .api_key
+        .is_some()
     }
 
     /// Whether a credential other than the login session token governs this
@@ -5329,12 +5324,7 @@ fn byok_from_lookup(lookup: &ModelLookup) -> ModelByok {
 }
 fn byok_from_lookup_with(
     lookup: &ModelLookup,
-    saved: impl Fn(
-        &str,
-    ) -> Result<
-        Option<String>,
-        xai_grok_login::credentials_store::CredentialsError,
-    >,
+    saved: impl Fn(&str) -> Result<Option<String>, xai_grok_login::credentials_store::CredentialsError>,
 ) -> ModelByok {
     match lookup {
         ModelLookup::ConfigUnavailable => ModelByok::Unknown,

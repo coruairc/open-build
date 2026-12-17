@@ -1175,6 +1175,42 @@ mod tests {
         }
     }
 
+    /// PLAN-3: `/model provider-a/same` (the wire model id form) resolves to the
+    /// provider's catalog key.
+    #[test]
+    fn run_qualified_wire_model_id_resolves_catalog_key() {
+        let mut state = ModelState::default();
+        let id_a = acp::ModelId::new(Arc::from("a-same"));
+        let info_a = acp::ModelInfo::new(id_a.clone(), "Same A".to_string()).meta(
+            serde_json::json!({
+                "modelProvider": "pa",
+                "modelProviderName": "Provider A",
+                "modelWireId": "same",
+            })
+            .as_object()
+            .cloned(),
+        );
+        let id_b = acp::ModelId::new(Arc::from("b-same"));
+        let info_b = acp::ModelInfo::new(id_b.clone(), "Same B".to_string()).meta(
+            serde_json::json!({
+                "modelProvider": "pb",
+                "modelProviderName": "Provider B",
+                "modelWireId": "same",
+            })
+            .as_object()
+            .cloned(),
+        );
+        state.available.insert(id_a.clone(), info_a);
+        state.available.insert(id_b, info_b);
+        let mut ctx = dummy_exec_ctx(&state);
+        match ModelCommand.run(&mut ctx, "pa/same") {
+            CommandResult::Action(Action::SetDefaultModel(resolved)) => {
+                assert_eq!(resolved, id_a);
+            }
+            other => panic!("expected SetDefaultModel(a-same), got {other:?}"),
+        }
+    }
+
     /// Case-insensitive matching against the catalog: `/model open-build 4.5` resolves to the same `ModelId` as `/model open-build 4.5`.
     #[test]
     fn run_set_default_model_resolves_case_insensitively() {

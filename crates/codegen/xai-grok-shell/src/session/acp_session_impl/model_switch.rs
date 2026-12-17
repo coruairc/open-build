@@ -39,8 +39,8 @@ impl SessionActor {
         }
         // Prefer the caller-resolved catalog key; the wire model slug is the
         // legacy fallback for direct/test callers (PLAN-3).
-        let model_id = model_key
-            .unwrap_or_else(|| acp::ModelId::new(sampling_config.model.clone()));
+        let model_id =
+            model_key.unwrap_or_else(|| acp::ModelId::new(sampling_config.model.clone()));
         let supported = |window: &std::num::NonZeroU64| supported_context_windows.contains(window);
         let selection = match context_window_selection {
             crate::session::SwitchContextWindow::Preserve => {
