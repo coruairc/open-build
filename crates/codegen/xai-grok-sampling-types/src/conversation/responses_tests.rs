@@ -1295,6 +1295,104 @@ fn response_refusal_content_becomes_assistant_text() {
     assert_eq!(assistant.content.as_ref(), "I can't help with that.");
 }
 
+/// Hosted calls this client does not run still have to be replayed. Dropping an
+/// MCP or file-search call makes the next request omit output the provider emitted.
+#[test]
+fn hosted_calls_replay_as_opaque_output_items() {
+    let response = rs::Response {
+        background: None,
+        billing: None,
+        conversation: None,
+        created_at: 0,
+        completed_at: None,
+        error: None,
+        id: "resp_hosted".into(),
+        incomplete_details: None,
+        instructions: None,
+        max_output_tokens: None,
+        metadata: None,
+        model: "responses-compatible-model".into(),
+        object: "response".into(),
+        output: vec![
+            rs::OutputItem::McpCall(rs::MCPToolCall {
+                arguments: "{}".into(),
+                id: "mcp_1".into(),
+                name: "lookup".into(),
+                server_label: "docs".into(),
+                approval_request_id: None,
+                error: None,
+                output: Some("found".into()),
+                status: Some(rs::MCPToolCallStatus::Completed),
+            }),
+            rs::OutputItem::FileSearchCall(rs::FileSearchToolCall {
+                id: "fs_1".into(),
+                queries: vec!["notes".into()],
+                status: rs::FileSearchToolCallStatus::Completed,
+                results: None,
+            }),
+        ],
+        parallel_tool_calls: None,
+        previous_response_id: None,
+        prompt: None,
+        prompt_cache_key: None,
+        prompt_cache_retention: None,
+        reasoning: None,
+        safety_identifier: None,
+        service_tier: None,
+        status: rs::Status::Completed,
+        temperature: None,
+        text: None,
+        tool_choice: None,
+        tools: None,
+        top_logprobs: None,
+        top_p: None,
+        truncation: None,
+        usage: None,
+    };
+
+    let items = response_to_conversation_items(response);
+    let opaques: Vec<&serde_json::Value> = items
+        .iter()
+        .filter_map(|item| match item {
+            ConversationItem::OpaqueOutputItem { backend, item } => {
+                assert_eq!(*backend, crate::ApiBackend::Responses);
+                Some(item)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        opaques.len(),
+        2,
+        "both hosted calls must be retained: {items:?}"
+    );
+    assert_eq!(
+        opaques
+            .first()
+            .and_then(|item| item.get("type"))
+            .and_then(|t| t.as_str()),
+        Some("mcp_call")
+    );
+    assert_eq!(
+        opaques
+            .get(1)
+            .and_then(|item| item.get("type"))
+            .and_then(|t| t.as_str()),
+        Some("file_search_call")
+    );
+
+    let req = ConversationRequest::from_items(items);
+    let input = build_responses_input_json(&req);
+    let types: Vec<&str> = input
+        .iter()
+        .filter_map(|item| item.get("type").and_then(|t| t.as_str()))
+        .collect();
+    assert!(
+        types.contains(&"mcp_call") && types.contains(&"file_search_call"),
+        "hosted calls must be echoed on the next Responses input, got {input:?}"
+    );
+}
+
 /// A turn whose only output is an opaque (unmodeled) Responses item is real model
 /// output: classifying it empty would resample away the retained payload.
 #[test]

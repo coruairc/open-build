@@ -114,10 +114,28 @@ pub fn response_to_conversation_items_indexed(
                     }),
                 ));
             }
-            rs::OutputItem::McpCall(_) => {
+            // Hosted calls this client does not execute (MCP, computer, shell, file
+            // search, compaction, and their outputs) still have to be echoed. The
+            // typed enum round-trips the fields it models; unknown extra fields were
+            // already dropped when the item deserialized.
+            other => {
                 backend_tool_count += 1;
+                match serde_json::to_value(&other) {
+                    Ok(raw) => items.push((
+                        index,
+                        ConversationItem::OpaqueOutputItem {
+                            backend: ApiBackend::Responses,
+                            item: raw,
+                        },
+                    )),
+                    Err(error) => {
+                        tracing::warn!(
+                            %error,
+                            "dropping unserializable hosted Responses output item"
+                        );
+                    }
+                }
             }
-            _ => {}
         }
     }
 
