@@ -612,6 +612,17 @@ fn test_tool_result_with_images_to_chat_completions() {
 }
 
 #[test]
+fn conversation_item_to_chat_message_does_not_panic_on_opaque_item() {
+    let item = ConversationItem::OpaqueOutputItem {
+        backend: crate::ApiBackend::Responses,
+        item: serde_json::json!({"type": "future_output_item", "id": "foi_1"}),
+    };
+    let msg = conversation_item_to_chat_message(item);
+    assert_eq!(msg.role, Role::Assistant);
+    assert!(matches!(msg.content, MessageContent::Text(text) if text.is_empty()));
+}
+
+#[test]
 fn conversation_to_chat_messages_drops_reasoning_when_user_intervenes() {
     // Reasoning only folds onto the *immediately* following assistant
     // A non-assistant item in between (here a User) clears pending reasoning

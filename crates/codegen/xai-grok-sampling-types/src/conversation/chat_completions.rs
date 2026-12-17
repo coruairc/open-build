@@ -178,12 +178,19 @@ pub fn conversation_item_to_chat_message(item: ConversationItem) -> ChatRequestM
             "conversation_to_chat_messages folds Reasoning siblings; \
                  conversation_item_to_chat_message is never called with one"
         ),
-        // An unknown Responses output item has no Chat Completions equivalent and is
-        // dropped by `conversation_to_chat_messages` before dispatch.
-        ConversationItem::OpaqueOutputItem { .. } => unreachable!(
-            "conversation_to_chat_messages drops OpaqueOutputItem siblings; \
-                 conversation_item_to_chat_message is never called with one"
-        ),
+        // An unknown Responses output item has no Chat Completions equivalent.
+        // `conversation_to_chat_messages` drops it; a direct caller (history downgrade)
+        // must not panic on a persisted variant. Empty assistant text is the non-panic
+        // fallback; the downgrade bin skips the row entirely.
+        ConversationItem::OpaqueOutputItem { .. } => ChatRequestMessage {
+            role: Role::Assistant,
+            content: MessageContent::Text(String::new()),
+            name: None,
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+            model_id: None,
+            reasoning_content: None,
+        },
     }
 }
 

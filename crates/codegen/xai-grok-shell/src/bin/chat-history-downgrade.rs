@@ -48,6 +48,12 @@ fn convert_line(
         .map_err(|e| anyhow::anyhow!("line is not valid JSON: {e}"))?;
     let item_type = raw.get("type").and_then(|t| t.as_str());
 
+    // An unknown Responses item has no v0 equivalent. Skip it the way
+    // `conversation_to_chat_messages` does, instead of panicking in the converter.
+    if item_type == Some("opaque_output_item") {
+        return Ok(None);
+    }
+
     // (b) Sibling Reasoning: extract text and buffer for the next assistant.
     if item_type == Some("reasoning") {
         if let Some(text) = extract_reasoning_text(&raw) {
@@ -76,6 +82,7 @@ fn convert_line(
     // Parse as v1, fall back to v0 passthrough.
     let mut chat_msg: ChatRequestMessage =
         match serde_json::from_value::<ConversationItem>(raw.clone()) {
+            Ok(ConversationItem::OpaqueOutputItem { .. }) => return Ok(None),
             Ok(item) => conversation_item_to_chat_message(item),
             Err(v1_err) => serde_json::from_value::<ChatRequestMessage>(raw)
                 .map_err(|_| anyhow::anyhow!("failed to parse as v1 or v0: {v1_err}"))?,
@@ -180,6 +187,14 @@ mod tests {
 
     fn v0_value(json: &str) -> serde_json::Value {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn opaque_output_item_is_skipped() {
+        let v1 = r#"{"type":"opaque_output_item","backend":"responses","item":{"type":"future_output_item","id":"foi_1"}}"#;
+        let mut pending = Vec::new();
+        let converted = convert_line(v1, &mut pending).expect("opaque item must not panic");
+        assert!(converted.is_none(), "an opaque item has no v0 row");
     }
 
     #[test]
